@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: coordinate
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: coordb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+
+  server:
+    build: ./server
+    profiles: ["container-test"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://coordinate:devpass@db:5432/coordb
+    ports:
+      - "5001:5001"
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:

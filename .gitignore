@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Build and cache output
+dist/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Test coverage
+.coverage
+htmlcov/
+coverage.xml
+
+# Logs
+*.log
+
+# Editor / OS clutter
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
