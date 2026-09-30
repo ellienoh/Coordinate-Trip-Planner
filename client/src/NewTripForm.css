@@ -93,7 +93,7 @@
   width: 100%;
 }
 
-.form .div {
+.form .row-element {
   align-items: flex-start;
   display: inline-flex;
   flex: 0 0 auto;
