@@ -6,6 +6,7 @@ import './index.css'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import SignUpPage from './pages/SignUpPage'
+import TripInvitePage from './pages/TripInvitePage'
 import AuthLayout from './layouts/AuthLayout'
 
 createRoot(document.getElementById('root')!).render(
@@ -18,6 +19,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignUpPage />} />
         </Route>
+
+        <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
