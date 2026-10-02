@@ -100,3 +100,96 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+.trip-invite-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 48px 20px;
+  background: var(--bg);
+}
+
+.trip-invite-card {
+  width: 100%;
+  max-width: 480px;
+  background: #f1f1f1;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 36px 40px;
+}
+
+.trip-invite-card h1 {
+  margin: 0 0 8px;
+}
+
+.trip-invite-subtitle {
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+
+.invite-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.invite-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.invite-input {
+  font: inherit;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  box-sizing: border-box;
+}
+
+.invite-input:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.invite-input--error {
+  border-color: #c0392b;
+}
+
+.invite-error {
+  font-size: 14px;
+  color: #c0392b;
+}
+
+.invite-button {
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 20px;
+  align-self: flex-start;
+  background: var(--brand);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.invite-button:hover {
+  opacity: 0.88;
+}
+
+.invite-button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.invite-success {
+  margin-top: 16px;
+  font-size: 15px;
+  color: var(--text);
+}
+
