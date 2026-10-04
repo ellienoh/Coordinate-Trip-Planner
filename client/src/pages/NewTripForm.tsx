@@ -46,73 +46,83 @@ function NewTripForm() {
 
     
     return (
-        <form className="form" onSubmit={handleSubmit}>
-            <h1 className="new-trip-header">New Trip</h1>
+        <div className="new-trip-page">
+            <div className="new-trip-form-card">
+                <h1 className="new-trip-header">New Trip</h1>
+                <p className="new-trip-subtitle">
+                    Create a new trip here, and choose your editing permissions.
+                </p>
+                <form className="new-trip-form" onSubmit={handleSubmit}>
+                    <div className="section">
+                        <label htmlFor="new-trip-title-input" className="input-label">Trip Title</label>
+                        <input 
+                            id="new-trip-title-input" 
+                            className="title-input"
+                            type="text"
+                            placeholder="Enter trip title"
+                            value={title}
+                            onChange={(e) => set_title(e.target.value)}
+                            required
+                        />
+                    </div>
+                    <div className="row section">
+                        <div className="row-element">
+                            <label htmlFor="new-trip-start-date-input" className="input-label">Start Date</label>
+                            <input 
+                                id="new-trip-start-date-input"
+                                className="date-input" 
+                                type="date"
+                                value={start_date}
+                                onChange={(e) => set_start_date(e.target.value)}
+                                required
+                            />
+                        </div>
+                        <div className="row-element">
+                            <label htmlFor="new-trip-end-date-input" className="input-label">End Date</label>
+                            <input 
+                                id="new-trip-end-date-input"
+                                className="date-input" 
+                                type="date"
+                                value={end_date}
+                                min={start_date}
+                                onChange={(e) => set_end_date(e.target.value)}
+                                required
+                            />
+                        </div>
+                        <div className="row-element">
+                            <label htmlFor="new-trip-budget-input" className="input-label">Budget</label>
+                            <input 
+                                id="new-trip-budget-input"
+                                className="budget-input" 
+                                type="number" 
+                                placeholder="Enter budget" 
+                                value={budget}
+                                min="0"
+                                step="0.01"
+                                onChange={(e) => set_budget(e.target.value)}
+                            />
+                        </div>
+                    </div>
 
-            <div className="section">
-                <h2 className="label">Trip Title</h2>
-                <input 
-                    className="text-wrapper" 
-                    type="text" 
-                    placeholder="Enter trip title"
-                    value={title}
-                    onChange={(e) => set_title(e.target.value)}
-                    required
-                />
+                    <div className="section checkbox-and-label">
+                        <input 
+                            className="checkbox"
+                            type="checkbox"
+                            checked={participants_can_edit}
+                            onChange={(e) => set_participants_can_edit(e.target.checked)}
+                        />
+                        <label htmlFor="participants-can-edit-checkbox"
+                         className="checkbox-label">Allow participants to edit trip details</label>
+                    </div>
+
+                    {error && <p className="error section">{error}</p>}
+
+                    <button className="submit-button" type="submit" disabled={submitting}>
+                        {submitting ? "Loading..." : "Create Trip"}
+                    </button>
+                </form>
             </div>
-
-            <div className="row">
-                <div className="section row-element">
-                    <h2 className="label">Start Date</h2>
-                    <input 
-                        className="value" 
-                        type="date"
-                        value={start_date}
-                        onChange={(e) => set_start_date(e.target.value)}
-                        required
-                    />
-                </div>
-                <div className="section row-element">
-                    <h2 className="label">End Date</h2>
-                    <input 
-                        className="value" 
-                        type="date"
-                        value={end_date}
-                        min={start_date}
-                        onChange={(e) => set_end_date(e.target.value)}
-                        required
-                    />
-                </div>
-                <div className="section row-element">
-                    <h2 className="label">Budget</h2>
-                    <input 
-                        className="text-wrapper" 
-                        type="number" 
-                        placeholder="Enter budget" 
-                        value={budget}
-                        min="0"
-                        step="0.01"
-                        onChange={(e) => set_budget(e.target.value)}
-                    />
-                </div>
-            </div>
-
-            <div className="section checkbox-and-label">
-                <input 
-                    className="checkbox"
-                    type="checkbox"
-                    checked={participants_can_edit}
-                    onChange={(e) => set_participants_can_edit(e.target.checked)}
-                />
-                <h2 className="label-2">Participants can edit</h2>
-            </div>
-
-            {error && <p className="error">{error}</p>}
-
-            <button className="button" type="submit" disabled={submitting}>
-                {submitting ? "Loading..." : "Create Trip"}
-            </button>
-        </form>
+        </div>
     );
 };
 
