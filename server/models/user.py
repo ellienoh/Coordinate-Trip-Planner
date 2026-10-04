@@ -1,0 +1,24 @@
+"""User account model"""
+
+import sqlalchemy as sa
+
+from extensions import db
+
+
+class User(db.Model):
+    __tablename__ = "users"
+    __table_args__ = (
+        sa.CheckConstraint("username ~ '^[a-z0-9_]{3,50}$'"),
+        sa.CheckConstraint("email = lower(email)"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(30), unique=True, nullable=False)
+    display_name = db.Column(db.String(50), nullable=False)
+    email = db.Column(db.String(255), unique=True, nullable=False)
+    pswd_hash = db.Column(db.String(255), nullable=False)
+    biography = db.Column(db.String(1000), nullable=True)
+    profile_picture_url = db.Column(db.String(500), nullable=True)
+    is_public = db.Column(
+        db.Boolean, nullable=False, default=True, server_default=sa.true()
+    )
