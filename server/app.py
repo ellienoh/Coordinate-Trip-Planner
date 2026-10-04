@@ -5,7 +5,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import select, text
+from sqlalchemy import UniqueConstraint, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 load_dotenv()
@@ -23,6 +23,18 @@ class TripInvitation(db.Model):
     trip_id = db.Column(db.Integer, nullable=False)
     invitee_username = db.Column(db.String(255), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="pending")
+
+
+class TripParticipant(db.Model):
+    """A user who has been added as a participant on a trip."""
+
+    __tablename__ = "trip_participants"
+
+    id = db.Column(db.Integer, primary_key=True)
+    trip_id = db.Column(db.Integer, nullable=False)
+    username = db.Column(db.String(255), nullable=False)
+
+    __table_args__ = (UniqueConstraint("trip_id", "username"),)
 
 
 def create_app() -> Flask:
@@ -85,6 +97,53 @@ def create_app() -> Flask:
             ),
             201,
         )
+
+    @app.post("/api/trips/<int:trip_id>/participants")
+    def add_trip_participant(trip_id):
+        """Add a participant to a trip."""
+        data = request.get_json(silent=True) or {}
+        username = data.get("username", "").strip()
+
+        if not username:
+            return jsonify(error="username is required"), 400
+
+        existing = db.session.execute(
+            select(TripParticipant).where(
+                TripParticipant.trip_id == trip_id,
+                TripParticipant.username == username,
+            )
+        ).scalar()
+        if existing:
+            return (
+                jsonify(error="This user is already a participant on this trip"),
+                409,
+            )
+
+        participant = TripParticipant(trip_id=trip_id, username=username)
+        db.session.add(participant)
+        db.session.commit()
+
+        return (
+            jsonify(
+                id=participant.id,
+                trip_id=participant.trip_id,
+                username=participant.username,
+            ),
+            201,
+        )
+
+    @app.get("/api/trips/<int:trip_id>/participants")
+    def get_trip_participants(trip_id):
+        """Return all participants for a trip."""
+        rows = (
+            db.session.execute(
+                select(TripParticipant).where(TripParticipant.trip_id == trip_id)
+            )
+            .scalars()
+            .all()
+        )
+
+        return jsonify(participants=[{"username": r.username} for r in rows])
 
     return app
 
