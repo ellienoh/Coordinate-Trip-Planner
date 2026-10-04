@@ -8,19 +8,20 @@ import LoginPage from './pages/LoginPage'
 import SignUpPage from './pages/SignUpPage'
 import TripInvitePage from './pages/TripInvitePage'
 import AuthLayout from './layouts/AuthLayout'
+import NewTripForm from './pages/NewTripForm'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
         <Route index element={<HomePage />} />
-
         <Route element={<AuthLayout />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignUpPage />} />
         </Route>
 
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />
+        <Route path="new-trip" element={<NewTripForm />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
