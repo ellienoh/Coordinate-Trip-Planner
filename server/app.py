@@ -16,6 +16,8 @@ migrate = Migrate()
 
 
 class Trip(db.Model):
+    """A planned trip with timing, budget, and collaboration settings."""
+
     __tablename__ = "trips"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -57,6 +59,7 @@ def create_app() -> Flask:
 
     @app.get("/")
     def index():
+        """Return a basic API descriptor for the backend root route."""
         return jsonify(api="Coordinate backend")
 
     @app.get("/api/health")
