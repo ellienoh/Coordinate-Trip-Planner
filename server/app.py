@@ -38,6 +38,10 @@ def create_app() -> Flask:
     migrate.init_app(app, db)
     CORS(app)
 
+    @app.get("/")
+    def index():
+        return jsonify(api="Coordinate backend")
+
     @app.get("/api/health")
     def health():
         """Return a simple status response to confirm the server is running."""
