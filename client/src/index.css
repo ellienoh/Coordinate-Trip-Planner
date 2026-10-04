@@ -101,6 +101,78 @@ code {
   background: var(--code-bg);
 }
 
+/* New Trip Form Page */
+
+.new-trip-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 48px 20px;
+  background: var(--bg);
+}
+
+.new-trip-form-card {
+  width: 100%;
+  max-width: 620px;
+  background: #f1f1f1;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 36px 40px;
+}
+
+.new-trip-subtitle {
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+
+.new-trip-form-card {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.title-input, .date-input, .budget-input {
+  font: inherit;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  box-sizing: border-box;
+}
+
+.row {
+  display: flex;
+  gap: 20px;
+}
+
+.section {
+  padding-bottom: 16px;
+}
+
+.error {
+  font-size: 14px;
+  color: #c0392b;
+}
+
+.submit-button {
+  font: inherit;
+  width: 100%;
+  font-size: 15px;
+  padding: 10px 20px;
+  align-self: flex-start;
+  background: var(--brand);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+/* Trip Invite Page */
+
 .trip-invite-page {
   min-height: 100vh;
   display: flex;
