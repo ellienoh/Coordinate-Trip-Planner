@@ -3,44 +3,44 @@ import { useNavigate } from "react-router";
 
 function NewTripForm() {
     const navigate = useNavigate();
-    const [title, setTitle] = useState("");
-    const [startDate, setStartDate] = useState("");
-    const [endDate, setEndDate] = useState("");
-    const [budget, setBudget] = useState("");
-    const [participantsCanEdit, setParticipantsCanEdit] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [submitting, setSubmitting] = useState(false);
+    const [title, set_title] = useState('');
+    const [start_date, set_start_date] = useState('');
+    const [end_date, set_end_date] = useState('');
+    const [budget, set_budget] = useState('');
+    const [participants_can_edit, set_participants_can_edit] = useState(false);
+    const [error, set_error] = useState<string | null>(null);
+    const [submitting, set_submitting] = useState(false);
 
 
     /* Handle new trip submission */
     async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
         e.preventDefault();
-        setSubmitting(true);
-        setError(null);
+        set_submitting(true);
+        set_error(null);
         
         try {
-            // // Send POST request to create a new trip
-            // const res = await fetch('/api/trips', {
-            //     method: 'POST',
-            //     headers: { 'Content-Type': 'application/json' },
-            //     body: JSON.stringify({
-            //         title,
-            //         startDate,
-            //         endDate,
-            //         budget: budget === '' ? null : Number(budget),
-            //         participantsCanEdit: participantsCanEdit,
-            //     }),
-            // });
+            // Send POST request to create a new trip
+            const res = await fetch('/api/trips', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title,
+                    start_date: start_date,
+                    end_date: end_date,
+                    budget: budget === '' ? null : Number(budget),
+                    participants_can_edit: participants_can_edit,
+                }),
+            });
 
-            // // Handle response
-            // const data = await res.json();
-            // if (!res.ok) throw new Error(data.error || 'An error occurred while creating the trip.');
-            navigate(`/login`);
+            // Handle response
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'An error occurred while creating the trip.');
+            navigate(`/trips/:trip_id/invite`.replace(':trip_id', data.id));
 
         } catch (err: any) {
-            setError(err.message);
+            set_error(err.message);
         } finally {
-            setSubmitting(false);
+            set_submitting(false);
         }
     };
 
@@ -56,7 +56,7 @@ function NewTripForm() {
                     type="text" 
                     placeholder="Enter trip title"
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={(e) => set_title(e.target.value)}
                     required
                 />
             </div>
@@ -67,8 +67,8 @@ function NewTripForm() {
                     <input 
                         className="value" 
                         type="date"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
+                        value={start_date}
+                        onChange={(e) => set_start_date(e.target.value)}
                         required
                     />
                 </div>
@@ -77,9 +77,9 @@ function NewTripForm() {
                     <input 
                         className="value" 
                         type="date"
-                        value={endDate}
-                        min={startDate}
-                        onChange={(e) => setEndDate(e.target.value)}
+                        value={end_date}
+                        min={start_date}
+                        onChange={(e) => set_end_date(e.target.value)}
                         required
                     />
                 </div>
@@ -92,7 +92,7 @@ function NewTripForm() {
                         value={budget}
                         min="0"
                         step="0.01"
-                        onChange={(e) => setBudget(e.target.value)}
+                        onChange={(e) => set_budget(e.target.value)}
                     />
                 </div>
             </div>
@@ -101,8 +101,8 @@ function NewTripForm() {
                 <input 
                     className="checkbox"
                     type="checkbox"
-                    checked={participantsCanEdit}
-                    onChange={(e) => setParticipantsCanEdit(e.target.checked)}
+                    checked={participants_can_edit}
+                    onChange={(e) => set_participants_can_edit(e.target.checked)}
                 />
                 <h2 className="label-2">Participants can edit</h2>
             </div>
