@@ -1,28 +1,16 @@
 import os
+from datetime import datetime
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-from flask_migrate import Migrate
-from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from extensions import db, migrate
+from models import Trip, TripInvitation
+
 load_dotenv()
-
-db = SQLAlchemy()
-migrate = Migrate()
-
-
-class TripInvitation(db.Model):
-    """A pending or resolved invitation for a user to join a trip."""
-
-    __tablename__ = "trip_invitations"
-
-    id = db.Column(db.Integer, primary_key=True)
-    trip_id = db.Column(db.Integer, nullable=False)
-    invitee_username = db.Column(db.String(255), nullable=False)
-    status = db.Column(db.String(20), nullable=False, default="pending")
 
 
 def create_app() -> Flask:
@@ -38,6 +26,11 @@ def create_app() -> Flask:
     migrate.init_app(app, db)
     CORS(app)
 
+    @app.get("/")
+    def index():
+        """Return a basic response from the backend root endpoint."""
+        return jsonify(api="Coordinate backend")
+
     @app.get("/api/health")
     def health():
         """Return a simple status response to confirm the server is running."""
@@ -49,6 +42,52 @@ def create_app() -> Flask:
                 jsonify(api="ok", database="error", detail=exc.__class__.__name__),
                 503,
             )
+
+    @app.post("/api/trips")
+    def create_trip():
+        """Create and store a new trip."""
+        data = request.get_json(silent=True) or {}
+        title = data.get("title", "").strip()
+        start_date_str = data.get("start_date", "").strip()
+        end_date_str = data.get("end_date", "").strip()
+        budget = data.get("budget")
+        participants_can_edit = bool(data.get("participants_can_edit", False))
+
+        if not title:
+            return jsonify(error="title is required"), 400
+        if not start_date_str:
+            return jsonify(error="start_date is required"), 400
+        if not end_date_str:
+            return jsonify(error="end_date is required"), 400
+
+        try:
+            start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
+            end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
+
+        trip = Trip(
+            title=title,
+            start_date=start_date,
+            end_date=end_date,
+            budget=budget,
+            participants_can_edit=participants_can_edit,
+        )
+        db.session.add(trip)
+        db.session.commit()
+
+        return (
+            jsonify(
+                id=trip.id,
+                title=trip.title,
+                start_date=trip.start_date.isoformat(),
+                end_date=trip.end_date.isoformat(),
+                budget=str(trip.budget) if trip.budget is not None else None,
+                participants_can_edit=trip.participants_can_edit,
+                created_at=trip.created_at.isoformat(),
+            ),
+            201,
+        )
 
     @app.post("/api/trips/<int:trip_id>/invitations")
     def create_trip_invitation(trip_id):
