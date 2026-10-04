@@ -1,17 +1,28 @@
 import os
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 load_dotenv()
 
 db = SQLAlchemy()
 migrate = Migrate()
+
+
+class TripInvitation(db.Model):
+    """A pending or resolved invitation for a user to join a trip."""
+
+    __tablename__ = "trip_invitations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    trip_id = db.Column(db.Integer, nullable=False)
+    invitee_username = db.Column(db.String(255), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
 
 
 def create_app() -> Flask:
@@ -38,6 +49,42 @@ def create_app() -> Flask:
                 jsonify(api="ok", database="error", detail=exc.__class__.__name__),
                 503,
             )
+
+    @app.post("/api/trips/<int:trip_id>/invitations")
+    def create_trip_invitation(trip_id):
+        """Create and store a new trip invitation."""
+        data = request.get_json(silent=True) or {}
+        invitee_username = data.get("username", "").strip()
+
+        if not invitee_username:
+            return jsonify(error="username is required"), 400
+
+        existing = db.session.execute(
+            select(TripInvitation).where(
+                TripInvitation.trip_id == trip_id,
+                TripInvitation.invitee_username == invitee_username,
+                TripInvitation.status == "pending",
+            )
+        ).scalar()
+        if existing:
+            return (
+                jsonify(error="A pending invitation for this user already exists"),
+                409,
+            )
+
+        invitation = TripInvitation(trip_id=trip_id, invitee_username=invitee_username)
+        db.session.add(invitation)
+        db.session.commit()
+
+        return (
+            jsonify(
+                id=invitation.id,
+                trip_id=invitation.trip_id,
+                invitee_username=invitation.invitee_username,
+                status=invitation.status,
+            ),
+            201,
+        )
 
     return app
 
