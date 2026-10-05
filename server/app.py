@@ -4,8 +4,6 @@ from datetime import datetime
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-from flask_migrate import Migrate
-from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import UniqueConstraint, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
