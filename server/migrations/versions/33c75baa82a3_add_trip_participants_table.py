@@ -1,7 +1,7 @@
 """add trip_participants table
 
 Revision ID: 33c75baa82a3
-Revises: d05b9eed975f
+Revises: b788d5f6240b
 Create Date: 2026-10-03 22:38:24.801476
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '33c75baa82a3'
-down_revision = 'd05b9eed975f'
+down_revision = 'b788d5f6240b'
 branch_labels = None
 depends_on = None
 
