@@ -1,0 +1,119 @@
+import { useState } from "react";
+import { useNavigate } from "react-router";
+
+function NewTripForm() {
+    const navigate = useNavigate();
+    const [title, set_title] = useState('');
+    const [start_date, set_start_date] = useState('');
+    const [end_date, set_end_date] = useState('');
+    const [budget, set_budget] = useState('');
+    const [participants_can_edit, set_participants_can_edit] = useState(false);
+    const [error, set_error] = useState<string | null>(null);
+    const [submitting, set_submitting] = useState(false);
+
+
+    /* Handle new trip submission */
+    async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+        e.preventDefault();
+        set_submitting(true);
+        set_error(null);
+        
+        try {
+            // Send POST request to create a new trip
+            const res = await fetch('/api/trips', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title,
+                    start_date: start_date,
+                    end_date: end_date,
+                    budget: budget === '' ? null : Number(budget),
+                    participants_can_edit: participants_can_edit,
+                }),
+            });
+
+            // Handle response
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'An error occurred while creating the trip.');
+            navigate(`/trips/:trip_id/invite`.replace(':trip_id', data.id));
+
+        } catch (err: any) {
+            set_error(err.message);
+        } finally {
+            set_submitting(false);
+        }
+    };
+
+    
+    return (
+        <form className="form" onSubmit={handleSubmit}>
+            <h1 className="new-trip-header">New Trip</h1>
+
+            <div className="section">
+                <h2 className="label">Trip Title</h2>
+                <input 
+                    className="text-wrapper" 
+                    type="text" 
+                    placeholder="Enter trip title"
+                    value={title}
+                    onChange={(e) => set_title(e.target.value)}
+                    required
+                />
+            </div>
+
+            <div className="row">
+                <div className="section row-element">
+                    <h2 className="label">Start Date</h2>
+                    <input 
+                        className="value" 
+                        type="date"
+                        value={start_date}
+                        onChange={(e) => set_start_date(e.target.value)}
+                        required
+                    />
+                </div>
+                <div className="section row-element">
+                    <h2 className="label">End Date</h2>
+                    <input 
+                        className="value" 
+                        type="date"
+                        value={end_date}
+                        min={start_date}
+                        onChange={(e) => set_end_date(e.target.value)}
+                        required
+                    />
+                </div>
+                <div className="section row-element">
+                    <h2 className="label">Budget</h2>
+                    <input 
+                        className="text-wrapper" 
+                        type="number" 
+                        placeholder="Enter budget" 
+                        value={budget}
+                        min="0"
+                        step="0.01"
+                        onChange={(e) => set_budget(e.target.value)}
+                    />
+                </div>
+            </div>
+
+            <div className="section checkbox-and-label">
+                <input 
+                    className="checkbox"
+                    type="checkbox"
+                    checked={participants_can_edit}
+                    onChange={(e) => set_participants_can_edit(e.target.checked)}
+                />
+                <h2 className="label-2">Participants can edit</h2>
+            </div>
+
+            {error && <p className="error">{error}</p>}
+
+            <button className="button" type="submit" disabled={submitting}>
+                {submitting ? "Loading..." : "Create Trip"}
+            </button>
+        </form>
+    );
+};
+
+export default NewTripForm;

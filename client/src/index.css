@@ -4,7 +4,7 @@
   --bg: #fff;
   --border: #342D2D;
   --brand: #304BC3;
-  --code-bg: #F1F1F1;
+  --panel-bg: #F1F1F1;
   --link: #1856FF;
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
@@ -192,4 +192,26 @@ code {
   font-size: 15px;
   color: var(--text);
 }
+
+.app-navbar {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.nav-links { 
+  display: flex; 
+  gap: 1.5rem;
+  margin-left: auto; }
+.nav-links a {
+  font-size: 0.85rem;
+  color: var(--text); 
+  text-decoration: none; }
+.nav-links a.active { 
+  color: var(--brand); }
+.nav-actions { display: flex; align-items: center; gap: 1rem; }
+/* later replace with actual image that opens dropdown menu */
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--brand); }
 
