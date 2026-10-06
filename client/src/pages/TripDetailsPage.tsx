@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
+import { API_BASE } from '../config'
 
 type Participant = {
     username: string
@@ -13,7 +14,7 @@ export default function TripDetailsPage() {
     const [error, set_error] = useState('')
 
 useEffect(() => {
-    fetch(`/api/trips/${trip_id}/participants`)
+    fetch(`${API_BASE}/api/trips/${trip_id}/participants`)
         .then(res => {
             if (!res.ok) throw new Error()
             return res.json()

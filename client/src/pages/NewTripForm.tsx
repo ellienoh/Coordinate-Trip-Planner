@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { API_BASE } from "../config";
 
 function NewTripForm() {
     const navigate = useNavigate();
@@ -20,7 +21,7 @@ function NewTripForm() {
         
         try {
             // Send POST request to create a new trip
-            const res = await fetch('/api/trips', {
+            const res = await fetch(`${API_BASE}/api/trips`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
