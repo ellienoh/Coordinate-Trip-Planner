@@ -232,19 +232,3 @@ code {
   background: var(--brand);
 }
 
-.login-page {
-  display: flex; 
-  flex-direction: column; 
-  align-items: center; 
-  padding-top: 2rem;
-}
-
-.login-card {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 400px;
-  padding: 1.25rem;
-  background: var(--panel-bg);
-}
-

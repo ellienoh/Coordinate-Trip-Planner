@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import logo from "../assets/CoordinateLogoWhite.png"
 
 export default function LoginPage() {
     const [email, set_email] = useState("");
@@ -19,15 +18,13 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="login-page">
-            <img src={logo} alt="Coordinate" className="login-logo" />
-
-            <div>
+        <>
+            <div className = "auth-header">
                 <h1>Login</h1>
                 <p>Welcome back, plan your next trip.</p>
             </div>
 
-            <form className="login-card" onSubmit={handleSubmit}>
+            <form className="auth-card" onSubmit={handleSubmit}>
                 <label htmlFor="email">Email</label>
                 <input
                     id="email"
@@ -46,18 +43,18 @@ export default function LoginPage() {
                     onChange={(e) => set_password(e.target.value)}
                 />
 
-                <Link to="/forgot-password">
+                {/* <Link to="/forgot-password">
                     Forgot password?
-                </Link>
+                </Link> */}
 
-                {error && <p className="login-error">{error}</p>}
+                <p className="auth-error">{error}</p>
 
-                <button type="submit">Sign In</button>
+                <button type="submit">Log In</button>
 
                 <p>
                     Don't have an account? <Link to="/signup">Sign up</Link>
                 </p>
             </form>
-        </div>
+        </>
     );
 }
