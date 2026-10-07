@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db, migrate
 from models import Trip, TripInvitation
+from routes.auth import auth_bp
 
 load_dotenv()
 
@@ -33,10 +34,12 @@ def create_app() -> Flask:
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
         "connect_args": {"connect_timeout": 3},
     }
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
     db.init_app(app)
     migrate.init_app(app, db)
     CORS(app)
+    app.register_blueprint(auth_bp)
 
     @app.get("/")
     def index():
