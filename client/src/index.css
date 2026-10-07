@@ -201,17 +201,34 @@ code {
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
+
 .nav-links { 
   display: flex; 
   gap: 1.5rem;
-  margin-left: auto; }
+  margin-left: auto;
+}
+
 .nav-links a {
   font-size: 0.85rem;
   color: var(--text); 
-  text-decoration: none; }
+  text-decoration: none;
+}
+
 .nav-links a.active { 
-  color: var(--brand); }
-.nav-actions { display: flex; align-items: center; gap: 1rem; }
+  color: var(--brand);
+ }
+
+.nav-actions {
+  display: flex;
+  align-items: center; 
+  gap: 1rem;
+}
+
 /* later replace with actual image that opens dropdown menu */
-.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--brand); }
+.avatar { 
+  width: 32px; 
+  height: 32px; 
+  border-radius: 50%; 
+  background: var(--brand);
+}
 
