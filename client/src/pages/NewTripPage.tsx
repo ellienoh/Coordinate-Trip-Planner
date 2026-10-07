@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
-function NewTripForm() {
+export default function NewTripPage() {
     const navigate = useNavigate();
     const [title, set_title] = useState('');
     const [start_date, set_start_date] = useState('');
@@ -125,5 +125,3 @@ function NewTripForm() {
         </div>
     );
 };
-
-export default NewTripForm;
