@@ -9,6 +9,21 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql+psycopg://coordinate:devpass@localhost:5432/coordb
+      FLASK_APP: app.py
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: coordinate
+          POSTGRES_PASSWORD: devpass
+          POSTGRES_DB: coordb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: server
@@ -19,6 +34,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run interrogate .
+      - run: uv run flask db upgrade
       - run: uv run pytest --cov
   frontend:
     runs-on: ubuntu-latest
