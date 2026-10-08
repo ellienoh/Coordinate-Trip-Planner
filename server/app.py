@@ -8,7 +8,7 @@ from sqlalchemy import UniqueConstraint, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db, migrate
-from models import Trip, TripInvitation
+from models import Trip, TripInvitation, User
 from routes.auth import auth_bp
 
 load_dotenv()
@@ -104,14 +104,41 @@ def create_app() -> Flask:
             201,
         )
 
+    @app.get("/api/trips/<int:trip_id>")
+    def get_trip(trip_id):
+        """Return details for a single trip."""
+        trip = db.session.get(Trip, trip_id)
+        if trip is None:
+            return jsonify(error="Trip not found"), 404
+        return jsonify(
+            id=trip.id,
+            title=trip.title,
+            start_date=trip.start_date.isoformat(),
+            end_date=trip.end_date.isoformat(),
+            budget=str(trip.budget) if trip.budget is not None else None,
+            participants_can_edit=trip.participants_can_edit,
+            created_at=trip.created_at.isoformat(),
+        )
+
     @app.post("/api/trips/<int:trip_id>/invitations")
     def create_trip_invitation(trip_id):
         """Create and store a new trip invitation."""
+        if db.session.get(Trip, trip_id) is None:
+            return jsonify(error="Trip not found"), 404
+
         data = request.get_json(silent=True) or {}
         invitee_username = data.get("username", "").strip()
 
         if not invitee_username:
             return jsonify(error="username is required"), 400
+
+        if (
+            db.session.execute(
+                select(User).where(User.username == invitee_username)
+            ).scalar()
+            is None
+        ):
+            return jsonify(error="No Coordinate user with that username exists"), 404
 
         existing = db.session.execute(
             select(TripInvitation).where(
@@ -143,6 +170,9 @@ def create_app() -> Flask:
     @app.post("/api/trips/<int:trip_id>/participants")
     def add_trip_participant(trip_id):
         """Add a participant to a trip."""
+        if db.session.get(Trip, trip_id) is None:
+            return jsonify(error="Trip not found"), 404
+
         data = request.get_json(silent=True) or {}
         username = data.get("username", "").strip()
 
@@ -186,6 +216,13 @@ def create_app() -> Flask:
         )
 
         return jsonify(participants=[{"username": r.username} for r in rows])
+
+    @app.delete("/api/trips/<int:trip_id>/participants/<username>")
+    def remove_trip_participant(trip_id, username):
+        """Remove a participant — disabled until trip ownership is implemented."""
+        return jsonify(
+            error="Not implemented: participant removal requires trip ownership"
+        ), 501
 
     return app
 

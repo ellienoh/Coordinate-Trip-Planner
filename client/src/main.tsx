@@ -10,6 +10,7 @@ import TripInvitePage from './pages/TripInvitePage'
 import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
 import NewTripForm from './pages/NewTripForm'
+import TripDetailsPage from './pages/TripDetailsPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -24,6 +25,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="signup" element={<SignUpPage />} />
         </Route>
 
+        <Route path="trips/:trip_id" element={<TripDetailsPage />} />
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />
         <Route path="new-trip" element={<NewTripForm />} />
       </Routes>

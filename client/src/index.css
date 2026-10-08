@@ -225,10 +225,27 @@ code {
 }
 
 /* later replace with actual image that opens dropdown menu */
-.avatar { 
-  width: 32px; 
-  height: 32px; 
-  border-radius: 50%; 
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   background: var(--brand);
 }
 
+.trip-details-page {
+  padding: 48px 20px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.participant-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.participant-list li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
