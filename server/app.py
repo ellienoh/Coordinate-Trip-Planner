@@ -107,10 +107,11 @@ def create_app() -> Flask:
 
     @app.get("/api/trips/<int:trip_id>")
     def get_trip(trip_id):
-        """Return details for a single trip."""
+        """Return a trip by its ID."""
         trip = db.session.get(Trip, trip_id)
-        if trip is None:
+        if not trip:
             return jsonify(error="Trip not found"), 404
+
         return jsonify(
             id=trip.id,
             title=trip.title,
@@ -119,6 +120,51 @@ def create_app() -> Flask:
             budget=str(trip.budget) if trip.budget is not None else None,
             participants_can_edit=trip.participants_can_edit,
             created_at=trip.created_at.isoformat(),
+        )
+
+    @app.post("/api/trips/<int:trip_id>")
+    def update_trip(trip_id):
+        """Update a trip by its ID."""
+        trip = db.session.get(Trip, trip_id)
+        if not trip:
+            return jsonify(error="Trip not found"), 404
+
+        data = request.get_json(silent=True) or {}
+        title = data.get("title", "").strip()
+        start_date_str = data.get("start_date", "").strip()
+        end_date_str = data.get("end_date", "").strip()
+        budget = data.get("budget")
+        participants_can_edit = bool(data.get("participants_can_edit", False))
+
+        if title:
+            trip.title = title
+        if start_date_str:
+            try:
+                trip.start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
+            except ValueError:
+                return jsonify(error="Invalid start_date format. Use YYYY-MM-DD."), 400
+        if end_date_str:
+            try:
+                trip.end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
+            except ValueError:
+                return jsonify(error="Invalid end_date format. Use YYYY-MM-DD."), 400
+        if budget is not None:
+            trip.budget = budget
+        trip.participants_can_edit = participants_can_edit
+
+        db.session.commit()
+
+        return (
+            jsonify(
+                id=trip.id,
+                title=trip.title,
+                start_date=trip.start_date.isoformat(),
+                end_date=trip.end_date.isoformat(),
+                budget=str(trip.budget) if trip.budget is not None else None,
+                participants_can_edit=trip.participants_can_edit,
+                created_at=trip.created_at.isoformat(),
+            ),
+            200,
         )
 
     @app.post("/api/trips/<int:trip_id>/invitations")

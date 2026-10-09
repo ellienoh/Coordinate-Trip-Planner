@@ -12,10 +12,68 @@ export default function EditTripPage() {
     const [loading, set_loading] = useState(false);
     const [submitting, set_submitting] = useState(false);
 
-    /* Load trip data when the component mounts */
-    // useEffect(() => {
+    const trip_id = window.location.pathname.split('/')[2]; // Extract trip_id from the URL
 
-    // })
+    /* Load trip data when the component mounts */
+    useEffect(() => {
+        async function fetchTripData() {
+            set_loading(true);
+            set_error(null);
+            
+            try {
+                // Fetch trip data from the server
+                const res = await fetch('/api/trips/:trip_id'.replace(':trip_id', trip_id));
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'An error occurred while fetching the trip data.');
+
+                // Populate form fields with fetched data
+                set_title(data.title);
+                set_start_date(data.start_date);
+                set_end_date(data.end_date);
+                set_budget(data.budget !== null ? String(data.budget) : '');
+                set_participants_can_edit(data.participants_can_edit);
+            } catch (error: any) {
+                set_error(error.message || 'An error occurred while fetching the trip data.');
+            } finally {
+                set_loading(false);
+            }
+        }
+        fetchTripData();
+    }, []);
+
+    /* Handle saving trip changes */
+    async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+        e.preventDefault();
+        set_submitting(true);
+        set_error(null);
+        
+        try {
+            // Send POST request to create a new trip
+            const res = await fetch('/api/trips/<int:trip_id>'.replace('<int:trip_id>', trip_id), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title,
+                    start_date: start_date,
+                    end_date: end_date,
+                    budget: budget === '' ? null : Number(budget),
+                    participants_can_edit: participants_can_edit,
+                }),
+            });
+
+            // Handle response
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'An error occurred while saving trip changes.');
+
+            // For now, naviate to edit page for this trip
+            navigate(`/trips/:trip_id/edit-trip`.replace(':trip_id', data.id));
+
+        } catch (err: any) {
+            set_error(err.message);
+        } finally {
+            set_submitting(false);
+        }
+    };
 
     return (
         <div className="new-trip-page">
@@ -24,7 +82,7 @@ export default function EditTripPage() {
                 <p className="new-trip-subtitle">
                     Make changes to your trip details and permissions.
                 </p>
-                <form className="new-trip-form" /*onSubmit={handleSubmit}*/>
+                <form className="new-trip-form" onSubmit={handleSubmit}>
                     <div className="section">
                         <label htmlFor="new-trip-title-input" className="input-label">Trip Title</label>
                         <input 
