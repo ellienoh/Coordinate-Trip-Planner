@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from extensions import db, migrate
 from models import Trip, TripInvitation, User
 from routes.auth import auth_bp
+from routes.friends import friends_bp
 
 load_dotenv()
 
@@ -40,6 +41,7 @@ def create_app() -> Flask:
     migrate.init_app(app, db)
     CORS(app)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(friends_bp)
 
     @app.get("/")
     def index():
