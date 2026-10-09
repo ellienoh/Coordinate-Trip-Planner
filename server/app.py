@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
@@ -87,6 +87,7 @@ def create_app() -> Flask:
             end_date=end_date,
             budget=budget,
             participants_can_edit=participants_can_edit,
+            created_at=datetime.now(timezone.utc),
         )
         db.session.add(trip)
         db.session.commit()
