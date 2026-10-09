@@ -5,7 +5,7 @@ from sqlalchemy import delete, select
 
 from app import create_app
 from extensions import db as _db
-from models import Trip, TripInvitation, TripParticipant, User
+from models import Activity, Trip, TripInvitation, TripParticipant, User
 
 OWNER = {
     "username": "s7_owner",
@@ -48,6 +48,7 @@ def _signup_test_user(client, username, email, display_name="Test User"):
     )
     assert res.status_code == 201, res.get_json()
     return res.get_json()
+from models import Activity, Trip, TripInvitation, User
 
 
 @pytest.fixture(scope="module")
@@ -113,4 +114,16 @@ def test_trip(client):
         },
     )
     assert res.status_code == 201, res.get_json()
-    return res.get_json()["id"]
+    trip_id = res.get_json()["id"]
+    yield trip_id
+
+    with app.app_context():
+        _db.session.execute(delete(Activity).where(Activity.trip_id == trip_id))
+        _db.session.execute(
+            delete(TripParticipant).where(TripParticipant.trip_id == trip_id)
+        )
+        _db.session.execute(
+            delete(TripInvitation).where(TripInvitation.trip_id == trip_id)
+        )
+        _db.session.execute(delete(Trip).where(Trip.id == trip_id))
+        _db.session.commit()
