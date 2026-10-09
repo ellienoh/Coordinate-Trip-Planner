@@ -9,7 +9,6 @@ export default function EditTripPage() {
     const [budget, set_budget] = useState('');
     const [participants_can_edit, set_participants_can_edit] = useState(false);
     const [error, set_error] = useState<string | null>(null);
-    const [loading, set_loading] = useState(false);
     const [submitting, set_submitting] = useState(false);
 
     const trip_id = window.location.pathname.split('/')[2]; // Extract trip_id from the URL
@@ -17,7 +16,6 @@ export default function EditTripPage() {
     /* Load trip data when the component mounts */
     useEffect(() => {
         async function fetchTripData() {
-            set_loading(true);
             set_error(null);
             
             try {
@@ -34,8 +32,6 @@ export default function EditTripPage() {
                 set_participants_can_edit(data.participants_can_edit);
             } catch (error: any) {
                 set_error(error.message || 'An error occurred while fetching the trip data.');
-            } finally {
-                set_loading(false);
             }
         }
         fetchTripData();
