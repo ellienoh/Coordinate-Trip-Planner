@@ -1,4 +1,4 @@
-"""Authentication routes: signup (login and logout are added later)."""
+"""Authentication routes: signup, login, logout, and current user."""
 
 import re
 
