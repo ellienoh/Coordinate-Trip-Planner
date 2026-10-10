@@ -3,9 +3,9 @@
 import pytest
 from sqlalchemy import delete
 
-from app import TripParticipant, create_app
+from app import create_app
 from extensions import db as _db
-from models import Trip, TripInvitation, User
+from models import Trip, TripInvitation, TripParticipant, User
 
 
 @pytest.fixture(scope="module")
