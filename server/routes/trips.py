@@ -7,6 +7,8 @@ from sqlalchemy import select
 
 from extensions import db
 from models import Trip, TripInvitation, TripParticipant, User
+from temp_user_auth import get_temporary_user_id
+
 
 trips_bp = Blueprint("trips", __name__, url_prefix="/api/trips")
 
@@ -27,6 +29,10 @@ def trip_to_dict(trip: Trip) -> dict:
 @trips_bp.post("")
 def create_trip():
     """Create and store a new trip."""
+    user_id = get_temporary_user_id()
+    if user_id is None:
+        return jsonify(error="User not found"), 404
+
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
     start_date_str = data.get("start_date", "").strip()
@@ -54,12 +60,50 @@ def create_trip():
         budget=budget,
         participants_can_edit=participants_can_edit,
         created_at=datetime.now(timezone.utc),
+        owner_id=user_id,
     )
     db.session.add(trip)
     db.session.commit()
 
-    return jsonify(trip_to_dict(trip)), 201
+    return (
+        jsonify(
+            id=trip.id,
+            title=trip.title,
+            start_date=trip.start_date.isoformat(),
+            end_date=trip.end_date.isoformat(),
+            budget=str(trip.budget) if trip.budget is not None else None,
+            participants_can_edit=trip.participants_can_edit,
+            created_at=trip.created_at.isoformat(),
+            owner_id=trip.owner_id,
+            is_archived=trip.is_archived,
+        ),
+        201,
+    )
 
+@trips_bp.get("")
+def list_my_trips():
+    """Return the current user's trips, split into current and archived."""
+    user_id = get_temporary_user_id()
+    if user_id is None:
+        return jsonify(error="Authentication required"), 401
+
+    def serialize(t):
+        return dict(
+            id=t.id,
+            title=t.title,
+            start_date=t.start_date.isoformat(),
+            end_date=t.end_date.isoformat(),
+        )
+
+    def fetch(archived):
+        rows = db.session.execute(
+            select(Trip)
+            .where(Trip.owner_id == user_id, Trip.is_archived.is_(archived))
+            .order_by(Trip.start_date)
+        ).scalars()
+        return [serialize(t) for t in rows]
+
+    return jsonify(current=fetch(False), archived=fetch(True))
 
 @trips_bp.get("/<int:trip_id>")
 def get_trip(trip_id):
@@ -68,8 +112,17 @@ def get_trip(trip_id):
     if not trip:
         return jsonify(error="Trip not found"), 404
 
-    return jsonify(trip_to_dict(trip))
-
+    return jsonify(
+        id=trip.id,
+        title=trip.title,
+        start_date=trip.start_date.isoformat(),
+        end_date=trip.end_date.isoformat(),
+        budget=str(trip.budget) if trip.budget is not None else None,
+        participants_can_edit=trip.participants_can_edit,
+        created_at=trip.created_at.isoformat(),
+        owner_id=trip.owner_id,
+        is_archived=trip.is_archived,
+    )
 
 @trips_bp.post("/<int:trip_id>")
 def update_trip(trip_id):
@@ -103,7 +156,18 @@ def update_trip(trip_id):
 
     db.session.commit()
 
-    return jsonify(trip_to_dict(trip)), 200
+    return (
+        jsonify(
+            id=trip.id,
+            title=trip.title,
+            start_date=trip.start_date.isoformat(),
+            end_date=trip.end_date.isoformat(),
+            budget=str(trip.budget) if trip.budget is not None else None,
+            participants_can_edit=trip.participants_can_edit,
+            created_at=trip.created_at.isoformat(),
+        ),
+        200,
+    )
 
 
 @trips_bp.post("/<int:trip_id>/invitations")
@@ -152,7 +216,6 @@ def create_trip_invitation(trip_id):
         ),
         201,
     )
-
 
 @trips_bp.post("/<int:trip_id>/participants")
 def add_trip_participant(trip_id):
