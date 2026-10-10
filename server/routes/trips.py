@@ -1,6 +1,6 @@
 """Trip, invitation, and participant routes."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import select
@@ -53,6 +53,7 @@ def create_trip():
         end_date=end_date,
         budget=budget,
         participants_can_edit=participants_can_edit,
+        created_at=datetime.now(timezone.utc),
     )
     db.session.add(trip)
     db.session.commit()
@@ -62,11 +63,47 @@ def create_trip():
 
 @trips_bp.get("/<int:trip_id>")
 def get_trip(trip_id):
-    """Return details for a single trip."""
+    """Return a trip by its ID."""
     trip = db.session.get(Trip, trip_id)
-    if trip is None:
+    if not trip:
         return jsonify(error="Trip not found"), 404
+
     return jsonify(trip_to_dict(trip))
+
+
+@trips_bp.post("/<int:trip_id>")
+def update_trip(trip_id):
+    """Update a trip by its ID."""
+    trip = db.session.get(Trip, trip_id)
+    if not trip:
+        return jsonify(error="Trip not found"), 404
+
+    data = request.get_json(silent=True) or {}
+    title = data.get("title", "").strip()
+    start_date_str = data.get("start_date", "").strip()
+    end_date_str = data.get("end_date", "").strip()
+    budget = data.get("budget")
+    participants_can_edit = bool(data.get("participants_can_edit", False))
+
+    if title:
+        trip.title = title
+    if start_date_str:
+        try:
+            trip.start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify(error="Invalid start_date format. Use YYYY-MM-DD."), 400
+    if end_date_str:
+        try:
+            trip.end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify(error="Invalid end_date format. Use YYYY-MM-DD."), 400
+    if budget is not None:
+        trip.budget = budget
+    trip.participants_can_edit = participants_can_edit
+
+    db.session.commit()
+
+    return jsonify(trip_to_dict(trip)), 200
 
 
 @trips_bp.post("/<int:trip_id>/invitations")
