@@ -10,6 +10,7 @@ interface TripSummary {
 
 export default function TripMenuPage() {
     const navigate = useNavigate();
+    const [currentTab, setCurrentTab] = useState<'current-trips' | 'archived-trips'>('current-trips');
     const [trips, set_trips] = useState<TripSummary[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
@@ -20,7 +21,11 @@ export default function TripMenuPage() {
                 const res = await fetch('/api/trips');
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not load trips.');
-                set_trips(data.current);
+                if (currentTab === 'current-trips') {
+                    set_trips(data.current);
+                } else {
+                    set_trips(data.archived);
+                }
             } catch (err) {
                 set_error(err instanceof Error ? err.message : 'Something went wrong.');
             } finally {
@@ -28,26 +33,33 @@ export default function TripMenuPage() {
             }
         }
         loadTrips();
-    }, []);
+    }, [currentTab]);
 
     return (
 
         <div className="home-page">
             <h1>Trips</h1>
             
-            <button className="create-new-trip-button" onClick={() => navigate("/new-trip")}>
-                Create a new trip!
-            </button>
+            <div className="trip-menu-controls">
+                <button className="create-new-trip-button" onClick={() => navigate("/new-trip")}>
+                    Create a new trip!
+                </button>
 
-            {loading && <p>Loading...</p>}
-            {error && <p className="error">{error}</p>}
-            {!loading && !error && trips.length === 0 && <p>No trips yet.</p>}
+                <select className="trip-tab-selector" onChange={(e) => setCurrentTab(e.target.value as 'current-trips' | 'archived-trips')}>
+                    <option value="current-trips" defaultChecked>Current Trips</option>
+                    <option value="archived-trips">Archived Trips</option>
+                </select>
+            </div>
+
+            {loading && <p className="trip-menu-loading">Loading...</p>}
+            {error && <p className="trip-menu-error">{error}</p>}
+            {!loading && !error && trips.length === 0 && <p className="trip-menu-empty">No trips yet.</p>}
 
             {trips.map((item) => (
                 <div key={item.id} className="trip-item" onClick={() => window.location.href = `/trips/${item.id}`}>
                     <div className="trip-item-details">
                         <h2 className="trip-title">{item.title}</h2>
-                        <p className="trip-dates">{item.start_date} - {item.end_date}</p>
+                        <p className="trip-dates">{item.start_date} to {item.end_date}</p>
                     </div>
                     <button className="view-trip-details-button" onClick={(e) => { e.stopPropagation(); navigate(`/trips/${item.id}`); }}>
                         View Trip

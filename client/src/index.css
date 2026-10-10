@@ -115,7 +115,7 @@ code {
 .new-trip-form-card {
   width: 100%;
   max-width: 620px;
-  background: #f1f1f1;
+  background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 36px 40px;
@@ -164,7 +164,7 @@ code {
   padding: 10px 20px;
   align-self: flex-start;
   background: var(--brand);
-  color: #fff;
+  color: var(--bg);
   border: none;
   border-radius: 4px;
   cursor: pointer;
@@ -185,7 +185,7 @@ code {
 .trip-invite-card {
   width: 100%;
   max-width: 480px;
-  background: #f1f1f1;
+  background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 36px 40px;
@@ -243,7 +243,7 @@ code {
   padding: 10px 20px;
   align-self: flex-start;
   background: var(--brand);
-  color: #fff;
+  color: var(--bg);
   border: none;
   border-radius: 4px;
   cursor: pointer;
@@ -327,7 +327,7 @@ code {
   font-size: 15px;
   padding: 10px 20px;
   background: var(--brand);
-  color: #fff;
+  color: var(--bg);
   border: none;
   border-radius: 4px;
   cursor: pointer;
@@ -340,7 +340,7 @@ code {
   padding: 10px 20px;
   background: var(--brand);
   height: 100%;
-  color: #fff;
+  color: var(--bg);
   border: none;
   border-radius: 4px;
   cursor: pointer;
@@ -359,4 +359,24 @@ code {
   margin-right: 20px;
   margin-bottom: 12px;
   background: var(--panel-bg);
+}
+
+.trip-menu-controls {
+  display: flex;
+  align-items: center;
+  margin: 20px;
+}
+
+.trip-tab-selector {
+  margin-left: 20px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.trip-menu-loading, .trip-menu-error, .trip-menu-empty {
+  margin: 20px;
+  color: var(--text-muted);
 }
