@@ -6,6 +6,8 @@
   --brand: #304BC3;
   --panel-bg: #F1F1F1;
   --link: #1856FF;
+  --hover: #f0f0f0;
+  --danger: #c62828;
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
@@ -264,6 +266,8 @@ code {
   font-size: 15px;
   color: var(--text);
 }
+
+/* Nav bar */
 
 .app-navbar {
   display: flex;
