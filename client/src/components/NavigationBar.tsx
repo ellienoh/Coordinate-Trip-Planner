@@ -37,9 +37,16 @@ export default function NavigationBar() {
         <NavDropdown title="Testing" align="end">
           <NavDropdown.Item as={NavLink} to="/login">Login</NavDropdown.Item>
           <NavDropdown.Item as={NavLink} to="/signup">Sign Up</NavDropdown.Item>
-          <NavDropdown.Item as={NavLink} to="trips/:trip_id/invite">Trip Invite</NavDropdown.Item>
+          <NavDropdown.Item as={NavLink} to="/trips/:trip_id/invite">Trip Invite</NavDropdown.Item>
           <NavDropdown.Item as={NavLink} to="/new-trip">New Trip</NavDropdown.Item>
+<<<<<<< HEAD
           <NavDropdown.Item onClick={handleLogout}>Log out</NavDropdown.Item>        </NavDropdown>
+=======
+          <NavDropdown.Item as={NavLink} to="/trips/:trip_id/edit-trip">Edit Trip</NavDropdown.Item>
+          <NavDropdown.Item as={NavLink} to="/trips/:trip_id">Trip Details</NavDropdown.Item>
+          <NavDropdown.Item as={NavLink} to="/trips/:trip_id/itinerary">Itinerary View</NavDropdown.Item>
+        </NavDropdown>
+>>>>>>> e9c43cd (12: implemented initial itinview page with mock data)
         <div className="avatar" />
       </div>
     </nav>

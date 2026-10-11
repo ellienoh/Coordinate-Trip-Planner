@@ -13,6 +13,7 @@ import NewTripPage from './pages/NewTripPage'
 import EditTripPage from './pages/EditTripPage'
 import TripDetailsPage from './pages/TripDetailsPage'
 import TripMenuPage from './pages/TripMenuPage'
+import ItinViewPage from './pages/ItinViewPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -20,6 +21,7 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="trips/:trip_id/itinerary" element={<ItinViewPage />} />
         </Route>
 
         <Route element={<AppLayout />}>
