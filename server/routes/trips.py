@@ -9,7 +9,6 @@ from extensions import db
 from models import Trip, TripInvitation, TripParticipant, User
 from temp_user_auth import get_temporary_user_id
 
-
 trips_bp = Blueprint("trips", __name__, url_prefix="/api/trips")
 
 
@@ -80,6 +79,7 @@ def create_trip():
         201,
     )
 
+
 @trips_bp.get("")
 def list_my_trips():
     """Return the current user's trips, split into current and archived."""
@@ -93,6 +93,7 @@ def list_my_trips():
             title=t.title,
             start_date=t.start_date.isoformat(),
             end_date=t.end_date.isoformat(),
+            is_archived=t.is_archived,
         )
 
     def fetch(archived):
@@ -104,6 +105,7 @@ def list_my_trips():
         return [serialize(t) for t in rows]
 
     return jsonify(current=fetch(False), archived=fetch(True))
+
 
 @trips_bp.get("/<int:trip_id>")
 def get_trip(trip_id):
@@ -123,6 +125,7 @@ def get_trip(trip_id):
         owner_id=trip.owner_id,
         is_archived=trip.is_archived,
     )
+
 
 @trips_bp.post("/<int:trip_id>")
 def update_trip(trip_id):
@@ -168,6 +171,19 @@ def update_trip(trip_id):
         ),
         200,
     )
+
+
+@trips_bp.post("/<int:trip_id>/archive")
+def archive_trip(trip_id):
+    """Archive a trip by its ID."""
+    trip = db.session.get(Trip, trip_id)
+    if not trip:
+        return jsonify(error="Trip not found"), 404
+
+    trip.is_archived = not trip.is_archived
+    db.session.commit()
+
+    return jsonify(success=True), 200
 
 
 @trips_bp.post("/<int:trip_id>/invitations")
@@ -216,6 +232,7 @@ def create_trip_invitation(trip_id):
         ),
         201,
     )
+
 
 @trips_bp.post("/<int:trip_id>/participants")
 def add_trip_participant(trip_id):

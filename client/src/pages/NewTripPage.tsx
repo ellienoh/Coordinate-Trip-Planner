@@ -36,8 +36,7 @@ export default function NewTripPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while creating the trip.');
 
-            // For now, naviate to edit page for this trip
-            navigate(`/trips/:trip_id/edit-trip`.replace(':trip_id', data.id));
+            navigate(`/trips`);
 
         } catch (err: any) {
             set_error(err.message);

@@ -6,6 +6,7 @@ interface TripSummary {
     title: string;
     start_date: string;
     end_date: string;
+    is_archived: boolean;
 }
 
 export default function TripMenuPage() {
@@ -35,6 +36,21 @@ export default function TripMenuPage() {
         loadTrips();
     }, [currentTab]);
 
+    function handleToggleArchiveTrip(tripId: number) {
+        fetch(`/api/trips/${tripId}/archive`, { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    set_trips(prevTrips => prevTrips.filter(trip => trip.id !== tripId));
+                } else {
+                    set_error(data.error || 'Could not archive trip.');
+                }
+            })
+            .catch(err => {
+                set_error(err instanceof Error ? err.message : 'Something went wrong.');
+            });
+    }
+    
     return (
 
         <div className="home-page">
@@ -45,8 +61,11 @@ export default function TripMenuPage() {
                     Create a new trip!
                 </button>
 
-                <select className="trip-tab-selector" onChange={(e) => setCurrentTab(e.target.value as 'current-trips' | 'archived-trips')}>
-                    <option value="current-trips" defaultChecked>Current Trips</option>
+                <select 
+                    className="trip-tab-selector" value={currentTab} 
+                    onChange={(e) => setCurrentTab(e.target.value as 'current-trips' | 'archived-trips')}
+                >
+                    <option value="current-trips">Current Trips</option>
                     <option value="archived-trips">Archived Trips</option>
                 </select>
             </div>
@@ -63,6 +82,9 @@ export default function TripMenuPage() {
                     </div>
                     <button className="view-trip-details-button" onClick={(e) => { e.stopPropagation(); navigate(`/trips/${item.id}`); }}>
                         View Trip
+                    </button>
+                    <button className="archive-button" onClick={(e) => { e.stopPropagation(); handleToggleArchiveTrip(item.id); }}>
+                        {item.is_archived ? 'Unarchive Trip' : 'Archive Trip'}
                     </button>
                 </div>
             ))}
