@@ -40,17 +40,20 @@ def create_trip():
     participants_can_edit = bool(data.get("participants_can_edit", False))
 
     if not title:
-        return jsonify(error="title is required"), 400
+        return jsonify(error="title cannot be empty"), 400
     if not start_date_str:
-        return jsonify(error="start_date is required"), 400
+        return jsonify(error="start_date cannot be empty"), 400
     if not end_date_str:
-        return jsonify(error="end_date is required"), 400
+        return jsonify(error="end_date cannot be empty"), 400
 
     try:
         start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
         end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
     except ValueError:
         return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
+
+    if start_date > end_date:
+        return jsonify(error="start_date cannot be after end_date"), 400
 
     trip = Trip(
         title=title,
@@ -104,7 +107,7 @@ def list_my_trips():
         ).scalars()
         return [serialize(t) for t in rows]
 
-    return jsonify(current=fetch(False), archived=fetch(True))
+    return jsonify(current=fetch(False), archived=fetch(True)), 201
 
 
 @trips_bp.get("/<int:trip_id>")
@@ -124,7 +127,7 @@ def get_trip(trip_id):
         created_at=trip.created_at.isoformat(),
         owner_id=trip.owner_id,
         is_archived=trip.is_archived,
-    )
+    ), 201
 
 
 @trips_bp.post("/<int:trip_id>")
@@ -141,8 +144,15 @@ def update_trip(trip_id):
     budget = data.get("budget")
     participants_can_edit = bool(data.get("participants_can_edit", False))
 
-    if title:
-        trip.title = title
+    if not title:
+        return jsonify(error="title cannot be empty"), 400
+    if not start_date_str:
+        return jsonify(error="start_date cannot be empty"), 400
+    if not end_date_str:
+        return jsonify(error="end_date cannot be empty"), 400
+    if not budget:
+        budget = None
+    trip.title = title
     if start_date_str:
         try:
             trip.start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
@@ -153,6 +163,10 @@ def update_trip(trip_id):
             trip.end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
         except ValueError:
             return jsonify(error="Invalid end_date format. Use YYYY-MM-DD."), 400
+
+    if trip.start_date > trip.end_date:
+        return jsonify(error="start_date cannot be after end_date"), 400
+
     if budget is not None:
         trip.budget = budget
     trip.participants_can_edit = participants_can_edit
@@ -169,7 +183,7 @@ def update_trip(trip_id):
             participants_can_edit=trip.participants_can_edit,
             created_at=trip.created_at.isoformat(),
         ),
-        200,
+        201,
     )
 
 
@@ -183,7 +197,7 @@ def archive_trip(trip_id):
     trip.is_archived = not trip.is_archived
     db.session.commit()
 
-    return jsonify(success=True), 200
+    return jsonify(success=True), 201
 
 
 @trips_bp.post("/<int:trip_id>/invitations")
