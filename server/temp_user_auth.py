@@ -1,4 +1,4 @@
-"""Only TEMPORARY user auth for testing purposes until the actual authentication system is implemented."""
+"""TEMPORARY user auth for testing purposes until the authentication is implemented."""
 
 import os
 
