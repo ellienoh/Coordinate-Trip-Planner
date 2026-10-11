@@ -53,7 +53,7 @@
 }
 
 .menu_item:hover {
-  background: var(--hover);
+  background: var(--panel-hover);
 }
 
 .menu_item_danger {

@@ -1,11 +1,12 @@
-import { NavLink, Outlet, useParams } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
+import styles from "./TripLayout.module.css";
 
 export default function TripLayout() {
 	return (
-		<div>
-			<nav className="trip-tabs">
-				<NavLink to="../trips">View Trips</NavLink>
-				<NavLink to=".">Details</NavLink>
+		<div className={styles.layout}>
+			<Link to="/trips" className={styles.back}>← Back to Trips</Link>
+			<nav className={styles.tabs}>
+				<NavLink to="." end>Details</NavLink>
 				<NavLink to="itinerary">Itinerary</NavLink>
 			</nav>
 
