@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
+import { API_BASE } from "../config";
 
 export default function EditTripPage() {
     const navigate = useNavigate();
@@ -17,10 +18,9 @@ export default function EditTripPage() {
     useEffect(() => {
         async function fetchTripData() {
             set_error(null);
-            
             try {
                 // Fetch trip data from the server
-                const res = await fetch('/api/trips/:trip_id'.replace(':trip_id', trip_id));
+                const res = await fetch(`${API_BASE}/api/trips/:trip_id`.replace(':trip_id', trip_id));
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'An error occurred while fetching the trip data.');
 
@@ -35,7 +35,7 @@ export default function EditTripPage() {
             }
         }
         fetchTripData();
-    }, []);
+    }, [trip_id]);
 
     /* Handle saving trip changes */
     async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -45,7 +45,7 @@ export default function EditTripPage() {
         
         try {
             // Send POST request to create a new trip
-            const res = await fetch('/api/trips/<int:trip_id>'.replace('<int:trip_id>', trip_id), {
+            const res = await fetch(`${API_BASE}/api/trips/<int:trip_id>`.replace('<int:trip_id>', trip_id), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -61,8 +61,8 @@ export default function EditTripPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while saving trip changes.');
 
-            // For now, naviate to edit page for this trip
-            navigate(`/trips/:trip_id/edit-trip`.replace(':trip_id', data.id));
+            // For now, navigate to the trip details page for this trip
+            navigate(`/trips/:trip_id`.replace(':trip_id', data.id));
 
         } catch (err: any) {
             set_error(err.message);
@@ -78,75 +78,78 @@ export default function EditTripPage() {
                 <p className="new-trip-subtitle">
                     Make changes to your trip details and permissions.
                 </p>
-                <form className="new-trip-form" onSubmit={handleSubmit}>
-                    <div className="section">
-                        <label htmlFor="new-trip-title-input" className="input-label">Trip Title</label>
-                        <input 
-                            id="new-trip-title-input" 
-                            className="title-input"
-                            type="text"
-                            placeholder="Enter trip title"
-                            value={title}
-                            onChange={(e) => set_title(e.target.value)}
-                            required
-                        />
-                    </div>
-                    <div className="row section">
-                        <div className="row-element">
-                            <label htmlFor="new-trip-start-date-input" className="input-label">Start Date</label>
+                {error && <p className="error">{error}</p>}
+                {!error && (
+                    <form className="new-trip-form" onSubmit={handleSubmit}>
+                        <div className="section">
+                            <label htmlFor="new-trip-title-input" className="input-label">Trip Title</label>
                             <input 
-                                id="new-trip-start-date-input"
-                                className="date-input" 
-                                type="date"
-                                value={start_date}
-                                onChange={(e) => set_start_date(e.target.value)}
+                                id="new-trip-title-input" 
+                                className="title-input"
+                                type="text"
+                                placeholder="Enter trip title"
+                                value={title}
+                                onChange={(e) => set_title(e.target.value)}
                                 required
                             />
                         </div>
-                        <div className="row-element">
-                            <label htmlFor="new-trip-end-date-input" className="input-label">End Date</label>
-                            <input 
-                                id="new-trip-end-date-input"
-                                className="date-input" 
-                                type="date"
-                                value={end_date}
-                                min={start_date}
-                                onChange={(e) => set_end_date(e.target.value)}
-                                required
-                            />
+                        <div className="row section">
+                            <div className="row-element">
+                                <label htmlFor="new-trip-start-date-input" className="input-label">Start Date</label>
+                                <input 
+                                    id="new-trip-start-date-input"
+                                    className="date-input" 
+                                    type="date"
+                                    value={start_date}
+                                    onChange={(e) => set_start_date(e.target.value)}
+                                    required
+                                />
+                            </div>
+                            <div className="row-element">
+                                <label htmlFor="new-trip-end-date-input" className="input-label">End Date</label>
+                                <input 
+                                    id="new-trip-end-date-input"
+                                    className="date-input" 
+                                    type="date"
+                                    value={end_date}
+                                    min={start_date}
+                                    onChange={(e) => set_end_date(e.target.value)}
+                                    required
+                                />
+                            </div>
+                            <div className="row-element">
+                                <label htmlFor="new-trip-budget-input" className="input-label">Budget</label>
+                                <input 
+                                    id="new-trip-budget-input"
+                                    className="budget-input" 
+                                    type="number" 
+                                    placeholder="Enter budget" 
+                                    value={budget}
+                                    min="0"
+                                    step="0.01"
+                                    onChange={(e) => set_budget(e.target.value)}
+                                />
+                            </div>
                         </div>
-                        <div className="row-element">
-                            <label htmlFor="new-trip-budget-input" className="input-label">Budget</label>
+
+                        <div className="section checkbox-and-label">
                             <input 
-                                id="new-trip-budget-input"
-                                className="budget-input" 
-                                type="number" 
-                                placeholder="Enter budget" 
-                                value={budget}
-                                min="0"
-                                step="0.01"
-                                onChange={(e) => set_budget(e.target.value)}
+                                className="checkbox"
+                                type="checkbox"
+                                checked={participants_can_edit}
+                                onChange={(e) => set_participants_can_edit(e.target.checked)}
                             />
+                            <label htmlFor="participants-can-edit-checkbox"
+                            className="checkbox-label">Allow participants to edit trip details</label>
                         </div>
-                    </div>
 
-                    <div className="section checkbox-and-label">
-                        <input 
-                            className="checkbox"
-                            type="checkbox"
-                            checked={participants_can_edit}
-                            onChange={(e) => set_participants_can_edit(e.target.checked)}
-                        />
-                        <label htmlFor="participants-can-edit-checkbox"
-                         className="checkbox-label">Allow participants to edit trip details</label>
-                    </div>
+                        {error && <p className="error section">{error}</p>}
 
-                    {error && <p className="error section">{error}</p>}
-
-                    <button className="submit-button" type="submit" disabled={submitting}>
-                        {submitting ? "Loading..." : "Save Changes"}
-                    </button>
-                </form>
+                        <button className="submit-button" type="submit" disabled={submitting}>
+                            {submitting ? "Loading..." : "Save Changes"}
+                        </button>
+                    </form>
+                )}
             </div>
         </div>
     );

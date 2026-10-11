@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
+import { API_BASE } from "../config";
 
 interface TripSummary {
     id: number;
@@ -20,7 +21,7 @@ export default function TripMenuPage() {
     useEffect(() => {
         async function loadTrips() {
             try {
-                const res = await fetch('/api/trips');
+                const res = await fetch(`${API_BASE}/api/trips`);
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not load trips.');
                 if (currentTab === 'current-trips') {
@@ -38,7 +39,7 @@ export default function TripMenuPage() {
     }, [currentTab]);
 
     function handleToggleArchiveTrip(tripId: number) {
-        fetch(`/api/trips/${tripId}/archive`, { method: 'POST' })
+        fetch(`${API_BASE}/api/trips/${tripId}/archive`, { method: 'POST' })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
@@ -64,41 +65,43 @@ export default function TripMenuPage() {
         <div className="trip-menu-page">
             <h1 className="trip-menu-title">Trips</h1>
             
-            <div className="trip-menu-controls">
-                <button className="create-new-trip-button" onClick={() => navigate("/new-trip")}>
-                    Create a new trip!
-                </button>
+            {!error && !loading && (
+                <div className="trip-menu-controls">
+                    <button className="create-new-trip-button" onClick={() => navigate("/new-trip")}>
+                        Create a new trip!
+                    </button>
 
-                <div className="trip-dropdowns">
-                    <div className="trip-sort-controls">
-                        <label htmlFor="sort-order-selector" className="sort-order-label">Sort By:</label>
-                        <select
-                            className="sort-order-selector"
-                            id="sort-order-selector"
-                            value={sortOrder}
-                            onChange={(e) => setSortOrder(e.target.value as 'start_date' | 'alphabetical')}
-                        >
-                            <option value="start_date">Start Date</option>
-                            <option value="alphabetical">Alphabetically</option>
-                        </select>
-                    </div>
-                    <div className="trip-tab-controls">
-                        <label htmlFor="trip-tab-selector" className="trip-tab-label">View:</label>
-                        <select 
-                            className="trip-tab-selector" 
-                            id="trip-tab-selector"
-                            value={currentTab} 
-                            onChange={(e) => setCurrentTab(e.target.value as 'current-trips' | 'archived-trips')}
-                        >
-                            <option value="current-trips">Current Trips</option>
-                            <option value="archived-trips">Archived Trips</option>
-                        </select>
+                    <div className="trip-dropdowns">
+                        <div className="trip-sort-controls">
+                            <label htmlFor="sort-order-selector" className="sort-order-label">Sort By:</label>
+                            <select
+                                className="sort-order-selector"
+                                id="sort-order-selector"
+                                value={sortOrder}
+                                onChange={(e) => setSortOrder(e.target.value as 'start_date' | 'alphabetical')}
+                            >
+                                <option value="start_date">Start Date</option>
+                                <option value="alphabetical">Alphabetically</option>
+                            </select>
+                        </div>
+                        <div className="trip-tab-controls">
+                            <label htmlFor="trip-tab-selector" className="trip-tab-label">View:</label>
+                            <select 
+                                className="trip-tab-selector" 
+                                id="trip-tab-selector"
+                                value={currentTab} 
+                                onChange={(e) => setCurrentTab(e.target.value as 'current-trips' | 'archived-trips')}
+                            >
+                                <option value="current-trips">Current Trips</option>
+                                <option value="archived-trips">Archived Trips</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
-            </div>
+            )}
 
             {loading && <p className="trip-menu-loading">Loading...</p>}
-            {error && <p className="trip-menu-error">{error}</p>}
+            {error && <p className="trip-menu-error">{error === "Authentication required" ? "Log in to view your trips." : error}</p>}
             {!loading && !error && sortedTrips.length === 0 && <p className="trip-menu-empty">
                 {currentTab === 'current-trips' ? 'No current trips.' : 'No archived trips.'}
             </p>}
