@@ -44,7 +44,7 @@ export default function ItineraryPage() {
                     <ActivityCard
                         key={a.id}
                         activity={a}
-                        on_edit={id => {/* open edit form */ }}
+                        on_edit={() => {/* open edit form */ }}
                         on_delete={handleDelete}
                     />
                 ))}
