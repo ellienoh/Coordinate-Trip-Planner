@@ -1,6 +1,12 @@
 """Shared pytest fixtures."""
 
+import os
+
 import pytest
+
+# TODO: Remove this when auth is implemented
+os.environ["DEV_FAKE_USER"] = "1"  # Enable temporary user
+
 from sqlalchemy import delete
 
 from app import create_app

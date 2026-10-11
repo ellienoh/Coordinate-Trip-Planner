@@ -21,3 +21,11 @@ class Trip(db.Model):
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
     )
+    owner_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    is_archived = db.Column(db.Boolean, nullable=False, default=False)
+    owner = db.relationship("User", back_populates="owned_trips")

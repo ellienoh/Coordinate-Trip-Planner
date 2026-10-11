@@ -12,6 +12,7 @@ import AppLayout from './layouts/AppLayout'
 import NewTripPage from './pages/NewTripPage'
 import EditTripPage from './pages/EditTripPage'
 import TripDetailsPage from './pages/TripDetailsPage'
+import TripMenuPage from './pages/TripMenuPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -19,6 +20,10 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+        </Route>
+
+        <Route element={<AppLayout />}>
+          <Route path="trips" index element={<TripMenuPage />} />
         </Route>
 
         <Route element={<AuthLayout />}>
