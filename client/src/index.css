@@ -322,6 +322,13 @@ code {
   color: var(--text);
 }
 
+.sort-order-label, .trip-tab-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  margin-left: 20px;
+}
+
 .create-new-trip-button {
   font: inherit;
   font-size: 15px;
@@ -347,6 +354,37 @@ code {
   transition: opacity 0.15s;
 }
 
+.trip-title-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trip-title-is-archived {
+  color: var(--text-muted);
+}
+
+.archive-button {
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 20px;
+  background: var(--border);
+  height: 100%;
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.view-trip-details-button:hover, .archive-button:hover {
+  opacity: 0.80;
+}
+
+.view-trip-details-button, .archive-button {
+  margin: 0 12px;
+}
+
 .trip-item {
   display: flex;
   justify-content: space-between;
@@ -363,11 +401,18 @@ code {
 
 .trip-menu-controls {
   display: flex;
+  justify-content: space-between;
   align-items: center;
   margin: 20px;
 }
 
-.trip-tab-selector {
+.trip-dropdowns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trip-tab-selector, .sort-order-selector {
   margin-left: 20px;
   padding: 8px 12px;
   border: 1px solid var(--border);
@@ -379,4 +424,9 @@ code {
 .trip-menu-loading, .trip-menu-error, .trip-menu-empty {
   margin: 20px;
   color: var(--text-muted);
+}
+
+.trip-menu-title {
+  margin: 20px;
+  color: var(--text);
 }
