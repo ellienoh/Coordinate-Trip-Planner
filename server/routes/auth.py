@@ -84,6 +84,9 @@ def signup():
         db.session.rollback()
         return jsonify(error="That username or email is already in use."), 409
 
+    # login the user in after signup
+    session.clear()
+    session["user_id"] = user.id
     return jsonify(user_to_dict(user)), 201
 
 

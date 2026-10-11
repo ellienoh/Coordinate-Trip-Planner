@@ -1,9 +1,24 @@
 import "bootstrap/dist/css/bootstrap.min.css";
 import { NavDropdown} from "react-bootstrap";
-import { NavLink } from "react-router";
+import { NavLink, useNavigate} from "react-router";
 import logo from "../assets/CoordinateLogoWhite.png";
+import { API_BASE } from "../config";
 
 export default function NavigationBar() {
+  const navigate = useNavigate();
+
+  async function handleLogout() {
+        try {
+            await fetch(`${API_BASE}/api/auth/logout`, {
+                method: "POST",
+                credentials: "include",
+            });
+        } finally {
+            navigate("/");
+            window.location.reload();
+        }
+    }
+
   return (
     <nav className="app-navbar">
       <NavLink to="/" className="brand">
@@ -24,7 +39,7 @@ export default function NavigationBar() {
           <NavDropdown.Item as={NavLink} to="/signup">Sign Up</NavDropdown.Item>
           <NavDropdown.Item as={NavLink} to="trips/:trip_id/invite">Trip Invite</NavDropdown.Item>
           <NavDropdown.Item as={NavLink} to="/new-trip">New Trip</NavDropdown.Item>
-        </NavDropdown>
+          <NavDropdown.Item onClick={handleLogout}>Log out</NavDropdown.Item>        </NavDropdown>
         <div className="avatar" />
       </div>
     </nav>
