@@ -29,7 +29,7 @@ def create_trip():
     """Create and store a new trip."""
     user_id = session.get("user_id")
     if user_id is None:
-        return jsonify(error="User not found"), 404
+        return jsonify(error="Authentication required"), 401
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
@@ -117,7 +117,9 @@ def get_trip(trip_id):
         return jsonify(error="Trip not found"), 404
 
     user_id = session.get("user_id")
-    if not user_id or user_id != trip.owner_id:
+    if not user_id:
+        return jsonify(error="Authentication required"), 401
+    if user_id != trip.owner_id:
         return jsonify(error="Permission denied"), 403
 
     return jsonify(
@@ -141,7 +143,9 @@ def update_trip(trip_id):
         return jsonify(error="Trip not found"), 404
 
     user_id = session.get("user_id")
-    if not user_id or user_id != trip.owner_id:
+    if not user_id:
+        return jsonify(error="Authentication required"), 401
+    if user_id != trip.owner_id:
         return jsonify(error="Permission denied"), 403
 
     data = request.get_json(silent=True) or {}
@@ -202,7 +206,9 @@ def archive_trip(trip_id):
         return jsonify(error="Trip not found"), 404
 
     user_id = session.get("user_id")
-    if not user_id or user_id != trip.owner_id:
+    if not user_id:
+        return jsonify(error="Authentication required"), 401
+    if user_id != trip.owner_id:
         return jsonify(error="Permission denied"), 403
 
     trip.is_archived = not trip.is_archived
