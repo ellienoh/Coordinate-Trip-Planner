@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { API_BASE } from '../config'
+import { useNavigate } from 'react-router'
 
 type TripInfo = {
     id: number
@@ -16,6 +17,7 @@ type Participant = {
 }
 
 export default function TripDetailsPage() {
+    const navigate = useNavigate()
     const { trip_id } = useParams()
     const [trip, set_trip] = useState<TripInfo | null>(null)
     const [participants, set_participants] = useState<Participant[]>([])
@@ -40,15 +42,23 @@ export default function TripDetailsPage() {
             .finally(() => set_loading(false))
     }, [trip_id])
 
-    if (loading) return <p>Loading…</p>
-    if (error) return <p>{error}</p>
+
+    if (loading) return <p className="loading">Loading…</p>
+    if (error) return <p className="error">{error + ' Make sure you are logged in and try again.'}</p>
 
     return (
         <div className="trip-details-page">
             {trip && (
                 <div className="trip-info">
                     <h1>{trip.title}</h1>
-                    <p className="trip-dates">{trip.start_date} – {trip.end_date}</p>
+                    <button className="back-button" onClick={() => navigate('/trips')}>
+                        Back to Trips
+                    </button>
+                    <button className="edit-trip-button" onClick={() => navigate(`/trips/${trip.id}/edit-trip`)}>
+                        Edit Trip
+                    </button>
+                    <p className="trip-id">Trip ID: {trip.id}</p>
+                    <p className="trip-dates">{trip.start_date} to {trip.end_date}</p>
                     {trip.budget && <p className="trip-budget">Budget: ${trip.budget}</p>}
                 </div>
             )}
