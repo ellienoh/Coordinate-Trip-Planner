@@ -2,12 +2,11 @@
 
 from datetime import datetime, timezone
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, session
 from sqlalchemy import select
 
 from extensions import db
 from models import Trip, TripInvitation, TripParticipant, User
-from temp_user_auth import get_temporary_user_id
 
 trips_bp = Blueprint("trips", __name__, url_prefix="/api/trips")
 
@@ -28,7 +27,7 @@ def trip_to_dict(trip: Trip) -> dict:
 @trips_bp.post("")
 def create_trip():
     """Create and store a new trip."""
-    user_id = get_temporary_user_id()
+    user_id = session.get("user_id")
     if user_id is None:
         return jsonify(error="User not found"), 404
 
@@ -86,7 +85,7 @@ def create_trip():
 @trips_bp.get("")
 def list_my_trips():
     """Return the current user's trips, split into current and archived."""
-    user_id = get_temporary_user_id()
+    user_id = session.get("user_id")
     if user_id is None:
         return jsonify(error="Authentication required"), 401
 
@@ -117,6 +116,10 @@ def get_trip(trip_id):
     if not trip:
         return jsonify(error="Trip not found"), 404
 
+    user_id = session.get("user_id")
+    if not user_id or user_id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
+
     return jsonify(
         id=trip.id,
         title=trip.title,
@@ -136,6 +139,10 @@ def update_trip(trip_id):
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
+
+    user_id = session.get("user_id")
+    if not user_id or user_id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
@@ -193,6 +200,10 @@ def archive_trip(trip_id):
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
+
+    user_id = session.get("user_id")
+    if not user_id or user_id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
 
     trip.is_archived = not trip.is_archived
     db.session.commit()
