@@ -11,9 +11,13 @@ import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
 import NewTripPage from './pages/NewTripPage'
 import EditTripPage from './pages/EditTripPage'
-import TripDetailsPage from './pages/TripDetailsPage'
+
 import TripMenuPage from './pages/TripMenuPage'
-import ItinViewPage from './pages/ItinViewPage'
+
+
+import TripLayout from './layouts/TripLayout'
+import ItineraryTab from './pages/ItinViewPage'
+import TripDetailsTab from './pages/TripDetailsPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -21,11 +25,12 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
-          <Route path="trips/:trip_id/itinerary" element={<ItinViewPage />} />
-        </Route>
-
-        <Route element={<AppLayout />}>
           <Route path="trips" index element={<TripMenuPage />} />
+
+          <Route path="trips/:trip_id" element={<TripLayout />}>
+            <Route index element={<TripDetailsTab />} />
+            <Route path="itinerary" element={<ItineraryTab />} />
+          </Route>
         </Route>
 
         <Route element={<AuthLayout />}>
@@ -33,10 +38,10 @@ createRoot(document.getElementById('root')!).render(
           <Route path="signup" element={<SignUpPage />} />
         </Route>
 
-        <Route path="trips/:trip_id" element={<TripDetailsPage />} />
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />
         <Route path="trips/:trip_id/edit-trip" element={<EditTripPage />} />
         <Route path="new-trip" element={<NewTripPage />} />
+        
       </Routes>
     </BrowserRouter>
   </StrictMode>,
