@@ -11,7 +11,7 @@ import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
 import NewTripPage from './pages/NewTripPage'
 import EditTripPage from './pages/EditTripPage'
-
+import TripLayout from './layouts/TripLayout'
 import TripMenuPage from './pages/TripMenuPage'
 import NewOrgPage from './pages/NewOrgPage'
 import EditOrgPage from './pages/EditOrgPage'
@@ -31,8 +31,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="trips" index element={<TripMenuPage />} />
 
           <Route path="trips/:trip_id" element={<TripLayout />}>
-            <Route index element={<TripDetailsTab />} />
-            <Route path="itinerary" element={<ItineraryTab />} />
+            
           </Route>
         </Route>
 
