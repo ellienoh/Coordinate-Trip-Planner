@@ -6,7 +6,6 @@ import type { Organization } from "../types/Organization";
 export default function OrgMenuPage() {
     const navigate = useNavigate();
     const [currentTab, setCurrentTab] = useState<'active-orgs' | 'archived-orgs'>('active-orgs');
-    const [sortOrder, setSortOrder] = useState<'start_date' | 'alphabetical'>('start_date');
     const [orgs, set_orgs] = useState<Organization[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
