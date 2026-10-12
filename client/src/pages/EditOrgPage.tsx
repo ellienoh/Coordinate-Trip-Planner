@@ -17,11 +17,7 @@ export default function NewOrgPage() {
             set_error(null);
             try {
                 // Fetch organization data from the server
-<<<<<<< HEAD
                 const res = await fetch(`${API_BASE}/api/orgs/${org_id}`);
-=======
-                const res = await fetch(`${API_BASE}/api/orgs/:org_id`.replace(':org_id', org_id));
->>>>>>> 7c06df5 (17: Create frontend & backend for creating/editing organizations)
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'An error occurred while fetching the organization data.');
 

@@ -8,5 +8,11 @@ from models.trip_participant import TripParticipant
 from models.user import User
 from models.wishlist_item import WishlistItem
 
-__all__ = ["Activity", "Organization", "Trip", "TripInvitation", "TripParticipant", 
-           "User"]
+__all__ = [
+    "Activity",
+    "Organization",
+    "Trip",
+    "TripInvitation",
+    "TripParticipant",
+    "User",
+]
