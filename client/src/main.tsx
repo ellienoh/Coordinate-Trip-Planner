@@ -13,11 +13,6 @@ import NewTripPage from './pages/NewTripPage'
 import EditTripPage from './pages/EditTripPage'
 
 import TripMenuPage from './pages/TripMenuPage'
-
-
-import TripLayout from './layouts/TripLayout'
-import ItineraryTab from './pages/ItinViewPage'
-import TripDetailsTab from './pages/TripDetailsPage'
 import NewOrgPage from './pages/NewOrgPage'
 import EditOrgPage from './pages/EditOrgPage'
 import OrgMenuPage from './pages/OrgMenuPage'
