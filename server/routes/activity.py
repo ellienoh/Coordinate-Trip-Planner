@@ -2,25 +2,53 @@
 
 from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 from sqlalchemy import select
 
+from auth_utils import login_required
 from extensions import db
 from models import Activity, Trip
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
 
 
-@activity_bp.post("/activities")
-def create_activity(trip_id):
-    """Create and persist an activity for a trip.
+def load_owned_trip(trip_id: int):
+    """Return (trip, None) if the current user owns the trip, else (None, error).
 
-    NOTE: Authorization (trip membership/ownership) is not yet enforced;
-    this will be addressed when the auth dependency (Story #auth) is
-    implemented.
+    NOTE: Right now, trips are only loaded for the owner,
+      but in the future we want to allow participants to view trips as well.
     """
-    if db.session.get(Trip, trip_id) is None:
-        return jsonify(error="Trip not found"), 404
+
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return None, (jsonify(error="Trip not found"), 404)
+    if trip.owner_id != g.current_user.id:
+        return None, (jsonify(error="Permission denied"), 403)
+    return trip, None
+
+
+def activity_to_dict(activity: Activity) -> dict:
+    """Return a dictionary representation of an activity."""
+    return {
+        "id": activity.id,
+        "trip_id": activity.trip_id,
+        "title": activity.title,
+        "date": activity.date.isoformat(),
+        "start_time": activity.start_time.strftime("%H:%M"),
+        "end_time": activity.end_time.strftime("%H:%M"),
+        "location": activity.location,
+        "created_at": activity.created_at.isoformat(),
+    }
+
+
+@activity_bp.post("/activities")
+@login_required
+def create_activity(trip_id):
+    """Create and persist an activity for a trip."""
+
+    trip, error = load_owned_trip(trip_id)
+    if error:
+        return error
 
     data = request.get_json(silent=True) or {}
     _v = data.get("title")
@@ -74,31 +102,36 @@ def create_activity(trip_id):
     db.session.add(activity)
     db.session.commit()
 
-    return (
-        jsonify(
-            id=activity.id,
-            trip_id=activity.trip_id,
-            title=activity.title,
-            date=activity.date.isoformat(),
-            start_time=activity.start_time.strftime("%H:%M"),
-            end_time=activity.end_time.strftime("%H:%M"),
-            location=activity.location,
-            created_at=activity.created_at.isoformat(),
-        ),
-        201,
+    return jsonify(activity_to_dict(activity)), 201
+
+
+@activity_bp.get("/activities")
+@login_required
+def get_activities(trip_id):
+    """Return a trip's activities ordered by date and start time."""
+    trip, error = load_owned_trip(trip_id)
+    if error:
+        return error
+    activities = (
+        db.session.execute(
+            select(Activity)
+            .where(Activity.trip_id == trip_id)
+            .order_by(Activity.date, Activity.start_time)
+        )
+        .scalars()
+        .all()
     )
+    return jsonify(activities=[activity_to_dict(a) for a in activities])
 
 
 @activity_bp.patch("/activities/<int:activity_id>")
+@login_required
 def update_activity(trip_id, activity_id):
-    """Update one or more fields of an existing activity.
+    """Update one or more fields of an existing activity."""
 
-    NOTE: Authorization (trip membership/ownership) is not yet enforced;
-    this will be addressed when the auth dependency (Story #auth) is
-    implemented.
-    """
-    if db.session.get(Trip, trip_id) is None:
-        return jsonify(error="Trip not found"), 404
+    trip, error = load_owned_trip(trip_id)
+    if error:
+        return error
 
     activity = db.session.execute(
         select(Activity).where(
@@ -157,13 +190,4 @@ def update_activity(trip_id, activity_id):
 
     db.session.commit()
 
-    return jsonify(
-        id=activity.id,
-        trip_id=activity.trip_id,
-        title=activity.title,
-        date=activity.date.isoformat(),
-        start_time=activity.start_time.strftime("%H:%M"),
-        end_time=activity.end_time.strftime("%H:%M"),
-        location=activity.location,
-        created_at=activity.created_at.isoformat(),
-    )
+    return jsonify(activity_to_dict(activity)), 200
