@@ -11,11 +11,14 @@ import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
 import NewTripPage from './pages/NewTripPage'
 import EditTripPage from './pages/EditTripPage'
-import TripLayout from './layouts/TripLayout'
 import TripMenuPage from './pages/TripMenuPage'
 import NewOrgPage from './pages/NewOrgPage'
 import EditOrgPage from './pages/EditOrgPage'
 import OrgMenuPage from './pages/OrgMenuPage'
+
+import TripLayout from './layouts/TripLayout'
+import ItineraryTab from './pages/ItinViewPage'
+import TripDetailsTab from './pages/TripDetailsPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -24,14 +27,16 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
         </Route>
+        <Route element={<AppLayout />}>
           <Route path="trips" index element={<TripMenuPage />} />
           <Route path="orgs" index element={<OrgMenuPage />} />
+        </Route>
 
         <Route element={<AppLayout />}>
           <Route path="trips" index element={<TripMenuPage />} />
-
           <Route path="trips/:trip_id" element={<TripLayout />}>
-            
+            <Route index element={<TripDetailsTab />} />
+            <Route path="itinerary" element={<ItineraryTab />} />
           </Route>
         </Route>
 

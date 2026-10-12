@@ -103,8 +103,8 @@ export default function OrgMenuPage() {
                         <p className="org-about">{item.about}</p>
                     </div>
                     <div className="org-item-actions">
-                        <button className="view-org-details-button" onClick={() => {navigate(`/trips/${item.id}`); }}>
-                            View Organization
+                        <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}/edit-org`); }}>
+                            Edit Organization
                         </button>
                         <button className="archive-button" onClick={() => {handleToggleArchiveOrg(item.id); }}>
                             {item.is_archived ? 'Unarchive Organization' : 'Archive Organization'}

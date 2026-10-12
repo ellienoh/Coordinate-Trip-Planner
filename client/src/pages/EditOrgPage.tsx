@@ -52,7 +52,7 @@ export default function NewOrgPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while editing the organization.');
 
-            navigate(`/orgs/${org_id}/edit-org`);
+            navigate(`/orgs`);
 
         } catch (err: any) {
             set_error(err.message);
