@@ -18,13 +18,16 @@ import TripMenuPage from './pages/TripMenuPage'
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/ItinViewPage'
 import TripDetailsTab from './pages/TripDetailsPage'
+import LandingPage from './pages/LandingPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
+        <Route index element={<LandingPage />} />
+
         <Route element={<AppLayout />}>
-          <Route index element={<HomePage />} />
+          <Route path="home" element={<HomePage />} />
           <Route path="trips" index element={<TripMenuPage />} />
 
           <Route path="trips/:trip_id" element={<TripLayout />}>
