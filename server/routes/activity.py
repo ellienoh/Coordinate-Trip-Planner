@@ -1,0 +1,169 @@
+"""Itinerary activity routes."""
+
+from datetime import datetime
+
+from flask import Blueprint, jsonify, request
+from sqlalchemy import select
+
+from extensions import db
+from models import Activity, Trip
+
+activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
+
+
+@activity_bp.post("/activities")
+def create_activity(trip_id):
+    """Create and persist an activity for a trip.
+
+    NOTE: Authorization (trip membership/ownership) is not yet enforced;
+    this will be addressed when the auth dependency (Story #auth) is
+    implemented.
+    """
+    if db.session.get(Trip, trip_id) is None:
+        return jsonify(error="Trip not found"), 404
+
+    data = request.get_json(silent=True) or {}
+    _v = data.get("title")
+    title = (_v if isinstance(_v, str) else "").strip()
+    _v = data.get("date")
+    date_str = (_v if isinstance(_v, str) else "").strip()
+    _v = data.get("start_time")
+    start_time_str = (_v if isinstance(_v, str) else "").strip()
+    _v = data.get("end_time")
+    end_time_str = (_v if isinstance(_v, str) else "").strip()
+    _v = data.get("location")
+    location = (_v if isinstance(_v, str) else "").strip()
+
+    if not title:
+        return jsonify(error="title is required"), 400
+    if not date_str:
+        return jsonify(error="date is required"), 400
+    if not start_time_str:
+        return jsonify(error="start_time is required"), 400
+    if not end_time_str:
+        return jsonify(error="end_time is required"), 400
+    if not location:
+        return jsonify(error="location is required"), 400
+
+    try:
+        date = datetime.strptime(date_str, "%Y-%m-%d").date()
+    except ValueError:
+        return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
+
+    try:
+        start_time = datetime.strptime(start_time_str, "%H:%M").time()
+    except ValueError:
+        return jsonify(error="Invalid start_time format. Use HH:MM."), 400
+
+    try:
+        end_time = datetime.strptime(end_time_str, "%H:%M").time()
+    except ValueError:
+        return jsonify(error="Invalid end_time format. Use HH:MM."), 400
+
+    if start_time >= end_time:
+        return jsonify(error="start_time must be before end_time"), 400
+
+    activity = Activity(
+        trip_id=trip_id,
+        title=title,
+        date=date,
+        start_time=start_time,
+        end_time=end_time,
+        location=location,
+    )
+    db.session.add(activity)
+    db.session.commit()
+
+    return (
+        jsonify(
+            id=activity.id,
+            trip_id=activity.trip_id,
+            title=activity.title,
+            date=activity.date.isoformat(),
+            start_time=activity.start_time.strftime("%H:%M"),
+            end_time=activity.end_time.strftime("%H:%M"),
+            location=activity.location,
+            created_at=activity.created_at.isoformat(),
+        ),
+        201,
+    )
+
+
+@activity_bp.patch("/activities/<int:activity_id>")
+def update_activity(trip_id, activity_id):
+    """Update one or more fields of an existing activity.
+
+    NOTE: Authorization (trip membership/ownership) is not yet enforced;
+    this will be addressed when the auth dependency (Story #auth) is
+    implemented.
+    """
+    if db.session.get(Trip, trip_id) is None:
+        return jsonify(error="Trip not found"), 404
+
+    activity = db.session.execute(
+        select(Activity).where(
+            Activity.id == activity_id,
+            Activity.trip_id == trip_id,
+        )
+    ).scalar()
+    if activity is None:
+        return jsonify(error="Activity not found"), 404
+
+    data = request.get_json(silent=True) or {}
+
+    if "title" in data:
+        _v = data["title"]
+        title = (_v if isinstance(_v, str) else "").strip()
+        if not title:
+            return jsonify(error="title must not be empty"), 400
+        activity.title = title
+
+    if "date" in data:
+        _v = data["date"]
+        try:
+            activity.date = datetime.strptime(
+                _v.strip() if isinstance(_v, str) else "", "%Y-%m-%d"
+            ).date()
+        except ValueError:
+            return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
+
+    if "start_time" in data:
+        _v = data["start_time"]
+        try:
+            activity.start_time = datetime.strptime(
+                _v.strip() if isinstance(_v, str) else "", "%H:%M"
+            ).time()
+        except ValueError:
+            return jsonify(error="Invalid start_time format. Use HH:MM."), 400
+
+    if "end_time" in data:
+        _v = data["end_time"]
+        try:
+            activity.end_time = datetime.strptime(
+                _v.strip() if isinstance(_v, str) else "", "%H:%M"
+            ).time()
+        except ValueError:
+            return jsonify(error="Invalid end_time format. Use HH:MM."), 400
+
+    if "location" in data:
+        _v = data["location"]
+        location = (_v if isinstance(_v, str) else "").strip()
+        if not location:
+            return jsonify(error="location must not be empty"), 400
+        activity.location = location
+
+    if activity.start_time >= activity.end_time:
+        return jsonify(error="start_time must be before end_time"), 400
+
+    db.session.commit()
+
+    return jsonify(
+        id=activity.id,
+        trip_id=activity.trip_id,
+        title=activity.title,
+        date=activity.date.isoformat(),
+        start_time=activity.start_time.strftime("%H:%M"),
+        end_time=activity.end_time.strftime("%H:%M"),
+        location=activity.location,
+        created_at=activity.created_at.isoformat(),
+    )

@@ -5,7 +5,7 @@ from sqlalchemy import delete, select
 
 from app import create_app
 from extensions import db as _db
-from models import Trip, TripInvitation, TripParticipant, User
+from models import Activity, Trip, TripInvitation, TripParticipant, User
 
 OWNER = {
     "username": "s7_owner",
@@ -30,6 +30,7 @@ def _delete_test_user(app, username):
         _db.session.execute(
             delete(TripInvitation).where(TripInvitation.trip_id.in_(trip_ids))
         )
+        _db.session.execute(delete(Activity).where(Activity.trip_id.in_(trip_ids)))
         _db.session.execute(delete(Trip).where(Trip.owner_id == user.id))
         _db.session.execute(delete(User).where(User.id == user.id))
         _db.session.commit()
