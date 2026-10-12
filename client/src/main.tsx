@@ -18,6 +18,9 @@ import TripMenuPage from './pages/TripMenuPage'
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/ItinViewPage'
 import TripDetailsTab from './pages/TripDetailsPage'
+import NewOrgPage from './pages/NewOrgPage'
+import EditOrgPage from './pages/EditOrgPage'
+import OrgMenuPage from './pages/OrgMenuPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -25,6 +28,11 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+        </Route>
+          <Route path="trips" index element={<TripMenuPage />} />
+          <Route path="orgs" index element={<OrgMenuPage />} />
+
+        <Route element={<AppLayout />}>
           <Route path="trips" index element={<TripMenuPage />} />
 
           <Route path="trips/:trip_id" element={<TripLayout />}>
