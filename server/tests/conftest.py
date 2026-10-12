@@ -30,6 +30,7 @@ def _delete_test_user(app, username):
         _db.session.execute(
             delete(TripInvitation).where(TripInvitation.trip_id.in_(trip_ids))
         )
+        _db.session.execute(delete(Activity).where(Activity.trip_id.in_(trip_ids)))
         _db.session.execute(delete(Trip).where(Trip.owner_id == user.id))
         _db.session.execute(delete(User).where(User.id == user.id))
         _db.session.commit()
@@ -48,7 +49,6 @@ def _signup_test_user(client, username, email, display_name="Test User"):
     )
     assert res.status_code == 201, res.get_json()
     return res.get_json()
-from models import Activity, Trip, TripInvitation, User
 
 
 @pytest.fixture(scope="module")
@@ -114,16 +114,4 @@ def test_trip(client):
         },
     )
     assert res.status_code == 201, res.get_json()
-    trip_id = res.get_json()["id"]
-    yield trip_id
-
-    with app.app_context():
-        _db.session.execute(delete(Activity).where(Activity.trip_id == trip_id))
-        _db.session.execute(
-            delete(TripParticipant).where(TripParticipant.trip_id == trip_id)
-        )
-        _db.session.execute(
-            delete(TripInvitation).where(TripInvitation.trip_id == trip_id)
-        )
-        _db.session.execute(delete(Trip).where(Trip.id == trip_id))
-        _db.session.commit()
+    return res.get_json()["id"]

@@ -42,7 +42,7 @@ class TestCreateActivity:
                 "location": "The Restaurant",
             },
         )
-        assert res.status_code == 201
+        assert res.status_code == 201, res.get_data(as_text=True)
         data = res.get_json()
         assert data["title"] == "Dinner"
         assert data["date"] == "2027-01-03"
