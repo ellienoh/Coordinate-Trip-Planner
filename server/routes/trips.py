@@ -158,7 +158,9 @@ def update_trip(trip_id):
         return jsonify(error="end_date cannot be empty"), 400
     if not budget:
         budget = None
+
     trip.title = title
+
     if start_date_str:
         try:
             trip.start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
@@ -189,7 +191,7 @@ def update_trip(trip_id):
             participants_can_edit=trip.participants_can_edit,
             created_at=trip.created_at.isoformat(),
         ),
-        201,
+        200,
     )
 
 

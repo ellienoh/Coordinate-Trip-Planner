@@ -49,6 +49,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />
         <Route path="trips/:trip_id/edit-trip" element={<EditTripPage />} />
         <Route path="new-trip" element={<NewTripPage />} />
+        <Route path="orgs/:org_id/edit-org" element={<EditOrgPage />} />
+        <Route path="new-org" element={<NewOrgPage />} />
         
       </Routes>
     </BrowserRouter>

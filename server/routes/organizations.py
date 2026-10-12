@@ -41,6 +41,7 @@ def create_organization():
     ), 201
 
 
+<<<<<<< HEAD
 @organizations_bp.get("")
 def list_my_organizations():
     """List all organizations for the logged-in user."""
@@ -70,6 +71,8 @@ def list_my_organizations():
     return jsonify(active=fetch(False), archived=fetch(True)), 200
 
 
+=======
+>>>>>>> 7c06df5 (17: Create frontend & backend for creating/editing organizations)
 @organizations_bp.get("/<int:org_id>")
 def get_organization(org_id: int):
     organization = db.session.get(Organization, org_id)
@@ -124,6 +127,7 @@ def update_organization(org_id):
         owner_id=organization.owner_id,
         is_archived=organization.is_archived,
     ), 200
+<<<<<<< HEAD
 
 
 @organizations_bp.post("/<int:org_id>/archive")
@@ -142,3 +146,5 @@ def toggle_archive_organization(org_id):
     db.session.commit()
 
     return jsonify(success=True), 200
+=======
+>>>>>>> 7c06df5 (17: Create frontend & backend for creating/editing organizations)

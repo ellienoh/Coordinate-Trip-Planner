@@ -9,8 +9,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from extensions import db, migrate
 from routes.activity import activity_bp
 from routes.auth import auth_bp
-from routes.profile import profile_bp
 from routes.organizations import organizations_bp
+from routes.profile import profile_bp
 from routes.trips import trips_bp
 from routes.wishlist import wishlist_bp
 

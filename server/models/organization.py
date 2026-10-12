@@ -3,7 +3,7 @@
 from extensions import db
 
 
-class Organizations(db.Model):
+class Organization(db.Model):
     """An organization that can own trips."""
 
     __tablename__ = "organizations"
@@ -17,3 +17,5 @@ class Organizations(db.Model):
         nullable=False,
         index=True,
     )
+    is_archived = db.Column(db.Boolean, nullable=False, default=False)
+    owner = db.relationship("User", back_populates="owned_organizations")
