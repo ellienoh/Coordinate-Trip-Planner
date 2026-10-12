@@ -14,7 +14,7 @@ def create_organization():
     """Create a new organization."""
     user_id = session.get("user_id")
     if user_id is None:
-        return {"error": "Unauthorized"}, 401
+        return jsonify(error="Authentication required."), 401
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()

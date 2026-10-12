@@ -115,3 +115,17 @@ def test_trip(client):
     )
     assert res.status_code == 201, res.get_json()
     return res.get_json()["id"]
+
+
+@pytest.fixture()
+def test_organization(client):
+    """Create an organization as the logged-in owner. Cleanup happens in `owner`."""
+    res = client.post(
+        "/api/orgs",
+        json={
+            "title": "Story7 Test Organization",
+            "about": "This is a test organization for Story7.",
+        },
+    )
+    assert res.status_code == 201, res.get_json()
+    return res.get_json()["id"]
