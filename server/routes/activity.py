@@ -1,4 +1,4 @@
-"""Trip, invitation, and participant routes."""
+"""Itinerary activity routes."""
 
 from datetime import datetime
 
