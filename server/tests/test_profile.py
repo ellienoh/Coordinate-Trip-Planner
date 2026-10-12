@@ -17,10 +17,10 @@ def _remove_user(app):
 
 
 @pytest.fixture()
-def logged_in_client(app, client):
+def logged_in_client(app, logged_out_client):
     """Sign up a throwaway user. Signup also logs the client in."""
     _remove_user(app)
-    res = client.post(
+    res = logged_out_client.post(
         "/api/auth/signup",
         json={
             "username": USERNAME,
@@ -30,14 +30,17 @@ def logged_in_client(app, client):
         },
     )
     assert res.status_code == 201, res.get_json()
-    yield client
+    yield logged_out_client
     _remove_user(app)
 
 
-def test_profile_requires_login(client):
+def test_profile_requires_login(logged_out_client):
     """Both profile routes return 401 when nobody is logged in."""
-    assert client.get("/api/profile").status_code == 401
-    assert client.patch("/api/profile", json={"biography": "hi"}).status_code == 401
+    assert logged_out_client.get("/api/profile").status_code == 401
+    assert (
+        logged_out_client.patch("/api/profile", json={"biography": "hi"}).status_code
+        == 401
+    )
 
 
 def test_get_profile(logged_in_client):
