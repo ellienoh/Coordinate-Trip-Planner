@@ -51,9 +51,6 @@ export default function TripDetailsPage() {
             {trip && (
                 <div className="trip-info">
                     <h1>{trip.title}</h1>
-                    <button className="back-button" onClick={() => navigate('/trips')}>
-                        Back to Trips
-                    </button>
                     <button className="edit-trip-button" onClick={() => navigate(`/trips/${trip.id}/edit-trip`)}>
                         Edit Trip
                     </button>
