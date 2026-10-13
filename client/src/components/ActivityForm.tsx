@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ActivityInput } from "../types/Activity";
 
 interface Props {
+  heading: string;
   initial?: ActivityInput;
   min_date?: string;
   max_date?: string;
@@ -14,7 +15,7 @@ interface Props {
 const EMPTY: ActivityInput = { title: "", date: "", start_time: "", end_time: "", location: "" };
 
 export default function ActivityForm({
-  initial = EMPTY, min_date, max_date, submit_label, submitting, error, on_submit,
+  heading, initial = EMPTY, min_date, max_date, submit_label, submitting, error, on_submit,
 }: Props) {
   const [values, set_values] = useState(initial);
 
@@ -29,7 +30,7 @@ export default function ActivityForm({
 
   return (
     <form className="new-trip-form-card" onSubmit={handleSubmit}>
-      <h1 className="new-trip-header">Create Activity</h1>
+      <h1 className="new-trip-header">{heading}</h1>
         <div className="section">
           <label htmlFor="activity-title-input" className="input-label">Title</label>
           <input 

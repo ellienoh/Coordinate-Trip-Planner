@@ -19,6 +19,7 @@ import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/ItinViewPage'
 import TripDetailsTab from './pages/TripDetailsPage'
 import NewActivityPage from './pages/NewActivityPage'
+import EditActivityPage from './pages/EditActivityPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
             <Route index element={<TripDetailsTab />} />
             <Route path="itinerary" element={<ItineraryTab />} />
             <Route path="itinerary/new" element={<NewActivityPage />} />
+            <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
           </Route>
         </Route>
 

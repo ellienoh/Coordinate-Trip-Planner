@@ -76,7 +76,7 @@ export default function ItineraryPage() {
                         <ActivityCard
                             key={a.id}
                             activity={a}
-                            on_edit={() => {/* open edit form */ }}
+                            on_edit={() => navigate(`/trips/${trip_id}/itinerary/${a.id}/edit`)}
                             on_delete={handleDelete}
                         />
                     ))}

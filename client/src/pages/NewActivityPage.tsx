@@ -43,7 +43,8 @@ export default function NewActivityPage() {
 
     return (
         <div className="new-trip-page">
-            <ActivityForm
+            <ActivityForm 
+                heading="Create Activity"
                 min_date={trip_dates?.start}
                 max_date={trip_dates?.end}
                 submit_label="Add Activity"
