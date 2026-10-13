@@ -2,9 +2,10 @@
 
 from datetime import datetime, timezone
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, g, jsonify, request
 from sqlalchemy import select
 
+from auth_utils import login_required
 from extensions import db
 from models import Trip, TripInvitation, TripParticipant, User
 
@@ -25,11 +26,10 @@ def trip_to_dict(trip: Trip) -> dict:
 
 
 @trips_bp.post("")
+@login_required
 def create_trip():
     """Create and store a new trip."""
-    user_id = session.get("user_id")
-    if user_id is None:
-        return jsonify(error="Authentication required"), 401
+    user_id = g.current_user.id
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
@@ -83,11 +83,10 @@ def create_trip():
 
 
 @trips_bp.get("")
+@login_required
 def list_my_trips():
     """Return the current user's trips, split into current and archived."""
-    user_id = session.get("user_id")
-    if user_id is None:
-        return jsonify(error="Authentication required"), 401
+    user_id = g.current_user.id
 
     def serialize(t):
         return dict(
@@ -110,16 +109,14 @@ def list_my_trips():
 
 
 @trips_bp.get("/<int:trip_id>")
+@login_required
 def get_trip(trip_id):
     """Return a trip by its ID."""
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
 
-    user_id = session.get("user_id")
-    if not user_id:
-        return jsonify(error="Authentication required"), 401
-    if user_id != trip.owner_id:
+    if g.current_user.id != trip.owner_id:
         return jsonify(error="Permission denied"), 403
 
     return jsonify(
@@ -136,16 +133,14 @@ def get_trip(trip_id):
 
 
 @trips_bp.post("/<int:trip_id>")
+@login_required
 def update_trip(trip_id):
     """Update a trip by its ID."""
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
 
-    user_id = session.get("user_id")
-    if not user_id:
-        return jsonify(error="Authentication required"), 401
-    if user_id != trip.owner_id:
+    if g.current_user.id != trip.owner_id:
         return jsonify(error="Permission denied"), 403
 
     data = request.get_json(silent=True) or {}
@@ -199,16 +194,14 @@ def update_trip(trip_id):
 
 
 @trips_bp.post("/<int:trip_id>/archive")
+@login_required
 def archive_trip(trip_id):
     """Archive a trip by its ID."""
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
 
-    user_id = session.get("user_id")
-    if not user_id:
-        return jsonify(error="Authentication required"), 401
-    if user_id != trip.owner_id:
+    if g.current_user.id != trip.owner_id:
         return jsonify(error="Permission denied"), 403
 
     trip.is_archived = not trip.is_archived

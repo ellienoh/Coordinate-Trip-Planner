@@ -1,7 +1,7 @@
 """add activities table
 
 Revision ID: c8e3f2a91b04
-Revises: 33c75baa82a3
+Revises: 82ca536c2afa
 Create Date: 2026-10-09 00:00:00.000000
 
 """

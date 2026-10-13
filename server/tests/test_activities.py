@@ -170,6 +170,50 @@ class TestCreateActivity:
         )
         assert res.status_code == 400
 
+    def test_create_title_too_long(self, client, test_trip):
+        """Title over 200 characters returns 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}/activities",
+            json={
+                "title": "x" * 201,
+                "date": "2027-01-03",
+                "start_time": "09:00",
+                "end_time": "10:00",
+                "location": "Park",
+            },
+        )
+        assert res.status_code == 400
+        assert "200" in res.get_json()["error"]
+
+    def test_create_location_too_long(self, client, test_trip):
+        """Location over 500 characters returns 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}/activities",
+            json={
+                "title": "Walk",
+                "date": "2027-01-03",
+                "start_time": "09:00",
+                "end_time": "10:00",
+                "location": "x" * 501,
+            },
+        )
+        assert res.status_code == 400
+        assert "500" in res.get_json()["error"]
+
+    def test_create_maximum_lengths_allowed(self, client, test_trip):
+        """A 200-character title and 500-character location are accepted."""
+        res = client.post(
+            f"/api/trips/{test_trip}/activities",
+            json={
+                "title": "x" * 200,
+                "date": "2027-01-03",
+                "start_time": "09:00",
+                "end_time": "10:00",
+                "location": "y" * 500,
+            },
+        )
+        assert res.status_code == 201
+
     def test_create_invalid_date(self, client, test_trip):
         """Non-ISO date format returns 400."""
         res = client.post(
@@ -416,6 +460,32 @@ class TestUpdateActivity:
             json={"location": ""},
         )
         assert res.status_code == 400
+
+    def test_update_title_too_long(self, client, test_activity):
+        """PATCH with a title over 200 characters returns 400."""
+        res = client.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"title": "x" * 201},
+        )
+        assert res.status_code == 400
+        assert "200" in res.get_json()["error"]
+
+    def test_update_location_too_long(self, client, test_activity):
+        """PATCH with a location over 500 characters returns 400."""
+        res = client.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"location": "x" * 501},
+        )
+        assert res.status_code == 400
+        assert "500" in res.get_json()["error"]
+
+    def test_update_maximum_lengths_allowed(self, client, test_activity):
+        """PATCH with a 200-character title and 500-character location works."""
+        res = client.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"title": "x" * 200, "location": "y" * 500},
+        )
+        assert res.status_code == 200
 
     def test_update_null_field(self, client, test_activity):
         """PATCH with a null JSON value returns 400, not 500."""
