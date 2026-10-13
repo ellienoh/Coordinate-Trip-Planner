@@ -8,6 +8,9 @@ from models.organization import Organization
 
 organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")
 
+VALID_ORG_TYPES = {"Family", "Travel agency", "School", "Club"}
+_INVALID_TYPE_MSG = "Invalid org_type. Must be Family, Travel agency, School, or Club."
+
 
 @organizations_bp.post("")
 def create_organization():
@@ -19,16 +22,21 @@ def create_organization():
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
     about = data.get("about", "").strip()
+    org_type_raw = data.get("org_type")
+    org_type = org_type_raw.strip() if isinstance(org_type_raw, str) else None
 
     if not title:
         return jsonify(error="Title cannot be empty."), 400
     if not about:
         return jsonify(error="About section cannot be empty."), 400
+    if org_type is not None and org_type not in VALID_ORG_TYPES:
+        return jsonify(error=_INVALID_TYPE_MSG), 400
 
     organization = Organization(
         title=title,
         about=about,
         owner_id=user_id,
+        org_type=org_type,
     )
     db.session.add(organization)
     db.session.commit()
@@ -38,6 +46,7 @@ def create_organization():
         about=organization.about,
         owner_id=organization.owner_id,
         is_archived=organization.is_archived,
+        org_type=organization.org_type,
     ), 201
 
 
@@ -55,6 +64,7 @@ def list_my_organizations():
             about=t.about,
             owner_id=t.owner_id,
             is_archived=t.is_archived,
+            org_type=t.org_type,
         )
 
     def fetch(archived):
@@ -88,6 +98,7 @@ def get_organization(org_id: int):
         about=organization.about,
         owner_id=organization.owner_id,
         is_archived=organization.is_archived,
+        org_type=organization.org_type,
     ), 200
 
 
@@ -112,6 +123,13 @@ def update_organization(org_id):
     if not about:
         return jsonify(error="About section cannot be empty."), 400
 
+    if "org_type" in data:
+        org_type_raw = data["org_type"]
+        org_type = org_type_raw.strip() if isinstance(org_type_raw, str) else None
+        if org_type is not None and org_type not in VALID_ORG_TYPES:
+            return jsonify(error=_INVALID_TYPE_MSG), 400
+        organization.org_type = org_type
+
     organization.title = title
     organization.about = about
 
@@ -123,6 +141,7 @@ def update_organization(org_id):
         about=organization.about,
         owner_id=organization.owner_id,
         is_archived=organization.is_archived,
+        org_type=organization.org_type,
     ), 200
 
 
