@@ -9,8 +9,18 @@ import SignUpPage from './pages/SignUpPage'
 import TripInvitePage from './pages/TripInvitePage'
 import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
-import NewTripForm from './pages/NewTripForm'
-import TripDetailsPage from './pages/TripDetailsPage'
+import NewTripPage from './pages/NewTripPage'
+import EditTripPage from './pages/EditTripPage'
+import TripMenuPage from './pages/TripMenuPage'
+import NewOrgPage from './pages/NewOrgPage'
+import EditOrgPage from './pages/EditOrgPage'
+import OrgMenuPage from './pages/OrgMenuPage'
+
+import TripLayout from './layouts/TripLayout'
+import ItineraryTab from './pages/ItinViewPage'
+import TripDetailsTab from './pages/TripDetailsPage'
+import NewActivityPage from './pages/NewActivityPage'
+import EditActivityPage from './pages/EditActivityPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -19,15 +29,32 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
         </Route>
+        <Route element={<AppLayout />}>
+          <Route path="trips" index element={<TripMenuPage />} />
+          <Route path="orgs" index element={<OrgMenuPage />} />
+        </Route>
+
+        <Route element={<AppLayout />}>
+          <Route path="trips" index element={<TripMenuPage />} />
+          <Route path="trips/:trip_id" element={<TripLayout />}>
+            <Route index element={<TripDetailsTab />} />
+            <Route path="itinerary" element={<ItineraryTab />} />
+            <Route path="itinerary/new" element={<NewActivityPage />} />
+            <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
+          </Route>
+        </Route>
 
         <Route element={<AuthLayout />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignUpPage />} />
         </Route>
 
-        <Route path="trips/:trip_id" element={<TripDetailsPage />} />
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />
-        <Route path="new-trip" element={<NewTripForm />} />
+        <Route path="trips/:trip_id/edit-trip" element={<EditTripPage />} />
+        <Route path="new-trip" element={<NewTripPage />} />
+        <Route path="orgs/:org_id/edit-org" element={<EditOrgPage />} />
+        <Route path="new-org" element={<NewOrgPage />} />
+        
       </Routes>
     </BrowserRouter>
   </StrictMode>,

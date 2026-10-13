@@ -1,9 +1,166 @@
 """Tests for trip, invitation, and participant endpoints."""
 
 
+class TestCreateTrip:
+    def test_create_trip_success(self, client):
+        """POST /api/trips creates a new trip and returns 201."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "1000.00",
+                "participants_can_edit": True,
+            },
+        )
+        assert res.status_code == 201
+        data = res.get_json()
+        assert data["title"] == "Test Trip"
+        assert data["start_date"] == "2027-01-01"
+        assert data["end_date"] == "2027-01-10"
+        assert data["budget"] == "1000.00"
+        assert data["participants_can_edit"] is True
+
+    def test_create_trip_logged_out(self, logged_out_client):
+        """POST returns error 401 if the user is not logged in."""
+        res = logged_out_client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "1000.00",
+                "participants_can_edit": True,
+            },
+        )
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_create_trip_missing_title(self, client):
+        """trip with a missing title returns error 400."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "1000.00",
+                "participants_can_edit": False,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "title cannot be empty"
+
+    def test_create_trip_missing_start_date(self, client):
+        """Trip with a missing start date returns error 400."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "",
+                "end_date": "2027-01-10",
+                "budget": "1000.00",
+                "participants_can_edit": False,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "start_date cannot be empty"
+
+    def test_create_trip_missing_end_date(self, client):
+        """Trip with a missing end date returns error 400."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "",
+                "budget": "1000.00",
+                "participants_can_edit": False,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "end_date cannot be empty"
+
+    def test_create_trip_invalid_start_date_format(self, client):
+        """Trip with an invalid date format returns error 400."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "01-01-2027",
+                "end_date": "2027-01-10",
+                "budget": "1000.00",
+                "participants_can_edit": False,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Invalid date format. Use YYYY-MM-DD."
+
+    def test_create_trip_invalid_end_date_format(self, client):
+        """Trip with an invalid date format returns error 400."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "10-01-2027",
+                "budget": "1000.00",
+                "participants_can_edit": False,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Invalid date format. Use YYYY-MM-DD."
+
+    def test_create_trip_start_date_after_end_date(self, client):
+        """Trip with a start date after the end date returns error 400."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-10",
+                "end_date": "2027-01-01",
+                "budget": "1000.00",
+                "participants_can_edit": False,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "start_date cannot be after end_date"
+
+    def test_create_trip_missing_budget(self, client):
+        """Trip with a missing budget returns success 201 with budget as None."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "participants_can_edit": False,
+            },
+        )
+        assert res.status_code == 201
+        data = res.get_json()
+        assert data["budget"] is None
+
+    def test_create_trip_missing_participants_can_edit(self, client):
+        """Trip with a missing participants_can_edit returns success 201 with False."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "1000.00",
+            },
+        )
+        assert res.status_code == 201
+        data = res.get_json()
+        assert data["participants_can_edit"] is False
+
+
 class TestGetTrip:
     def test_get_trip_success(self, client, test_trip):
-        """GET /api/trips/<id> returns trip details."""
+        """GET /api/trips/<id> returns trip details and returns 201."""
         res = client.get(f"/api/trips/{test_trip}")
         assert res.status_code == 200
         data = res.get_json()
@@ -12,29 +169,274 @@ class TestGetTrip:
         assert data["start_date"] == "2027-01-01"
         assert data["end_date"] == "2027-01-10"
 
+    def test_get_trip_logged_out(self, logged_out_client, test_trip):
+        """GET returns error 401 if the user is not logged in."""
+        res = logged_out_client.get(f"/api/trips/{test_trip}")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_get_trip_not_owner(self, diff_client, test_trip):
+        """GET returns error 403 if the user is not the trip owner."""
+        res = diff_client.get(f"/api/trips/{test_trip}")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
+
+    def test_get_trip_invalid_id(self, client):
+        """GET with a non-integer trip ID returns error 404."""
+        res = client.get("/api/trips/abc")
+        assert res.status_code == 404
+
+    def test_get_trip_missing_id(self, client):
+        """GET with a missing trip ID returns error 404."""
+        res = client.get("/api/trips/")
+        assert res.status_code == 404
+
     def test_get_trip_not_found(self, client):
-        """GET for a nonexistent trip returns 404."""
+        """GET for a nonexistent trip returns error 404."""
         res = client.get("/api/trips/999999")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Trip not found"
+
+
+class TestListMyTrips:
+    def test_list_my_trips_success(self, client, test_trip):
+        """Returns a list of trips for the current user with code 201."""
+        res = client.get("/api/trips")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert "current" in data and "archived" in data
+        current_ids = [t["id"] for t in data["current"]]
+        archived_ids = [t["id"] for t in data["archived"]]
+        assert test_trip in current_ids or test_trip in archived_ids
+
+    def test_list_my_trips_logged_out(self, logged_out_client):
+        """Returns error 401 if the user is not logged in."""
+        res = logged_out_client.get("/api/trips")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_list_no_trips(self, diff_client):
+        """Returns empty lists if the user has no trips."""
+        res = diff_client.get("/api/trips")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["current"] == []
+        assert data["archived"] == []
+
+
+class TestUpdateTrip:
+    def test_update_trip_success(self, client, test_trip):
+        """POST /api/trips/<id> updates trip details and returns 201."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Updated Trip Title",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-10",
+                "budget": "1500.00",
+                "participants_can_edit": True,
+            },
+        )
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["title"] == "Updated Trip Title"
+        assert data["start_date"] == "2027-02-01"
+        assert data["end_date"] == "2027-02-10"
+        assert data["budget"] == "1500.00"
+        assert data["participants_can_edit"] is True
+
+    def test_update_trip_logged_out(self, logged_out_client, test_trip):
+        """POST returns error 401 if the user is not logged in."""
+        res = logged_out_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Updated Trip Title",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-10",
+                "budget": "1500.00",
+                "participants_can_edit": True,
+            },
+        )
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_update_trip_not_owner(self, diff_client, test_trip):
+        """POST returns error 403 if the user is not the trip owner."""
+        res = diff_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Updated Trip Title",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-10",
+                "budget": "1500.00",
+                "participants_can_edit": True,
+            },
+        )
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
+
+    def test_update_trip_not_found(self, client):
+        """POST for a nonexistent trip returns error 404."""
+        res = client.post(
+            "/api/trips/999999",
+            json={"title": "Nonexistent Trip"},
+        )
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Trip not found"
+
+    def test_update_trip_invalid_id(self, client):
+        """POST with a non-integer trip ID returns error 404."""
+        res = client.post(
+            "/api/trips/abc",
+            json={"title": "Invalid Trip ID"},
+        )
+        assert res.status_code == 404
+
+    def test_update_trip_missing_title(self, client, test_trip):
+        """Trip with a missing title returns error 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={"title": "", "start_date": "2027-01-01", "end_date": "2027-01-10"},
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "title cannot be empty"
+
+    def test_update_trip_missing_start_date(self, client, test_trip):
+        """Trip with a missing start date returns error 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={"title": "Test Trip", "start_date": "", "end_date": "2027-01-10"},
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "start_date cannot be empty"
+
+    def test_update_trip_missing_end_date(self, client, test_trip):
+        """Trip with a missing end date returns error 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={"title": "Test Trip", "start_date": "2027-01-01", "end_date": ""},
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "end_date cannot be empty"
+
+    def test_update_trip_invalid_start_date_format(self, client, test_trip):
+        """Trip with an invalid start date format returns error 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Test Trip",
+                "start_date": "01-01-2027",
+                "end_date": "2027-01-10",
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Invalid start_date format. Use YYYY-MM-DD."
+
+    def test_update_trip_invalid_end_date_format(self, client, test_trip):
+        """Trip with an invalid end date format returns error 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "10-01-2027",
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Invalid end_date format. Use YYYY-MM-DD."
+
+    def test_update_trip_start_date_after_end_date(self, client, test_trip):
+        """Trip with a start date after the end date returns error 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-10",
+                "end_date": "2027-01-01",
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "start_date cannot be after end_date"
+
+    def test_update_trip_missing_budget(self, client, test_trip):
+        """Trip with a missing budget returns success 201 with budget as None."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+            },
+        )
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["budget"] is None
+
+    def test_update_trip_missing_participants_can_edit(self, client, test_trip):
+        """Trip with a missing participants_can_edit returns success 201 with False."""
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Test Trip",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "1000.00",
+            },
+        )
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["participants_can_edit"] is False
+
+
+class TestToggleArchive:
+    def test_toggle_archive_success(self, client, test_trip):
+        """POST /api/trips/<id>/archive toggles the archived status and returns 201."""
+        res = client.post(f"/api/trips/{test_trip}/archive")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["success"] is True
+
+    def test_toggle_archive_logged_out(self, logged_out_client, test_trip):
+        """POST returns error 401 if the user is not logged in."""
+        res = logged_out_client.post(f"/api/trips/{test_trip}/archive")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_toggle_archive_not_owner(self, diff_client, test_trip):
+        """POST returns error 403 if the user is not the trip owner."""
+        res = diff_client.post(f"/api/trips/{test_trip}/archive")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
+
+    def test_toggle_archive_not_found(self, client):
+        """POST for a nonexistent trip returns error 404."""
+        res = client.post("/api/trips/999999/archive")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Trip not found"
+
+    def test_toggle_archive_invalid_id(self, client):
+        """POST with a non-integer trip ID returns error 404."""
+        res = client.post("/api/trips/abc/archive")
         assert res.status_code == 404
 
 
 class TestTripInvitations:
-    def test_invite_success(self, client, test_trip, test_user):
+    def test_invite_success(self, client, test_trip, test_invitee_user):
         """Inviting an existing user returns 201 with a pending invitation only.
         Story #8 handles acceptance and participant conversion."""
         res = client.post(
             f"/api/trips/{test_trip}/invitations",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         assert res.status_code == 201
         data = res.get_json()
-        assert data["invitee_username"] == test_user["username"]
+        assert data["invitee_username"] == test_invitee_user["username"]
         assert data["trip_id"] == test_trip
         assert data["status"] == "pending"
 
         parts_res = client.get(f"/api/trips/{test_trip}/participants")
         usernames = [p["username"] for p in parts_res.get_json()["participants"]]
-        assert test_user["username"] not in usernames
+        assert test_invitee_user["username"] not in usernames
 
     def test_invite_nonexistent_user(self, client, test_trip):
         """Inviting a username that doesn't exist returns 404."""
@@ -44,15 +446,15 @@ class TestTripInvitations:
         )
         assert res.status_code == 404
 
-    def test_invite_duplicate(self, client, test_trip, test_user):
+    def test_invite_duplicate(self, client, test_trip, test_invitee_user):
         """A second pending invitation for the same user returns 409."""
         client.post(
             f"/api/trips/{test_trip}/invitations",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         res = client.post(
             f"/api/trips/{test_trip}/invitations",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         assert res.status_code == 409
 
@@ -61,61 +463,61 @@ class TestTripInvitations:
         res = client.post(f"/api/trips/{test_trip}/invitations", json={})
         assert res.status_code == 400
 
-    def test_invite_nonexistent_trip(self, client, test_user):
+    def test_invite_nonexistent_trip(self, client, test_invitee_user):
         """Inviting to a trip that doesn't exist returns 404."""
         res = client.post(
             "/api/trips/999999/invitations",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         assert res.status_code == 404
 
 
 class TestTripParticipants:
-    def test_add_participant_success(self, client, test_trip, test_user):
+    def test_add_participant_success(self, client, test_trip, test_invitee_user):
         """Adding a participant returns 201 with participant data."""
         res = client.post(
             f"/api/trips/{test_trip}/participants",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         assert res.status_code == 201
         data = res.get_json()
-        assert data["username"] == test_user["username"]
+        assert data["username"] == test_invitee_user["username"]
         assert data["trip_id"] == test_trip
 
-    def test_add_participant_duplicate(self, client, test_trip, test_user):
+    def test_add_participant_duplicate(self, client, test_trip, test_invitee_user):
         """Adding the same participant twice returns 409."""
         client.post(
             f"/api/trips/{test_trip}/participants",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         res = client.post(
             f"/api/trips/{test_trip}/participants",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         assert res.status_code == 409
 
-    def test_add_participant_nonexistent_trip(self, client, test_user):
+    def test_add_participant_nonexistent_trip(self, client, test_invitee_user):
         """Adding a participant to a nonexistent trip returns 404."""
         res = client.post(
             "/api/trips/999999/participants",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         assert res.status_code == 404
 
-    def test_list_participants(self, client, test_trip, test_user):
+    def test_list_participants(self, client, test_trip, test_invitee_user):
         """GET participants returns the added participant."""
         client.post(
             f"/api/trips/{test_trip}/participants",
-            json={"username": test_user["username"]},
+            json={"username": test_invitee_user["username"]},
         )
         res = client.get(f"/api/trips/{test_trip}/participants")
         assert res.status_code == 200
         usernames = [p["username"] for p in res.get_json()["participants"]]
-        assert test_user["username"] in usernames
+        assert test_invitee_user["username"] in usernames
 
-    def test_remove_participant_disabled(self, client, test_trip, test_user):
+    def test_remove_participant_disabled(self, client, test_trip, test_invitee_user):
         """DELETE participant returns 501 until trip ownership is implemented."""
         res = client.delete(
-            f"/api/trips/{test_trip}/participants/{test_user['username']}"
+            f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}"
         )
         assert res.status_code == 501

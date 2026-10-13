@@ -1,20 +1,46 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { API_BASE } from "../config";
 
 export default function LoginPage() {
-    const [email, set_email] = useState("");
+    const navigate = useNavigate();
+    const [identifier, set_identifier] = useState("");
     const [password, set_password] = useState("");
     const [error, set_error] = useState("");
+    const [submitting, set_submitting] = useState(false);
 
-    const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
+    async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
         e.preventDefault();
-        if (!email || !password) {
-            set_error("Please enter your email and password.");
+        if (!identifier.trim() || !password) {
+            set_error("Please enter your identifier and password.");
             return;
         }
-        set_error("");
-        // TODO: send to the login endpoint
 
+        set_submitting(true);
+        set_error("");
+
+        try {
+            const res = await fetch(
+                `${API_BASE}/api/auth/login`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ identifier, password }),
+                }
+            )
+            const data = await res.json()
+            if (!res.ok) {
+                set_error(data.error || 'Login failed.')
+                return
+            }
+            navigate('/')
+        } catch {
+            set_error('An error occurred. Please try again.')
+        } finally {
+            set_submitting(false)
+        }
+        
     };
 
     return (
@@ -25,13 +51,14 @@ export default function LoginPage() {
             </div>
 
             <form className="auth-card" onSubmit={handleSubmit}>
-                <label htmlFor="email">Email</label>
+                <label htmlFor="identifier">Username or Email</label>
                 <input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => set_email(e.target.value)}
+                    id="identifier"
+                    type="text"
+                    autoComplete="username"
+                    value={identifier}
+                    onChange={(e) => set_identifier(e.target.value)}
+                    disabled={submitting}
                 />
 
                 <label htmlFor="password">Password</label>
@@ -41,6 +68,7 @@ export default function LoginPage() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => set_password(e.target.value)}
+                    disabled={submitting}
                 />
 
                 {/* <Link to="/forgot-password">
@@ -49,7 +77,9 @@ export default function LoginPage() {
 
                 <p className="auth-error">{error}</p>
 
-                <button type="submit">Log In</button>
+                <button type="submit" disabled={submitting}>
+                    {submitting ? 'Logging in...' : 'Login'}
+                </button>
 
                 <p>
                     Don't have an account? <Link to="/signup">Sign up</Link>

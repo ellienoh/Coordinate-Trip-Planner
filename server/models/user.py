@@ -22,3 +22,25 @@ class User(db.Model):
     is_public = db.Column(
         db.Boolean, nullable=False, default=True, server_default=sa.true()
     )
+
+    owned_organizations = db.relationship(
+        "Organization", back_populates="owner", cascade="all, delete-orphan"
+    )
+
+    owned_trips = db.relationship(
+        "Trip", back_populates="owner", cascade="all, delete-orphan"
+    )
+
+    current_trips = db.relationship(
+        "Trip",
+        primaryjoin="and_(User.id == Trip.owner_id, Trip.is_archived.is_(False))",
+        viewonly=True,
+        order_by="Trip.start_date",
+    )
+
+    archived_trips = db.relationship(
+        "Trip",
+        primaryjoin="and_(User.id == Trip.owner_id, Trip.is_archived.is_(True))",
+        viewonly=True,
+        order_by="Trip.start_date.desc()",
+    )
