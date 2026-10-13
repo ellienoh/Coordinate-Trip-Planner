@@ -5,5 +5,13 @@ from models.trip import Trip
 from models.trip_invitation import TripInvitation
 from models.trip_participant import TripParticipant
 from models.user import User
+from models.wishlist_item import WishlistItem
 
-__all__ = ["Activity", "Trip", "TripInvitation", "TripParticipant", "User"]
+__all__ = [
+    "Activity",
+    "Trip",
+    "TripInvitation",
+    "TripParticipant",
+    "User",
+    "WishlistItem",
+]
