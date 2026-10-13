@@ -45,7 +45,7 @@ export default function NewOrgPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while creating the organization.');
 
-            navigate(`/orgs/${data.id}/edit-org`);
+            navigate(`/orgs`);
 
         } catch (err: any) {
             set_error(err.message);

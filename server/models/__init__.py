@@ -15,4 +15,5 @@ __all__ = [
     "TripInvitation",
     "TripParticipant",
     "User",
+    "WishlistItem",
 ]

@@ -196,6 +196,7 @@ def update_trip(trip_id):
 
 
 @trips_bp.post("/<int:trip_id>/archive")
+@login_required
 def toggle_archive_trip(trip_id):
     """Toggle the archive status of a trip by its ID."""
     trip = db.session.get(Trip, trip_id)

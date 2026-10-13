@@ -9,7 +9,7 @@ class Organization(db.Model):
     __tablename__ = "organizations"
 
     id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(200), nullable=False, unique=True)
+    title = db.Column(db.String(200), nullable=False)
     about = db.Column(db.String(1000), nullable=True)
     owner_id = db.Column(
         db.Integer,
