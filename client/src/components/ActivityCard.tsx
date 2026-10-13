@@ -7,10 +7,9 @@ interface Props {
   activity: Activity;
   on_edit: (id: number) => void;
   on_delete: (id: number) => void;
-  has_conflict: boolean;
 }
 
-export default function ActivityCard({ activity, on_edit, on_delete, has_conflict}: Props) {
+export default function ActivityCard({ activity, on_edit, on_delete}: Props) {
   const [menu_open, set_menu_open] = useState(false);
 
   const wrapper_ref = useRef<HTMLDivElement>(null);
