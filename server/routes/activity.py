@@ -8,6 +8,7 @@ from sqlalchemy import select
 from auth_utils import login_required
 from extensions import db
 from models import Activity, Trip
+from utils.conflicts import find_trip_conflicts
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
 MAX_TITLE_LENGTH = 200
@@ -102,6 +103,16 @@ def create_activity(trip_id):
 
     if start_time >= end_time:
         return jsonify(error="start_time must be before end_time"), 400
+
+    conflicts = find_trip_conflicts(trip_id, date, start_time, end_time)
+    if conflicts and not data.get("allow_conflicts"):
+        return (
+            jsonify(
+                error="Activity conflicts with existing activities",
+                conflicts=[activity_to_dict(a) for a in conflicts],
+            ),
+            409,
+        )
 
     activity = Activity(
         trip_id=trip_id,

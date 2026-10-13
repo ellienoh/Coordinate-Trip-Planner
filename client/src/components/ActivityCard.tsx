@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { Activity } from "../types/Activity";
 import styles from "./ActivityCard.module.css";
+import { formatTimeRange } from "../utils/TimeFormatter";
 
 interface Props {
   activity: Activity;
   on_edit: (id: number) => void;
   on_delete: (id: number) => void;
 }
-
-const fmt = (date: string, time: string) =>
-  new Date(`${date}T${time}`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 export default function ActivityCard({ activity, on_edit, on_delete }: Props) {
   const [menu_open, set_menu_open] = useState(false);
@@ -34,7 +32,7 @@ export default function ActivityCard({ activity, on_edit, on_delete }: Props) {
       <div>
         <h3>{activity.title}</h3>
         <p>@{activity.location}</p>
-        <p>{fmt(activity.date, activity.start_time)} - {fmt(activity.date, activity.end_time)}</p>
+        <p>{formatTimeRange(activity.start_time, activity.end_time)}</p>
       </div>
       <div className={styles.menu_wrapper} ref={wrapper_ref}>
         <button className={styles.menu_button} aria-label="Activity options"
