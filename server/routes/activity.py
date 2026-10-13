@@ -223,6 +223,22 @@ def update_activity(trip_id, activity_id):
     if activity.start_time >= activity.end_time:
         return jsonify(error="start_time must be before end_time"), 400
 
+    conflicts = find_trip_conflicts(
+        trip_id,
+        activity.date,
+        activity.start_time,
+        activity.end_time,
+        exclude_id=activity.id,
+    )
+    if conflicts and not data.get("allow_conflicts"):
+        return (
+            jsonify(
+                error="Activity conflicts with existing activities",
+                conflicts=[activity_to_dict(a) for a in conflicts],
+            ),
+            409,
+        )
+
     db.session.commit()
 
     return jsonify(activity_to_dict(activity)), 200
