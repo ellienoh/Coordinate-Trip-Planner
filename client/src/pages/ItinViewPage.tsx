@@ -78,6 +78,7 @@ export default function ItineraryPage() {
                             activity={a}
                             on_edit={() => navigate(`/trips/${trip_id}/itinerary/${a.id}/edit`)}
                             on_delete={handleDelete}
+                            has_conflict={a.has_conflict || false}
                         />
                     ))}
                 </section>

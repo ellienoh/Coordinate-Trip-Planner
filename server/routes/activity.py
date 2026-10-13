@@ -8,7 +8,7 @@ from sqlalchemy import select
 from auth_utils import login_required
 from extensions import db
 from models import Activity, Trip
-from utils.conflicts import find_trip_conflicts
+from utils.conflicts import find_conflicts, find_trip_conflicts
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
 MAX_TITLE_LENGTH = 200
@@ -144,7 +144,17 @@ def get_activities(trip_id):
         .scalars()
         .all()
     )
-    return jsonify(activities=[activity_to_dict(a) for a in activities])
+    result = []
+    for a in activities:
+        item = activity_to_dict(a)
+        item["has_conflict"] = bool(
+            find_conflicts(
+                a.date, a.start_time, a.end_time, activities, exclude_id=a.id
+            )
+        )
+        result.append(item)
+
+    return jsonify(activities=result)
 
 
 @activity_bp.patch("/activities/<int:activity_id>")

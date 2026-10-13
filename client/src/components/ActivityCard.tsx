@@ -7,9 +7,10 @@ interface Props {
   activity: Activity;
   on_edit: (id: number) => void;
   on_delete: (id: number) => void;
+  has_conflict: boolean;
 }
 
-export default function ActivityCard({ activity, on_edit, on_delete }: Props) {
+export default function ActivityCard({ activity, on_edit, on_delete, has_conflict}: Props) {
   const [menu_open, set_menu_open] = useState(false);
 
   const wrapper_ref = useRef<HTMLDivElement>(null);
@@ -31,6 +32,9 @@ export default function ActivityCard({ activity, on_edit, on_delete }: Props) {
     <div className={styles.activity_card}>
       <div>
         <h3>{activity.title}</h3>
+        {activity.has_conflict && (
+            <span className={styles.conflict_badge}>⚠ Overlaps another activity</span>
+        )}
         <p>@{activity.location}</p>
         <p>{formatTimeRange(activity.start_time, activity.end_time)}</p>
       </div>
