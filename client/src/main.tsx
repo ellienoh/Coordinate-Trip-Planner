@@ -11,9 +11,10 @@ import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
 import NewTripPage from './pages/NewTripPage'
 import EditTripPage from './pages/EditTripPage'
-
 import TripMenuPage from './pages/TripMenuPage'
-
+import NewOrgPage from './pages/NewOrgPage'
+import EditOrgPage from './pages/EditOrgPage'
+import OrgMenuPage from './pages/OrgMenuPage'
 
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/ItinViewPage'
@@ -25,8 +26,14 @@ createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+        </Route>
+        <Route element={<AppLayout />}>
           <Route path="trips" index element={<TripMenuPage />} />
+          <Route path="orgs" index element={<OrgMenuPage />} />
+        </Route>
 
+        <Route element={<AppLayout />}>
+          <Route path="trips" index element={<TripMenuPage />} />
           <Route path="trips/:trip_id" element={<TripLayout />}>
             <Route index element={<TripDetailsTab />} />
             <Route path="itinerary" element={<ItineraryTab />} />
@@ -41,6 +48,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />
         <Route path="trips/:trip_id/edit-trip" element={<EditTripPage />} />
         <Route path="new-trip" element={<NewTripPage />} />
+        <Route path="orgs/:org_id/edit-org" element={<EditOrgPage />} />
+        <Route path="new-org" element={<NewOrgPage />} />
         
       </Routes>
     </BrowserRouter>

@@ -44,11 +44,11 @@ export default function EditTripPage() {
         set_error(null);
         
         try {
-            // Send POST request to create a new trip
-            const res = await fetch(`${API_BASE}/api/trips/<int:trip_id>`.replace('<int:trip_id>', trip_id), {
+            // Send POST request to edit this trip
+            const res = await fetch(`${API_BASE}/api/trips/${trip_id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+                body: JSON.stringify({  
                     title,
                     start_date: start_date,
                     end_date: end_date,
@@ -62,7 +62,7 @@ export default function EditTripPage() {
             if (!res.ok) throw new Error(data.error || 'An error occurred while saving trip changes.');
 
             // For now, navigate to the trip details page for this trip
-            navigate(`/trips/:trip_id`.replace(':trip_id', data.id));
+            navigate(`/trips/${data.id}`);
 
         } catch (err: any) {
             set_error(err.message);

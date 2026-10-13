@@ -105,7 +105,7 @@ def list_my_trips():
         ).scalars()
         return [serialize(t) for t in rows]
 
-    return jsonify(current=fetch(False), archived=fetch(True)), 201
+    return jsonify(current=fetch(False), archived=fetch(True)), 200
 
 
 @trips_bp.get("/<int:trip_id>")
@@ -129,7 +129,7 @@ def get_trip(trip_id):
         created_at=trip.created_at.isoformat(),
         owner_id=trip.owner_id,
         is_archived=trip.is_archived,
-    ), 201
+    ), 200
 
 
 @trips_bp.post("/<int:trip_id>")
@@ -158,7 +158,9 @@ def update_trip(trip_id):
         return jsonify(error="end_date cannot be empty"), 400
     if not budget:
         budget = None
+
     trip.title = title
+
     if start_date_str:
         try:
             trip.start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
@@ -189,14 +191,14 @@ def update_trip(trip_id):
             participants_can_edit=trip.participants_can_edit,
             created_at=trip.created_at.isoformat(),
         ),
-        201,
+        200,
     )
 
 
 @trips_bp.post("/<int:trip_id>/archive")
 @login_required
-def archive_trip(trip_id):
-    """Archive a trip by its ID."""
+def toggle_archive_trip(trip_id):
+    """Toggle the archive status of a trip by its ID."""
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
@@ -207,7 +209,7 @@ def archive_trip(trip_id):
     trip.is_archived = not trip.is_archived
     db.session.commit()
 
-    return jsonify(success=True), 201
+    return jsonify(success=True), 200
 
 
 @trips_bp.post("/<int:trip_id>/invitations")

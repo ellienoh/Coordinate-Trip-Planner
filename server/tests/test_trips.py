@@ -162,7 +162,7 @@ class TestGetTrip:
     def test_get_trip_success(self, client, test_trip):
         """GET /api/trips/<id> returns trip details and returns 201."""
         res = client.get(f"/api/trips/{test_trip}")
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["id"] == test_trip
         assert data["title"] == "Story7 Test Trip"
@@ -202,7 +202,7 @@ class TestListMyTrips:
     def test_list_my_trips_success(self, client, test_trip):
         """Returns a list of trips for the current user with code 201."""
         res = client.get("/api/trips")
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert "current" in data and "archived" in data
         current_ids = [t["id"] for t in data["current"]]
@@ -218,7 +218,7 @@ class TestListMyTrips:
     def test_list_no_trips(self, diff_client):
         """Returns empty lists if the user has no trips."""
         res = diff_client.get("/api/trips")
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["current"] == []
         assert data["archived"] == []
@@ -237,7 +237,7 @@ class TestUpdateTrip:
                 "participants_can_edit": True,
             },
         )
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["title"] == "Updated Trip Title"
         assert data["start_date"] == "2027-02-01"
@@ -368,7 +368,7 @@ class TestUpdateTrip:
                 "end_date": "2027-01-10",
             },
         )
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["budget"] is None
 
@@ -383,7 +383,7 @@ class TestUpdateTrip:
                 "budget": "1000.00",
             },
         )
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["participants_can_edit"] is False
 
@@ -392,7 +392,7 @@ class TestToggleArchive:
     def test_toggle_archive_success(self, client, test_trip):
         """POST /api/trips/<id>/archive toggles the archived status and returns 201."""
         res = client.post(f"/api/trips/{test_trip}/archive")
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["success"] is True
 

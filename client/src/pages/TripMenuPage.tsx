@@ -1,20 +1,13 @@
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
 import { API_BASE } from "../config";
-
-interface TripSummary {
-    id: number;
-    title: string;
-    start_date: string;
-    end_date: string;
-    is_archived: boolean;
-}
+import type { Trip } from "../types/Trip";
 
 export default function TripMenuPage() {
     const navigate = useNavigate();
     const [currentTab, setCurrentTab] = useState<'current-trips' | 'archived-trips'>('current-trips');
     const [sortOrder, setSortOrder] = useState<'start_date' | 'alphabetical'>('start_date');
-    const [trips, set_trips] = useState<TripSummary[]>([]);
+    const [trips, set_trips] = useState<Trip[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
 
