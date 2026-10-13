@@ -21,7 +21,7 @@ def login_required(view):
         user = db.session.get(User, user_id) if user_id is not None else None
         if user is None:
             session.clear()
-            return jsonify(error="Not logged in."), 401
+            return jsonify(error="Authentication required"), 401
         g.current_user = user
         return view(*args, **kwargs)
 
