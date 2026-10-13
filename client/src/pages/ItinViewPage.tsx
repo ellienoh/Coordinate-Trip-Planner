@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import ActivityCard from "../components/ActivityCard";
 import type { Activity } from "../types/Activity";
 import { API_BASE } from "../config";
 
 export default function ItineraryPage() {
+    const navigate = useNavigate();
     const { trip_id } = useParams();
     const [trip_name, set_trip_name] = useState("");
     const [activities, set_activities] = useState<Activity[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState("");
+
 
     useEffect(() => {
         let cancelled = false;
@@ -64,7 +66,7 @@ export default function ItineraryPage() {
     return (
         <main>
             <h1>{trip_name}</h1>
-            <button onClick={() => {/* open add-activity form */ }}>Add Activity</button>
+            <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>
 
             {activities.length === 0 ? (
                 <p className="empty-message">No activities!</p>
