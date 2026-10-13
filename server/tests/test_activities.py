@@ -1,4 +1,4 @@
-"""Tests for activity create and update endpoints."""
+"""Tests for activity list, create, and update endpoints with access checks."""
 
 import pytest
 from sqlalchemy import delete
@@ -27,6 +27,104 @@ def test_activity(client, app, test_trip):
     with app.app_context():
         _db.session.execute(delete(Activity).where(Activity.id == activity_id))
         _db.session.commit()
+
+
+def make_activity(client, trip_id, **overrides):
+    """Create an activity through the API and return the response."""
+    body = {
+        "title": "Dinner",
+        "date": "2027-01-03",
+        "start_time": "19:00",
+        "end_time": "21:00",
+        "location": "The Restaurant",
+    }
+    body.update(overrides)
+    return client.post(f"/api/trips/{trip_id}/activities", json=body)
+
+
+class TestListActivities:
+    def test_returns_activities_in_order(self, client, test_trip):
+        """GET returns activities sorted by date, then start time."""
+        make_activity(
+            client,
+            test_trip,
+            title="Late",
+            date="2027-01-04",
+            start_time="18:00",
+            end_time="19:00",
+        )
+        make_activity(
+            client,
+            test_trip,
+            title="Afternoon",
+            date="2027-01-03",
+            start_time="14:00",
+            end_time="15:00",
+        )
+        make_activity(
+            client,
+            test_trip,
+            title="Morning",
+            date="2027-01-03",
+            start_time="09:00",
+            end_time="10:00",
+        )
+
+        res = client.get(f"/api/trips/{test_trip}/activities")
+
+        assert res.status_code == 200
+        titles = [a["title"] for a in res.get_json()["activities"]]
+        assert titles == ["Morning", "Afternoon", "Late"]
+
+    def test_empty_trip_returns_empty_list(self, client, test_trip):
+        """GET on a trip with no activities returns an empty list."""
+        res = client.get(f"/api/trips/{test_trip}/activities")
+        assert res.status_code == 200
+        assert res.get_json() == {"activities": []}
+
+    def test_nonexistent_trip(self, client):
+        """GET for a nonexistent trip returns 404."""
+        res = client.get("/api/trips/999999/activities")
+        assert res.status_code == 404
+
+
+class TestActivityAccess:
+    def test_logged_out_list(self, app, test_trip):
+        """Logged-out users can't list activities."""
+        anonymous = app.test_client()
+        res = anonymous.get(f"/api/trips/{test_trip}/activities")
+        assert res.status_code == 401
+
+    def test_logged_out_create(self, app, test_trip):
+        """Logged-out users can't create activities."""
+        anonymous = app.test_client()
+        assert make_activity(anonymous, test_trip).status_code == 401
+
+    def test_logged_out_update(self, app, test_activity):
+        """Logged-out users can't update activities."""
+        anonymous = app.test_client()
+        res = anonymous.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"title": "X"},
+        )
+        assert res.status_code == 401
+
+    def test_other_user_list(self, diff_client, test_trip):
+        """A user who doesn't own the trip gets 403 when listing."""
+        res = diff_client.get(f"/api/trips/{test_trip}/activities")
+        assert res.status_code == 403
+
+    def test_other_user_create(self, diff_client, test_trip):
+        """A user who doesn't own the trip gets 403 when creating."""
+        assert make_activity(diff_client, test_trip).status_code == 403
+
+    def test_other_user_update(self, diff_client, test_activity):
+        """A user who doesn't own the trip gets 403 when updating."""
+        res = diff_client.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"title": "Hijacked"},
+        )
+        assert res.status_code == 403
 
 
 class TestCreateActivity:
