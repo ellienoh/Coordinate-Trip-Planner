@@ -9,6 +9,8 @@ from extensions import db
 from models import Activity, Trip
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
+MAX_TITLE_LENGTH = 200
+MAX_LOCATION_LENGTH = 500
 
 
 @activity_bp.post("/activities")
@@ -44,6 +46,16 @@ def create_activity(trip_id):
         return jsonify(error="end_time is required"), 400
     if not location:
         return jsonify(error="location is required"), 400
+    if len(title) > MAX_TITLE_LENGTH:
+        return (
+            jsonify(error=f"title must be at most {MAX_TITLE_LENGTH} characters"),
+            400,
+        )
+    if len(location) > MAX_LOCATION_LENGTH:
+        return (
+            jsonify(error=f"location must be at most {MAX_LOCATION_LENGTH} characters"),
+            400,
+        )
 
     try:
         date = datetime.strptime(date_str, "%Y-%m-%d").date()
@@ -116,6 +128,11 @@ def update_activity(trip_id, activity_id):
         title = (_v if isinstance(_v, str) else "").strip()
         if not title:
             return jsonify(error="title must not be empty"), 400
+        if len(title) > MAX_TITLE_LENGTH:
+            return (
+                jsonify(error=f"title must be at most {MAX_TITLE_LENGTH} characters"),
+                400,
+            )
         activity.title = title
 
     if "date" in data:
@@ -150,6 +167,13 @@ def update_activity(trip_id, activity_id):
         location = (_v if isinstance(_v, str) else "").strip()
         if not location:
             return jsonify(error="location must not be empty"), 400
+        if len(location) > MAX_LOCATION_LENGTH:
+            return (
+                jsonify(
+                    error=f"location must be at most {MAX_LOCATION_LENGTH} characters"
+                ),
+                400,
+            )
         activity.location = location
 
     if activity.start_time >= activity.end_time:
