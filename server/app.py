@@ -1,29 +1,21 @@
 import os
-from datetime import datetime
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
 from flask_cors import CORS
-from sqlalchemy import UniqueConstraint, select, text
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db, migrate
-from models import Trip, TripInvitation
+from routes.activity import activity_bp
 from routes.auth import auth_bp
+from routes.friends import friends_bp
+from routes.organizations import organizations_bp
+from routes.profile import profile_bp
+from routes.trips import trips_bp
+from routes.wishlist import wishlist_bp
 
 load_dotenv()
-
-
-class TripParticipant(db.Model):
-    """A user who has been added as a participant on a trip."""
-
-    __tablename__ = "trip_participants"
-
-    id = db.Column(db.Integer, primary_key=True)
-    trip_id = db.Column(db.Integer, nullable=False)
-    username = db.Column(db.String(255), nullable=False)
-
-    __table_args__ = (UniqueConstraint("trip_id", "username"),)
 
 
 def create_app() -> Flask:
@@ -34,12 +26,31 @@ def create_app() -> Flask:
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
         "connect_args": {"connect_timeout": 3},
     }
-    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    # In production ALLOWED_ORIGIN is set to the Amplify URL.
+    # Cross-origin requests require SameSite=None; Secure and explicit CORS
+    # credentials support. Locally, Vite proxies /api to the same origin so
+    # SameSite=Lax and plain CORS are sufficient.
+    allowed_origin = os.environ.get("ALLOWED_ORIGIN")
+    if allowed_origin:
+        app.config["SESSION_COOKIE_SAMESITE"] = "None"
+        app.config["SESSION_COOKIE_SECURE"] = True
+    else:
+        app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
     db.init_app(app)
     migrate.init_app(app, db)
-    CORS(app)
+
+    if allowed_origin:
+        CORS(app, supports_credentials=True, origins=[allowed_origin])
+    else:
+        CORS(app)
+    app.register_blueprint(activity_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(friends_bp)
+    app.register_blueprint(trips_bp)
+    app.register_blueprint(profile_bp)
+    app.register_blueprint(wishlist_bp)
+    app.register_blueprint(organizations_bp)
 
     @app.get("/")
     def index():
@@ -57,135 +68,6 @@ def create_app() -> Flask:
                 jsonify(api="ok", database="error", detail=exc.__class__.__name__),
                 503,
             )
-
-    @app.post("/api/trips")
-    def create_trip():
-        """Create and store a new trip."""
-        data = request.get_json(silent=True) or {}
-        title = data.get("title", "").strip()
-        start_date_str = data.get("start_date", "").strip()
-        end_date_str = data.get("end_date", "").strip()
-        budget = data.get("budget")
-        participants_can_edit = bool(data.get("participants_can_edit", False))
-
-        if not title:
-            return jsonify(error="title is required"), 400
-        if not start_date_str:
-            return jsonify(error="start_date is required"), 400
-        if not end_date_str:
-            return jsonify(error="end_date is required"), 400
-
-        try:
-            start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
-            end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
-        except ValueError:
-            return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
-
-        trip = Trip(
-            title=title,
-            start_date=start_date,
-            end_date=end_date,
-            budget=budget,
-            participants_can_edit=participants_can_edit,
-        )
-        db.session.add(trip)
-        db.session.commit()
-
-        return (
-            jsonify(
-                id=trip.id,
-                title=trip.title,
-                start_date=trip.start_date.isoformat(),
-                end_date=trip.end_date.isoformat(),
-                budget=str(trip.budget) if trip.budget is not None else None,
-                participants_can_edit=trip.participants_can_edit,
-                created_at=trip.created_at.isoformat(),
-            ),
-            201,
-        )
-
-    @app.post("/api/trips/<int:trip_id>/invitations")
-    def create_trip_invitation(trip_id):
-        """Create and store a new trip invitation."""
-        data = request.get_json(silent=True) or {}
-        invitee_username = data.get("username", "").strip()
-
-        if not invitee_username:
-            return jsonify(error="username is required"), 400
-
-        existing = db.session.execute(
-            select(TripInvitation).where(
-                TripInvitation.trip_id == trip_id,
-                TripInvitation.invitee_username == invitee_username,
-                TripInvitation.status == "pending",
-            )
-        ).scalar()
-        if existing:
-            return (
-                jsonify(error="A pending invitation for this user already exists"),
-                409,
-            )
-
-        invitation = TripInvitation(trip_id=trip_id, invitee_username=invitee_username)
-        db.session.add(invitation)
-        db.session.commit()
-
-        return (
-            jsonify(
-                id=invitation.id,
-                trip_id=invitation.trip_id,
-                invitee_username=invitation.invitee_username,
-                status=invitation.status,
-            ),
-            201,
-        )
-
-    @app.post("/api/trips/<int:trip_id>/participants")
-    def add_trip_participant(trip_id):
-        """Add a participant to a trip."""
-        data = request.get_json(silent=True) or {}
-        username = data.get("username", "").strip()
-
-        if not username:
-            return jsonify(error="username is required"), 400
-
-        existing = db.session.execute(
-            select(TripParticipant).where(
-                TripParticipant.trip_id == trip_id,
-                TripParticipant.username == username,
-            )
-        ).scalar()
-        if existing:
-            return (
-                jsonify(error="This user is already a participant on this trip"),
-                409,
-            )
-
-        participant = TripParticipant(trip_id=trip_id, username=username)
-        db.session.add(participant)
-        db.session.commit()
-
-        return (
-            jsonify(
-                id=participant.id,
-                trip_id=participant.trip_id,
-                username=participant.username,
-            ),
-            201,
-        )
-
-    @app.get("/api/trips/<int:trip_id>/participants")
-    def get_trip_participants(trip_id):
-        """Return all participants for a trip."""
-        rows = (
-            db.session.execute(
-                select(TripParticipant).where(TripParticipant.trip_id == trip_id)
-            )
-            .scalars()
-            .all()
-        )
-
-        return jsonify(participants=[{"username": r.username} for r in rows])
 
     return app
 

@@ -1,11 +1,15 @@
 :root {
   --text: #342D2D;
+  --text-inverted: #fff;
   --text-muted: #6D6D6D;
   --bg: #fff;
   --border: #342D2D;
   --brand: #304BC3;
   --panel-bg: #F1F1F1;
   --link: #1856FF;
+  --panel-hover: #f0f0f0;
+  --text-hover: #0e3faa;
+  --danger: #c62828;
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
@@ -101,6 +105,75 @@ code {
   background: var(--code-bg);
 }
 
+/* New Trip Form Page */
+
+.new-trip-page, .new-org-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 48px 20px;
+  background: var(--bg);
+}
+
+.new-trip-form-card, .new-org-form-card {
+  width: 100%;
+  max-width: 620px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 36px 40px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.new-trip-subtitle, .new-org-subtitle {
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+
+.title-input, .date-input, .budget-input {
+  font: inherit;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  box-sizing: border-box;
+}
+
+.row {
+  display: flex;
+  gap: 20px;
+}
+
+.section {
+  padding-bottom: 16px;
+}
+
+.error {
+  font-size: 14px;
+  color: #c0392b;
+}
+
+.submit-button {
+  font: inherit;
+  width: 100%;
+  font-size: 15px;
+  padding: 10px 20px;
+  align-self: flex-start;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+/* Trip Invite Page */
+
 .trip-invite-page {
   min-height: 100vh;
   display: flex;
@@ -113,7 +186,7 @@ code {
 .trip-invite-card {
   width: 100%;
   max-width: 480px;
-  background: #f1f1f1;
+  background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 36px 40px;
@@ -171,7 +244,7 @@ code {
   padding: 10px 20px;
   align-self: flex-start;
   background: var(--brand);
-  color: #fff;
+  color: var(--bg);
   border: none;
   border-radius: 4px;
   cursor: pointer;
@@ -192,6 +265,129 @@ code {
   font-size: 15px;
   color: var(--text);
 }
+
+.back-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  cursor: pointer;
+  margin-bottom: 20px;
+  display: inline-block;
+  transition: background 0.15s, color 0.15s;
+}
+
+.back-button:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.back-button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Invitations page */
+
+.invitations-page {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+
+.invitations-empty {
+  color: var(--text-muted);
+  margin-top: 16px;
+}
+
+.invitations-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.invitation-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px 20px;
+}
+
+.invitation-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.invitation-trip-title {
+  font-weight: 600;
+}
+
+.invitation-from {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.invitation-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.invitation-accept-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.invitation-accept-button:hover {
+  opacity: 0.88;
+}
+
+.invitation-accept-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.invitation-decline-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.invitation-decline-button:hover {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.invitation-decline-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Nav bar */
 
 .app-navbar {
   display: flex;
@@ -225,10 +421,10 @@ code {
 }
 
 /* later replace with actual image that opens dropdown menu */
-.avatar { 
-  width: 32px; 
-  height: 32px; 
-  border-radius: 50%; 
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   background: var(--brand);
 }
 
@@ -248,4 +444,230 @@ code {
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
   color: var(--text);
+}
+
+.sort-order-label, .trip-tab-label, .org-tab-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  margin-left: 20px;
+}
+
+.create-new-trip-button, .create-new-org-button {
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 20px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.view-trip-details-button, .view-org-details-button {
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 20px;
+  background: var(--brand);
+  height: 100%;
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.trip-title-container, .org-title-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trip-title-is-archived, .org-title-is-archived {
+  color: var(--text-muted);
+}
+
+.archive-button {
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 20px;
+  background: var(--border);
+  height: 100%;
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.view-trip-details-button:hover, .archive-button:hover,
+.view-org-details-button:hover {
+  opacity: 0.80;
+}
+
+.view-trip-details-button, .view-org-details-button, .archive-button {
+  margin: 0 12px;
+}
+
+.trip-item, .org-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-top: 12px;
+  margin-left: 20px;
+  margin-right: 20px;
+  margin-bottom: 12px;
+  background: var(--panel-bg);
+}
+
+.trip-menu-controls, .org-menu-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 20px;
+}
+
+.trip-dropdowns, .org-dropdowns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trip-tab-selector, .org-tab-selector, .sort-order-selector {
+  margin-left: 20px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.trip-menu-loading, .trip-menu-error, .trip-menu-empty,
+.org-menu-loading, .org-menu-error, .org-menu-empty {
+  margin: 20px;
+  color: var(--text-muted);
+}
+
+.trip-menu-title, .org-menu-title {
+  margin: 20px;
+  color: var(--text);
+}
+
+.about-input {
+  font: inherit;
+  width: 100%;
+  height: 100px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  box-sizing: border-box;
+}
+
+/* Friends Page */
+
+.friends-page {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 48px 20px;
+}
+
+.friends-section {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 24px 28px;
+  margin-bottom: 24px;
+}
+
+.friends-section h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.request-list,
+.friend-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.request-item,
+.friend-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.request-item:last-child,
+.friend-item:last-child {
+  border-bottom: none;
+}
+
+.request-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.accept-button,
+.deny-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.accept-button {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.deny-button {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.accept-button:hover,
+.deny-button:hover {
+  opacity: 0.85;
+}
+
+.friends-empty {
+  color: var(--text-muted);
+  font-size: 15px;
+  margin: 0;
+}
+
+.friends-username {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Nav badge */
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  padding: 0 4px;
+  margin-left: 4px;
+  line-height: 1;
+  vertical-align: middle;
 }

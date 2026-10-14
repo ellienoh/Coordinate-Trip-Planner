@@ -23,8 +23,8 @@ $Req  = "requirements-lambda.txt"
 $BashCmd = (
     'apt-get update -qq && apt-get install -y -qq zip && ' +
     'pip install --no-cache-dir -q -t /tmp/pkg -r /src/requirements-lambda.txt && ' +
-    'cp /src/lambda_function.py /src/app.py /src/extensions.py /src/migrate_handler.py /tmp/pkg/ && ' +
-    'cp -r /src/models /src/migrations /tmp/pkg/ && ' +
+    'cp /src/lambda_function.py /src/app.py /src/extensions.py /src/migrate_handler.py /src/auth_utils.py /tmp/pkg/ && ' +
+    'cp -r /src/models /src/migrations /src/routes /src/utils /tmp/pkg/ && ' +
     'find /tmp/pkg -type d -name __pycache__ -exec rm -rf {} + || true && ' +
     'cd /tmp/pkg && zip -r /dist/coordinate-backend.zip .'
 )

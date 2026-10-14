@@ -1,49 +1,130 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams, useLocation } from 'react-router'
 import { API_BASE } from '../config'
+
+type TripInfo = {
+    id: number
+    title: string
+    start_date: string
+    end_date: string
+    budget: string | null
+    participants_can_edit: boolean
+    owner_id: number
+}
 
 type Participant = {
     username: string
 }
 
+type CurrentUser = {
+    id: number
+    username: string
+}
+
 export default function TripDetailsPage() {
-    const { trip_id } =  useParams()
-    const [participants, set_participants] =
-    useState<Participant[]>([])
+    const navigate = useNavigate()
+    const { trip_id } = useParams()
+    const location = useLocation()
+    const just_joined = (location.state as { joined?: boolean } | null)?.joined === true
+    const [trip, set_trip] = useState<TripInfo | null>(null)
+    const [participants, set_participants] = useState<Participant[]>([])
+    const [current_user, set_current_user] = useState<CurrentUser | null>(null)
     const [loading, set_loading] = useState(true)
     const [error, set_error] = useState('')
 
-useEffect(() => {
-    fetch(`${API_BASE}/api/trips/${trip_id}/participants`)
-        .then(res => {
-            if (!res.ok) throw new Error()
-            return res.json()
-        })
-        .then((data: { participants: Participant[] }) => {
-            set_participants(data.participants)
-            set_loading(false)
-        })
-        .catch(() => {
-            set_error('Failed to load participants.')
-            set_loading(false)
-        })
+    useEffect(() => {
+        Promise.all([
+            fetch(`${API_BASE}/api/trips/${trip_id}`, { credentials: 'include' }),
+            fetch(`${API_BASE}/api/trips/${trip_id}/participants`, { credentials: 'include' }),
+            fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' }),
+        ])
+            .then(async ([trip_res, parts_res, me_res]) => {
+                if (!trip_res.ok || !parts_res.ok) throw new Error()
+                const [trip_data, parts_data, me_data] = await Promise.all([
+                    trip_res.json() as Promise<TripInfo>,
+                    parts_res.json() as Promise<{ participants: Participant[] }>,
+                    me_res.json(),
+                ])
+                set_trip(trip_data)
+                set_participants(parts_data.participants)
+                if (me_res.ok) set_current_user(me_data as CurrentUser)
+            })
+            .catch(() => set_error('Failed to load trip.'))
+            .finally(() => set_loading(false))
     }, [trip_id])
 
-if (loading) return <p>loading...</p>
-if (error) return <p>{error}</p>
+    async function handle_remove(username: string) {
+        if (!window.confirm(`Remove ${username} from this trip?`)) return
+        const res = await fetch(
+            `${API_BASE}/api/trips/${trip_id}/participants/${username}`,
+            { method: 'DELETE', credentials: 'include' }
+        )
+        if (res.ok) {
+            set_participants(prev => prev.filter(p => p.username !== username))
+        } else {
+            const data = await res.json()
+            set_error(data.error || 'Failed to remove participant.')
+        }
+    }
 
-return (
-    <div className="trip-details-page">
-        <h1>Participants</h1>
-        {participants.length === 0 ? (
-            <p>No participants yet.</p>
-        ) : (
-            <ul className="participant-list">
-                {participants.map(p => (
-                    <li key={p.username}>{p.username}</li>
-                ))}
-            </ul>
-        )}
-    </div>
+    const is_owner =
+        trip !== null && current_user !== null && trip.owner_id === current_user.id
+
+    if (loading) return <p className="loading">Loading…</p>
+    if (error) return <p className="error">{error + ' Make sure you are logged in and try again.'}</p>
+
+    return (
+        <div className="trip-details-page">
+            {just_joined && (
+                <p className="invite-success" role="status">
+                    You have successfully joined this trip!
+                </p>
+            )}
+            {trip && (
+                <div className="trip-info">
+                    <h1>{trip.title}</h1>
+                    {is_owner && (
+                    <button className="edit-trip-button" onClick={() => navigate(`/trips/${trip.id}/edit-trip`)}>
+                        Edit Trip
+                    </button>
+                    )}
+                    {is_owner && (
+                        <button
+                            className="invite-user-button"
+                            onClick={() => navigate(`/trips/${trip.id}/invite`)}
+                            aria-label="Invite a user to this trip"
+                        >
+                            Invite User
+                        </button>
+                    )}
+                    <p className="trip-id">Trip ID: {trip.id}</p>
+                    <p className="trip-dates">{trip.start_date} to {trip.end_date}</p>
+                    {trip.budget && <p className="trip-budget">Budget: ${trip.budget}</p>}
+                </div>
+            )}
+
+            <h2>Participants</h2>
+
+            {participants.length === 0 ? (
+                <p>No participants yet.</p>
+            ) : (
+                <ul className="participant-list">
+                    {participants.map(p => (
+                        <li key={p.username} className="participant-item">
+                            <span>{p.username}</span>
+                            {is_owner && (
+                                <button
+                                    className="remove-participant-button"
+                                    onClick={() => handle_remove(p.username)}
+                                    aria-label={`Remove ${p.username} from trip`}
+                                >
+                                    Remove
+                                </button>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
     )
 }

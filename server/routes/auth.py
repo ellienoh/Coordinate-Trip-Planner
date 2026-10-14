@@ -1,4 +1,4 @@
-"""Authentication routes: signup (login and logout are added later)."""
+"""Authentication routes: signup, login, logout, and current user."""
 
 import re
 
@@ -30,6 +30,8 @@ def user_to_dict(user: User) -> dict:
         "username": user.username,
         "display_name": user.display_name,
         "email": user.email,
+        "biography": user.biography,
+        "profile_picture_url": user.profile_picture_url,
         "is_public": user.is_public,
     }
 
@@ -84,6 +86,9 @@ def signup():
         db.session.rollback()
         return jsonify(error="That username or email is already in use."), 409
 
+    # login the user in after signup
+    session.clear()
+    session["user_id"] = user.id
     return jsonify(user_to_dict(user)), 201
 
 
