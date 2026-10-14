@@ -30,6 +30,7 @@ export default function NavigationBar() {
         <NavLink to="trips">Trips</NavLink>
         <NavLink to="/friends" end>Friends</NavLink>
         <NavLink to="/orgs">Organizations</NavLink>
+        <NavLink to="/invitations">Invitations</NavLink>
       </div>
 
       <div className="nav-actions">

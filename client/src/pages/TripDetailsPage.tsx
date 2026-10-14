@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useLocation } from 'react-router'
 import { API_BASE } from '../config'
 
 type TripInfo = {
@@ -24,6 +24,8 @@ type CurrentUser = {
 export default function TripDetailsPage() {
     const navigate = useNavigate()
     const { trip_id } = useParams()
+    const location = useLocation()
+    const just_joined = (location.state as { joined?: boolean } | null)?.joined === true
     const [trip, set_trip] = useState<TripInfo | null>(null)
     const [participants, set_participants] = useState<Participant[]>([])
     const [current_user, set_current_user] = useState<CurrentUser | null>(null)
@@ -32,9 +34,9 @@ export default function TripDetailsPage() {
 
     useEffect(() => {
         Promise.all([
-            fetch(`${API_BASE}/api/trips/${trip_id}`),
-            fetch(`${API_BASE}/api/trips/${trip_id}/participants`),
-            fetch(`${API_BASE}/api/auth/me`),
+            fetch(`${API_BASE}/api/trips/${trip_id}`, { credentials: 'include' }),
+            fetch(`${API_BASE}/api/trips/${trip_id}/participants`, { credentials: 'include' }),
+            fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' }),
         ])
             .then(async ([trip_res, parts_res, me_res]) => {
                 if (!trip_res.ok || !parts_res.ok) throw new Error()
@@ -55,7 +57,7 @@ export default function TripDetailsPage() {
         if (!window.confirm(`Remove ${username} from this trip?`)) return
         const res = await fetch(
             `${API_BASE}/api/trips/${trip_id}/participants/${username}`,
-            { method: 'DELETE' }
+            { method: 'DELETE', credentials: 'include' }
         )
         if (res.ok) {
             set_participants(prev => prev.filter(p => p.username !== username))
@@ -73,6 +75,11 @@ export default function TripDetailsPage() {
 
     return (
         <div className="trip-details-page">
+            {just_joined && (
+                <p className="invite-success" role="status">
+                    You have successfully joined this trip!
+                </p>
+            )}
             {trip && (
                 <div className="trip-info">
                     <h1>{trip.title}</h1>

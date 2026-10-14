@@ -490,6 +490,114 @@ class TestTripInvitations:
         assert res.status_code == 404
 
 
+class TestInvitationResponses:
+    def _send_invitation(self, client, trip_id, invitee_username):
+        """Helper: owner sends invitation and returns the invitation id."""
+        res = client.post(
+            f"/api/trips/{trip_id}/invitations",
+            json={"username": invitee_username},
+        )
+        assert res.status_code == 201
+        return res.get_json()["id"]
+
+    def test_list_pending_empty(self, invitee_client):
+        """GET /api/trips/invitations/pending returns empty list when no invitations."""
+        c, _ = invitee_client
+        res = c.get("/api/trips/invitations/pending")
+        assert res.status_code == 200
+        assert res.get_json()["invitations"] == []
+
+    def test_list_pending_with_invitation(self, client, test_trip, invitee_client):
+        """GET returns the pending invitation with trip title and inviter username."""
+        c, invitee = invitee_client
+        self._send_invitation(client, test_trip, invitee["username"])
+        res = c.get("/api/trips/invitations/pending")
+        assert res.status_code == 200
+        invitations = res.get_json()["invitations"]
+        assert len(invitations) == 1
+        assert invitations[0]["trip_id"] == test_trip
+        assert "trip_title" in invitations[0]
+        assert invitations[0]["inviter_username"] == "s7_owner"
+
+    def test_list_pending_logged_out(self, logged_out_client):
+        """GET returns 401 if the requester is not logged in."""
+        res = logged_out_client.get("/api/trips/invitations/pending")
+        assert res.status_code == 401
+
+    def test_accept_invitation(self, client, test_trip, invitee_client):
+        """PATCH with accepted adds the invitee as a participant."""
+        c, invitee = invitee_client
+        inv_id = self._send_invitation(client, test_trip, invitee["username"])
+        res = c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "accepted"})
+        assert res.status_code == 200
+        assert res.get_json()["status"] == "accepted"
+
+        parts = client.get(f"/api/trips/{test_trip}/participants").get_json()
+        usernames = [p["username"] for p in parts["participants"]]
+        assert invitee["username"] in usernames
+
+    def test_decline_invitation(self, client, test_trip, invitee_client):
+        """PATCH with declined does NOT add the invitee as a participant."""
+        c, invitee = invitee_client
+        inv_id = self._send_invitation(client, test_trip, invitee["username"])
+        res = c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "declined"})
+        assert res.status_code == 200
+        assert res.get_json()["status"] == "declined"
+
+        parts = client.get(f"/api/trips/{test_trip}/participants").get_json()
+        usernames = [p["username"] for p in parts["participants"]]
+        assert invitee["username"] not in usernames
+
+    def test_accept_removes_from_pending(self, client, test_trip, invitee_client):
+        """After accepting, the invitation no longer appears as pending."""
+        c, invitee = invitee_client
+        inv_id = self._send_invitation(client, test_trip, invitee["username"])
+        c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "accepted"})
+        res = c.get("/api/trips/invitations/pending")
+        assert all(i["id"] != inv_id for i in res.get_json()["invitations"])
+
+    def test_respond_logged_out(
+        self, client, test_trip, invitee_client, logged_out_client
+    ):
+        """PATCH returns 401 if the requester is not logged in."""
+        _, invitee = invitee_client
+        inv_id = self._send_invitation(client, test_trip, invitee["username"])
+        res = logged_out_client.patch(
+            f"/api/trips/invitations/{inv_id}", json={"status": "accepted"}
+        )
+        assert res.status_code == 401
+
+    def test_respond_wrong_user(self, client, test_trip, invitee_client, diff_client):
+        """PATCH returns 403 if the requester is not the invitee."""
+        _, invitee = invitee_client
+        inv_id = self._send_invitation(client, test_trip, invitee["username"])
+        res = diff_client.patch(
+            f"/api/trips/invitations/{inv_id}", json={"status": "accepted"}
+        )
+        assert res.status_code == 403
+
+    def test_respond_not_found(self, invitee_client):
+        """PATCH returns 404 for a non-existent invitation."""
+        c, _ = invitee_client
+        res = c.patch("/api/trips/invitations/999999", json={"status": "accepted"})
+        assert res.status_code == 404
+
+    def test_respond_invalid_status(self, client, test_trip, invitee_client):
+        """PATCH returns 400 for an unrecognised status value."""
+        c, invitee = invitee_client
+        inv_id = self._send_invitation(client, test_trip, invitee["username"])
+        res = c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "maybe"})
+        assert res.status_code == 400
+
+    def test_respond_already_resolved(self, client, test_trip, invitee_client):
+        """PATCH returns 409 when the invitation is no longer pending."""
+        c, invitee = invitee_client
+        inv_id = self._send_invitation(client, test_trip, invitee["username"])
+        c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "declined"})
+        res = c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "accepted"})
+        assert res.status_code == 409
+
+
 class TestTripParticipants:
     def test_add_participant_success(self, client, test_trip, test_invitee_user):
         """Adding a participant returns 201 with participant data."""
