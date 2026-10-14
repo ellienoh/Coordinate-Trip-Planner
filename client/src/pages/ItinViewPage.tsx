@@ -11,6 +11,7 @@ export default function ItineraryPage() {
     const [activities, set_activities] = useState<Activity[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState("");
+    const [delete_error, set_delete_error] = useState("");
 
 
     useEffect(() => {
@@ -58,15 +59,32 @@ export default function ItineraryPage() {
     if (loading) return <p>Loading…</p>;
     if (error) return <p>{error}</p>;
 
-    const handleDelete = (id: number) => {
-        // call DELETE, then
-        set_activities(prev => prev.filter(a => a.id !== id));
+    const handleDelete = async (id: number) => {
+        if (!window.confirm("Delete this activity?")) return;
+
+        set_delete_error("");
+        try {
+            const res = await fetch(`${API_BASE}/api/trips/${trip_id}/activities/${id}`, {
+                method: "DELETE",
+                credentials: "include",
+            });
+
+            if (res.status === 401) throw new Error("Please log in to delete activities.");
+            if (res.status === 403) throw new Error("Only the trip owner can delete activities.");
+            // 404 means it is already gone, so removing it from the list is correct.
+            if (!res.ok && res.status !== 404) throw new Error("Couldn't delete the activity.");
+
+            set_activities(prev => prev.filter(a => a.id !== id));
+        } catch (err) {
+            set_delete_error(err instanceof Error ? err.message : "Something went wrong.");
+        }
     };
 
     return (
         <main>
             <h1>{trip_name}</h1>
             <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>
+            {delete_error && <p className="error">{delete_error}</p>}
 
             {activities.length === 0 ? (
                 <p className="empty-message">No activities!</p>
