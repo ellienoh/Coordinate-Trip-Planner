@@ -23,6 +23,10 @@ class User(db.Model):
         db.Boolean, nullable=False, default=True, server_default=sa.true()
     )
 
+    owned_organizations = db.relationship(
+        "Organization", back_populates="owner", cascade="all, delete-orphan"
+    )
+
     owned_trips = db.relationship(
         "Trip", back_populates="owner", cascade="all, delete-orphan"
     )

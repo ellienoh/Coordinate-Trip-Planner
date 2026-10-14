@@ -7,6 +7,8 @@ from app import create_app
 from extensions import db as _db
 from models import Activity, Trip, TripInvitation, TripParticipant, User
 
+_PARTICIPANT_USERNAME = "s7_participant"
+
 OWNER = {
     "username": "s7_owner",
     "display_name": "S7 Owner",
@@ -115,3 +117,43 @@ def test_trip(client):
     )
     assert res.status_code == 201, res.get_json()
     return res.get_json()["id"]
+
+
+@pytest.fixture()
+def test_organization(client):
+    """Create an organization as the logged-in owner. Cleanup happens in `owner`."""
+    res = client.post(
+        "/api/orgs",
+        json={
+            "title": "Story7 Test Organization",
+            "about": "This is a test organization for Story7.",
+        },
+    )
+    assert res.status_code == 201, res.get_json()
+    return res.get_json()["id"]
+
+
+@pytest.fixture()
+def participant_client(app, test_trip, client):
+    """A logged-in user who is a participant (not owner) on the test trip."""
+    _delete_test_user(app, _PARTICIPANT_USERNAME)
+    c = app.test_client()
+    _signup_test_user(
+        c,
+        _PARTICIPANT_USERNAME,
+        "s7participant@coord.test",
+        "S7 Participant",
+    )
+    client.post(
+        f"/api/trips/{test_trip}/participants",
+        json={"username": _PARTICIPANT_USERNAME},
+    )
+    yield c
+    with app.app_context():
+        _db.session.execute(
+            delete(TripParticipant).where(
+                TripParticipant.username == _PARTICIPANT_USERNAME
+            )
+        )
+        _db.session.commit()
+    _delete_test_user(app, _PARTICIPANT_USERNAME)

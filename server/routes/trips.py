@@ -105,19 +105,29 @@ def list_my_trips():
         ).scalars()
         return [serialize(t) for t in rows]
 
-    return jsonify(current=fetch(False), archived=fetch(True)), 201
+    return jsonify(current=fetch(False), archived=fetch(True)), 200
 
 
 @trips_bp.get("/<int:trip_id>")
 @login_required
 def get_trip(trip_id):
-    """Return a trip by its ID."""
+    """Return a trip by its ID. Accessible to the owner and trip participants."""
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
 
     if g.current_user.id != trip.owner_id:
-        return jsonify(error="Permission denied"), 403
+        is_participant = (
+            db.session.execute(
+                select(TripParticipant).where(
+                    TripParticipant.trip_id == trip_id,
+                    TripParticipant.username == g.current_user.username,
+                )
+            ).scalar()
+            is not None
+        )
+        if not is_participant:
+            return jsonify(error="Permission denied"), 403
 
     return jsonify(
         id=trip.id,
@@ -129,7 +139,7 @@ def get_trip(trip_id):
         created_at=trip.created_at.isoformat(),
         owner_id=trip.owner_id,
         is_archived=trip.is_archived,
-    ), 201
+    ), 200
 
 
 @trips_bp.post("/<int:trip_id>")
@@ -158,7 +168,9 @@ def update_trip(trip_id):
         return jsonify(error="end_date cannot be empty"), 400
     if not budget:
         budget = None
+
     trip.title = title
+
     if start_date_str:
         try:
             trip.start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
@@ -189,14 +201,14 @@ def update_trip(trip_id):
             participants_can_edit=trip.participants_can_edit,
             created_at=trip.created_at.isoformat(),
         ),
-        201,
+        200,
     )
 
 
 @trips_bp.post("/<int:trip_id>/archive")
 @login_required
-def archive_trip(trip_id):
-    """Archive a trip by its ID."""
+def toggle_archive_trip(trip_id):
+    """Toggle the archive status of a trip by its ID."""
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
@@ -207,14 +219,19 @@ def archive_trip(trip_id):
     trip.is_archived = not trip.is_archived
     db.session.commit()
 
-    return jsonify(success=True), 201
+    return jsonify(success=True), 200
 
 
 @trips_bp.post("/<int:trip_id>/invitations")
+@login_required
 def create_trip_invitation(trip_id):
-    """Create and store a new trip invitation."""
-    if db.session.get(Trip, trip_id) is None:
+    """Create and store a new trip invitation. Only the trip owner may invite."""
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
         return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
 
     data = request.get_json(silent=True) or {}
     invitee_username = data.get("username", "").strip()
@@ -259,10 +276,15 @@ def create_trip_invitation(trip_id):
 
 
 @trips_bp.post("/<int:trip_id>/participants")
+@login_required
 def add_trip_participant(trip_id):
-    """Add a participant to a trip."""
-    if db.session.get(Trip, trip_id) is None:
+    """Add a participant to a trip. Only the trip owner may do this directly."""
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
         return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
 
     data = request.get_json(silent=True) or {}
     username = data.get("username", "").strip()
@@ -297,8 +319,26 @@ def add_trip_participant(trip_id):
 
 
 @trips_bp.get("/<int:trip_id>/participants")
+@login_required
 def get_trip_participants(trip_id):
-    """Return all participants for a trip."""
+    """Return all participants for a trip. Accessible to the owner and participants."""
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id != trip.owner_id:
+        is_participant = (
+            db.session.execute(
+                select(TripParticipant).where(
+                    TripParticipant.trip_id == trip_id,
+                    TripParticipant.username == g.current_user.username,
+                )
+            ).scalar()
+            is not None
+        )
+        if not is_participant:
+            return jsonify(error="Permission denied"), 403
+
     rows = (
         db.session.execute(
             select(TripParticipant).where(TripParticipant.trip_id == trip_id)
@@ -311,8 +351,26 @@ def get_trip_participants(trip_id):
 
 
 @trips_bp.delete("/<int:trip_id>/participants/<username>")
+@login_required
 def remove_trip_participant(trip_id, username):
-    """Remove a participant — disabled until trip ownership is implemented."""
-    return jsonify(
-        error="Not implemented: participant removal requires trip ownership"
-    ), 501
+    """Remove a participant from a trip. Only the trip owner may do this."""
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
+
+    participant = db.session.execute(
+        select(TripParticipant).where(
+            TripParticipant.trip_id == trip_id,
+            TripParticipant.username == username,
+        )
+    ).scalar()
+    if participant is None:
+        return jsonify(error="Participant not found"), 404
+
+    db.session.delete(participant)
+    db.session.commit()
+
+    return jsonify(success=True), 200

@@ -11,14 +11,18 @@ import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
 import NewTripPage from './pages/NewTripPage'
 import EditTripPage from './pages/EditTripPage'
-
 import TripMenuPage from './pages/TripMenuPage'
-
+import NewOrgPage from './pages/NewOrgPage'
+import EditOrgPage from './pages/EditOrgPage'
+import OrgMenuPage from './pages/OrgMenuPage'
+import FriendsPage from './pages/FriendsPage'
 
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/ItinViewPage'
 import TripDetailsTab from './pages/TripDetailsPage'
 import LandingPage from './pages/LandingPage'
+import NewActivityPage from './pages/NewActivityPage'
+import EditActivityPage from './pages/EditActivityPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -29,10 +33,17 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<AppLayout />}>
           <Route path="home" element={<HomePage />} />
           <Route path="trips" index element={<TripMenuPage />} />
+          <Route path="orgs" index element={<OrgMenuPage />} />
+          <Route path="friends" index element={<FriendsPage />} />
+        </Route>
 
+        <Route element={<AppLayout />}>
+          <Route path="trips" index element={<TripMenuPage />} />
           <Route path="trips/:trip_id" element={<TripLayout />}>
             <Route index element={<TripDetailsTab />} />
             <Route path="itinerary" element={<ItineraryTab />} />
+            <Route path="itinerary/new" element={<NewActivityPage />} />
+            <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
           </Route>
         </Route>
 
@@ -44,6 +55,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />
         <Route path="trips/:trip_id/edit-trip" element={<EditTripPage />} />
         <Route path="new-trip" element={<NewTripPage />} />
+        <Route path="orgs/:org_id/edit-org" element={<EditOrgPage />} />
+        <Route path="new-org" element={<NewOrgPage />} />
         
       </Routes>
     </BrowserRouter>

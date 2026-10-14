@@ -162,7 +162,7 @@ class TestGetTrip:
     def test_get_trip_success(self, client, test_trip):
         """GET /api/trips/<id> returns trip details and returns 201."""
         res = client.get(f"/api/trips/{test_trip}")
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["id"] == test_trip
         assert data["title"] == "Story7 Test Trip"
@@ -202,7 +202,7 @@ class TestListMyTrips:
     def test_list_my_trips_success(self, client, test_trip):
         """Returns a list of trips for the current user with code 201."""
         res = client.get("/api/trips")
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert "current" in data and "archived" in data
         current_ids = [t["id"] for t in data["current"]]
@@ -218,7 +218,7 @@ class TestListMyTrips:
     def test_list_no_trips(self, diff_client):
         """Returns empty lists if the user has no trips."""
         res = diff_client.get("/api/trips")
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["current"] == []
         assert data["archived"] == []
@@ -237,7 +237,7 @@ class TestUpdateTrip:
                 "participants_can_edit": True,
             },
         )
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["title"] == "Updated Trip Title"
         assert data["start_date"] == "2027-02-01"
@@ -368,7 +368,7 @@ class TestUpdateTrip:
                 "end_date": "2027-01-10",
             },
         )
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["budget"] is None
 
@@ -383,7 +383,7 @@ class TestUpdateTrip:
                 "budget": "1000.00",
             },
         )
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["participants_can_edit"] is False
 
@@ -392,7 +392,7 @@ class TestToggleArchive:
     def test_toggle_archive_success(self, client, test_trip):
         """POST /api/trips/<id>/archive toggles the archived status and returns 201."""
         res = client.post(f"/api/trips/{test_trip}/archive")
-        assert res.status_code == 201
+        assert res.status_code == 200
         data = res.get_json()
         assert data["success"] is True
 
@@ -437,6 +437,24 @@ class TestTripInvitations:
         parts_res = client.get(f"/api/trips/{test_trip}/participants")
         usernames = [p["username"] for p in parts_res.get_json()["participants"]]
         assert test_invitee_user["username"] not in usernames
+
+    def test_invite_logged_out(self, logged_out_client, test_trip, test_invitee_user):
+        """POST returns 401 if the requester is not logged in."""
+        res = logged_out_client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": test_invitee_user["username"]},
+        )
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_invite_not_owner(self, diff_client, test_trip, test_invitee_user):
+        """POST returns 403 if the requester does not own the trip."""
+        res = diff_client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": test_invitee_user["username"]},
+        )
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
 
     def test_invite_nonexistent_user(self, client, test_trip):
         """Inviting a username that doesn't exist returns 404."""
@@ -515,9 +533,97 @@ class TestTripParticipants:
         usernames = [p["username"] for p in res.get_json()["participants"]]
         assert test_invitee_user["username"] in usernames
 
-    def test_remove_participant_disabled(self, client, test_trip, test_invitee_user):
-        """DELETE participant returns 501 until trip ownership is implemented."""
+    def test_participant_can_view_trip(self, participant_client, test_trip):
+        """A trip participant can view the trip details."""
+        res = participant_client.get(f"/api/trips/{test_trip}")
+        assert res.status_code == 200
+        assert res.get_json()["id"] == test_trip
+
+    def test_non_participant_cannot_view_trip(self, diff_client, test_trip):
+        """A logged-in user who is not a participant is denied access."""
+        res = diff_client.get(f"/api/trips/{test_trip}")
+        assert res.status_code == 403
+
+    def test_participant_can_view_activities(self, participant_client, test_trip):
+        """A trip participant can fetch the trip's activity list."""
+        res = participant_client.get(f"/api/trips/{test_trip}/activities")
+        assert res.status_code == 200
+        assert "activities" in res.get_json()
+
+    def test_remove_participant_success(self, client, test_trip, test_invitee_user):
+        """Owner removes a participant and receives 200."""
+        client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_invitee_user["username"]},
+        )
         res = client.delete(
             f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}"
         )
-        assert res.status_code == 501
+        assert res.status_code == 200
+        assert res.get_json()["success"] is True
+
+    def test_remove_participant_logged_out(
+        self, logged_out_client, test_trip, test_invitee_user
+    ):
+        """DELETE returns 401 if the requester is not logged in."""
+        res = logged_out_client.delete(
+            f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}"
+        )
+        assert res.status_code == 401
+
+    def test_remove_participant_not_owner(
+        self, diff_client, test_trip, test_invitee_user
+    ):
+        """DELETE returns 403 if the requester does not own the trip."""
+        res = diff_client.delete(
+            f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}"
+        )
+        assert res.status_code == 403
+
+    def test_remove_participant_not_found(self, client, test_trip):
+        """DELETE returns 404 if the username is not on the participant list."""
+        res = client.delete(f"/api/trips/{test_trip}/participants/nobody_xyz_s7")
+        assert res.status_code == 404
+
+    def test_remove_participant_revokes_access(
+        self, client, participant_client, test_trip
+    ):
+        """After removal, the ex-participant can no longer view the trip."""
+        assert participant_client.get(f"/api/trips/{test_trip}").status_code == 200
+        res = client.delete(f"/api/trips/{test_trip}/participants/s7_participant")
+        assert res.status_code == 200
+        assert participant_client.get(f"/api/trips/{test_trip}").status_code == 403
+
+    def test_add_participant_logged_out(
+        self, logged_out_client, test_trip, test_invitee_user
+    ):
+        """POST returns 401 if the requester is not logged in."""
+        res = logged_out_client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_invitee_user["username"]},
+        )
+        assert res.status_code == 401
+
+    def test_add_participant_not_owner(self, diff_client, test_trip, test_invitee_user):
+        """POST returns 403 if the requester does not own the trip."""
+        res = diff_client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_invitee_user["username"]},
+        )
+        assert res.status_code == 403
+
+    def test_get_participants_logged_out(self, logged_out_client, test_trip):
+        """GET returns 401 if the requester is not logged in."""
+        res = logged_out_client.get(f"/api/trips/{test_trip}/participants")
+        assert res.status_code == 401
+
+    def test_get_participants_unrelated_user_denied(self, diff_client, test_trip):
+        """GET returns 403 for a user who is neither the owner nor a participant."""
+        res = diff_client.get(f"/api/trips/{test_trip}/participants")
+        assert res.status_code == 403
+
+    def test_get_participants_participant_can_view(self, participant_client, test_trip):
+        """A trip participant can view the participant list."""
+        res = participant_client.get(f"/api/trips/{test_trip}/participants")
+        assert res.status_code == 200
+        assert "participants" in res.get_json()
