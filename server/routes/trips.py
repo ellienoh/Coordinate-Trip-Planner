@@ -374,3 +374,72 @@ def remove_trip_participant(trip_id, username):
     db.session.commit()
 
     return jsonify(success=True), 200
+
+
+@trips_bp.get("/invitations/pending")
+@login_required
+def list_pending_invitations():
+    """Return pending trip invitations addressed to the current user."""
+    rows = db.session.execute(
+        select(TripInvitation, Trip)
+        .join(Trip, Trip.id == TripInvitation.trip_id)
+        .where(
+            TripInvitation.invitee_username == g.current_user.username,
+            TripInvitation.status == "pending",
+        )
+    ).all()
+
+    invitations = []
+    for inv, trip in rows:
+        owner = db.session.get(User, trip.owner_id)
+        invitations.append(
+            {
+                "id": inv.id,
+                "trip_id": inv.trip_id,
+                "trip_title": trip.title,
+                "inviter_username": owner.username if owner else "",
+            }
+        )
+
+    return jsonify(invitations=invitations)
+
+
+@trips_bp.patch("/invitations/<int:invitation_id>")
+@login_required
+def respond_to_invitation(invitation_id):
+    """Accept or decline a pending trip invitation addressed to the current user."""
+    inv = db.session.get(TripInvitation, invitation_id)
+    if inv is None:
+        return jsonify(error="Invitation not found"), 404
+
+    if inv.invitee_username != g.current_user.username:
+        return jsonify(error="Permission denied"), 403
+
+    if inv.status != "pending":
+        return jsonify(error="Invitation is no longer pending"), 409
+
+    data = request.get_json(silent=True) or {}
+    new_status = data.get("status", "").strip()
+
+    if new_status not in ("accepted", "declined"):
+        return jsonify(error="status must be 'accepted' or 'declined'"), 400
+
+    inv.status = new_status
+
+    if new_status == "accepted":
+        already_participant = (
+            db.session.execute(
+                select(TripParticipant).where(
+                    TripParticipant.trip_id == inv.trip_id,
+                    TripParticipant.username == g.current_user.username,
+                )
+            ).scalar()
+            is not None
+        )
+        if not already_participant:
+            db.session.add(
+                TripParticipant(trip_id=inv.trip_id, username=g.current_user.username)
+            )
+
+    db.session.commit()
+    return jsonify(status=inv.status)

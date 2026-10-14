@@ -32,6 +32,13 @@ def _delete_test_user(app, username):
         _db.session.execute(
             delete(TripInvitation).where(TripInvitation.trip_id.in_(trip_ids))
         )
+        # Also remove invitations where this user is the invitee
+        _db.session.execute(
+            delete(TripInvitation).where(TripInvitation.invitee_username == username)
+        )
+        _db.session.execute(
+            delete(TripParticipant).where(TripParticipant.username == username)
+        )
         _db.session.execute(delete(Activity).where(Activity.trip_id.in_(trip_ids)))
         _db.session.execute(delete(Trip).where(Trip.owner_id == user.id))
         _db.session.execute(delete(User).where(User.id == user.id))
@@ -131,6 +138,17 @@ def test_organization(client):
     )
     assert res.status_code == 201, res.get_json()
     return res.get_json()["id"]
+
+
+@pytest.fixture()
+def invitee_client(app):
+    """A logged-in client acting as the trip invitee."""
+    username = "s7_invitee_c"
+    _delete_test_user(app, username)
+    c = app.test_client()
+    data = _signup_test_user(c, username, "s7inviteec@coord.test", "S7 Invitee C")
+    yield c, {"username": username, "id": data["id"]}
+    _delete_test_user(app, username)
 
 
 @pytest.fixture()

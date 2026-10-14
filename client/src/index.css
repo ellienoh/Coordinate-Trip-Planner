@@ -266,6 +266,127 @@ code {
   color: var(--text);
 }
 
+.back-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  cursor: pointer;
+  margin-bottom: 20px;
+  display: inline-block;
+  transition: background 0.15s, color 0.15s;
+}
+
+.back-button:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.back-button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Invitations page */
+
+.invitations-page {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+
+.invitations-empty {
+  color: var(--text-muted);
+  margin-top: 16px;
+}
+
+.invitations-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.invitation-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px 20px;
+}
+
+.invitation-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.invitation-trip-title {
+  font-weight: 600;
+}
+
+.invitation-from {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.invitation-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.invitation-accept-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.invitation-accept-button:hover {
+  opacity: 0.88;
+}
+
+.invitation-accept-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.invitation-decline-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.invitation-decline-button:hover {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.invitation-decline-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Nav bar */
 
 .app-navbar {
