@@ -34,7 +34,7 @@ export default function LoginPage() {
                 set_error(data.error || 'Login failed.')
                 return
             }
-            navigate('/')
+            navigate('/home')
         } catch {
             set_error('An error occurred. Please try again.')
         } finally {
