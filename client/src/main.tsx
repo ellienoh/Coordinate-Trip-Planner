@@ -16,6 +16,7 @@ import NewOrgPage from './pages/NewOrgPage'
 import EditOrgPage from './pages/EditOrgPage'
 import OrgMenuPage from './pages/OrgMenuPage'
 import FriendsPage from './pages/FriendsPage'
+import ProfilePage from './pages/ProfilePage'
 
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/ItinViewPage'
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="orgs" index element={<OrgMenuPage />} />
           <Route path="invitations" element={<InvitationsPage />} />
           <Route path="friends" index element={<FriendsPage />} />
+          <Route path="profile" element={<ProfilePage />} />
         </Route>
 
         <Route element={<AppLayout />}>
