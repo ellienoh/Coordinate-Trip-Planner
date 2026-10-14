@@ -1,4 +1,4 @@
-"""Tests for activity list, create, and update endpoints with access checks."""
+"""Tests for activity list, create, update, and delete endpoints."""
 
 import pytest
 from sqlalchemy import delete
@@ -125,6 +125,41 @@ class TestActivityAccess:
             json={"title": "Hijacked"},
         )
         assert res.status_code == 403
+
+    def test_logged_out_delete(self, app, test_activity):
+        """Logged-out users can't delete activities."""
+        anonymous = app.test_client()
+        res = anonymous.delete(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}"
+        )
+        assert res.status_code == 401
+
+    def test_other_user_delete(self, client, diff_client, test_activity):
+        """A user who doesn't own the trip gets 403, and nothing is deleted."""
+        trip_id = test_activity["trip_id"]
+        res = diff_client.delete(
+            f"/api/trips/{trip_id}/activities/{test_activity['id']}"
+        )
+        assert res.status_code == 403
+
+        listing = client.get(f"/api/trips/{trip_id}/activities")
+        assert len(listing.get_json()["activities"]) == 1
+
+    def test_participant_cannot_delete(self, client, diff_client, test_activity):
+        """A participant can view the itinerary but cannot delete activities."""
+        trip_id = test_activity["trip_id"]
+        added = client.post(
+            f"/api/trips/{trip_id}/participants", json={"username": "s7_diff"}
+        )
+        assert added.status_code == 201
+
+        res = diff_client.delete(
+            f"/api/trips/{trip_id}/activities/{test_activity['id']}"
+        )
+        assert res.status_code == 403
+
+        listing = client.get(f"/api/trips/{trip_id}/activities")
+        assert len(listing.get_json()["activities"]) == 1
 
 
 class TestCreateActivity:
@@ -614,3 +649,61 @@ class TestUpdateActivity:
             json={"end_time": "08:00"},
         )
         assert res.status_code == 400
+
+
+class TestDeleteActivity:
+    def test_delete_success(self, client, test_activity):
+        """DELETE removes the activity, and it no longer appears in the list."""
+        trip_id = test_activity["trip_id"]
+        res = client.delete(f"/api/trips/{trip_id}/activities/{test_activity['id']}")
+        assert res.status_code == 200
+        assert res.get_json() == {"success": True}
+
+        listing = client.get(f"/api/trips/{trip_id}/activities")
+        assert listing.get_json() == {"activities": []}
+
+    def test_delete_twice_returns_404(self, client, test_activity):
+        """Deleting an already-deleted activity returns 404."""
+        url = f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}"
+        assert client.delete(url).status_code == 200
+        assert client.delete(url).status_code == 404
+
+    def test_delete_only_removes_that_activity(self, client, test_trip):
+        """Other activities on the same trip are left alone."""
+        keep_id = make_activity(client, test_trip, title="Keep").get_json()["id"]
+        remove_id = make_activity(client, test_trip, title="Remove").get_json()["id"]
+
+        res = client.delete(f"/api/trips/{test_trip}/activities/{remove_id}")
+        assert res.status_code == 200
+
+        activities = client.get(f"/api/trips/{test_trip}/activities").get_json()
+        assert [a["id"] for a in activities["activities"]] == [keep_id]
+
+    def test_delete_nonexistent_activity(self, client, test_trip):
+        """DELETE for an activity that doesn't exist returns 404."""
+        res = client.delete(f"/api/trips/{test_trip}/activities/999999")
+        assert res.status_code == 404
+
+    def test_delete_nonexistent_trip(self, client):
+        """DELETE under a trip that doesn't exist returns 404."""
+        res = client.delete("/api/trips/999999/activities/1")
+        assert res.status_code == 404
+
+    def test_delete_with_wrong_trip_id(self, client, test_activity):
+        """An activity can't be deleted through a different trip's URL."""
+        other = client.post(
+            "/api/trips",
+            json={
+                "title": "Other Trip",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-05",
+            },
+        )
+        assert other.status_code == 201, other.get_json()
+        other_id = other.get_json()["id"]
+
+        res = client.delete(f"/api/trips/{other_id}/activities/{test_activity['id']}")
+        assert res.status_code == 404
+
+        listing = client.get(f"/api/trips/{test_activity['trip_id']}/activities")
+        assert len(listing.get_json()["activities"]) == 1

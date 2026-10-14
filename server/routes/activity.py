@@ -231,3 +231,26 @@ def update_activity(trip_id, activity_id):
     db.session.commit()
 
     return jsonify(activity_to_dict(activity)), 200
+
+
+@activity_bp.delete("/activities/<int:activity_id>")
+@login_required
+def delete_activity(trip_id, activity_id):
+    """Delete an activity from a trip's itinerary. Only the trip owner may do this."""
+    trip, error = load_owned_trip(trip_id)
+    if error:
+        return error
+
+    activity = db.session.execute(
+        select(Activity).where(
+            Activity.id == activity_id,
+            Activity.trip_id == trip_id,
+        )
+    ).scalar()
+    if activity is None:
+        return jsonify(error="Activity not found"), 404
+
+    db.session.delete(activity)
+    db.session.commit()
+
+    return jsonify(success=True), 200
