@@ -83,9 +83,11 @@ export default function TripDetailsPage() {
             {trip && (
                 <div className="trip-info">
                     <h1>{trip.title}</h1>
+                    {is_owner && (
                     <button className="edit-trip-button" onClick={() => navigate(`/trips/${trip.id}/edit-trip`)}>
                         Edit Trip
                     </button>
+                    )}
                     {is_owner && (
                         <button
                             className="invite-user-button"

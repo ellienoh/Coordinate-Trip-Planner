@@ -20,7 +20,7 @@ export default function EditTripPage() {
             set_error(null);
             try {
                 // Fetch trip data from the server
-                const res = await fetch(`${API_BASE}/api/trips/:trip_id`.replace(':trip_id', trip_id));
+                const res = await fetch(`${API_BASE}/api/trips/:trip_id`.replace(':trip_id', trip_id), { credentials: "include" });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'An error occurred while fetching the trip data.');
 
@@ -48,7 +48,8 @@ export default function EditTripPage() {
             const res = await fetch(`${API_BASE}/api/trips/${trip_id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({  
+                credentials: "include",
+                body: JSON.stringify({
                     title,
                     start_date: start_date,
                     end_date: end_date,
