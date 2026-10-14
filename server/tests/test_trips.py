@@ -481,6 +481,31 @@ class TestTripInvitations:
         res = client.post(f"/api/trips/{test_trip}/invitations", json={})
         assert res.status_code == 400
 
+    def test_invite_self(self, client, test_trip, owner):
+        """Trip owner cannot invite themselves; returns 400 with a clear message."""
+        res = client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": owner["username"]},
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "You cannot invite yourself to a trip."
+
+    def test_invite_existing_participant(self, client, test_trip, test_invitee_user):
+        """Inviting a user who is already a participant returns 409."""
+        client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_invitee_user["username"]},
+        )
+        res = client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": test_invitee_user["username"]},
+        )
+        assert res.status_code == 409
+        assert (
+            res.get_json()["error"]
+            == "This user is already a participant in this trip."
+        )
+
     def test_invite_nonexistent_trip(self, client, test_invitee_user):
         """Inviting to a trip that doesn't exist returns 404."""
         res = client.post(

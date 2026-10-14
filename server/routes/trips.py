@@ -239,6 +239,9 @@ def create_trip_invitation(trip_id):
     if not invitee_username:
         return jsonify(error="username is required"), 400
 
+    if invitee_username == g.current_user.username:
+        return jsonify(error="You cannot invite yourself to a trip."), 400
+
     if (
         db.session.execute(
             select(User).where(User.username == invitee_username)
@@ -246,6 +249,17 @@ def create_trip_invitation(trip_id):
         is None
     ):
         return jsonify(error="No Coordinate user with that username exists"), 404
+
+    if (
+        db.session.execute(
+            select(TripParticipant).where(
+                TripParticipant.trip_id == trip_id,
+                TripParticipant.username == invitee_username,
+            )
+        ).scalar()
+        is not None
+    ):
+        return jsonify(error="This user is already a participant in this trip."), 409
 
     existing = db.session.execute(
         select(TripInvitation).where(
