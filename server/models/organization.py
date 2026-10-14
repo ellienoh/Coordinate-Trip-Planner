@@ -18,4 +18,5 @@ class Organization(db.Model):
         index=True,
     )
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
+    org_type = db.Column(db.String(50), nullable=True)
     owner = db.relationship("User", back_populates="owned_organizations")

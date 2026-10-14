@@ -6,6 +6,7 @@ export default function NewOrgPage() {
     const navigate = useNavigate();
     const [title, set_title] = useState('');
     const [about, set_about] = useState('');
+    const [org_type, set_org_type] = useState('');
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
 
@@ -24,6 +25,7 @@ export default function NewOrgPage() {
                 // Populate form fields with fetched data
                 set_title(data.title);
                 set_about(data.about);
+                set_org_type(data.org_type ?? '');
             } catch (error: any) {
                 set_error(error.message || 'An error occurred while fetching the organization data.');
             }
@@ -45,6 +47,7 @@ export default function NewOrgPage() {
                 body: JSON.stringify({
                     title,
                     about: about,
+                    org_type: org_type || null,
                 }),
             });
 
@@ -94,6 +97,21 @@ export default function NewOrgPage() {
                                 onChange={(e) => set_about(e.target.value)}
                                 required
                             />
+                        </div>
+                        <div className="section">
+                            <label htmlFor="edit-org-type-select" className="input-label">Organization Type</label>
+                            <select
+                                id="edit-org-type-select"
+                                className="type-select"
+                                value={org_type}
+                                onChange={(e) => set_org_type(e.target.value)}
+                            >
+                                <option value="">-- Select a type (optional) --</option>
+                                <option value="Family">Family</option>
+                                <option value="Travel agency">Travel agency</option>
+                                <option value="School">School</option>
+                                <option value="Club">Club</option>
+                            </select>
                         </div>
 
                         {error && <p className="error section">{error}</p>}
