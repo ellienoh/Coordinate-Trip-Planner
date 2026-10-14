@@ -8,6 +8,7 @@ export default function ItineraryPage() {
     const navigate = useNavigate();
     const { trip_id } = useParams();
     const [trip_name, set_trip_name] = useState("");
+    const [is_owner, set_is_owner] = useState(false);
     const [activities, set_activities] = useState<Activity[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState("");
@@ -21,9 +22,10 @@ export default function ItineraryPage() {
             set_loading(true);
             set_error("");
             try {
-                const [trip_res, acts_res] = await Promise.all([
+                const [trip_res, acts_res, me_res] = await Promise.all([
                     fetch(`${API_BASE}/api/trips/${trip_id}`, { credentials: "include" }),
                     fetch(`${API_BASE}/api/trips/${trip_id}/activities`, { credentials: "include" }),
+                    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" }),
                 ]);
 
                 if (trip_res.status === 401 || acts_res.status === 401) {
@@ -38,10 +40,12 @@ export default function ItineraryPage() {
 
                 const trip = await trip_res.json();
                 const data: { activities: Activity[] } = await acts_res.json();
+                const me = me_res.ok ? await me_res.json() : null;
 
                 if (!cancelled) {
                     set_trip_name(trip.title);
                     set_activities(data.activities);
+                    set_is_owner(me !== null && trip.owner_id === me.id);
                 }
             } catch (err) {
                 if (!cancelled) set_error(err instanceof Error ? err.message : "Something went wrong.");
@@ -94,8 +98,8 @@ export default function ItineraryPage() {
                         <ActivityCard
                             key={a.id}
                             activity={a}
-                            on_edit={() => navigate(`/trips/${trip_id}/itinerary/${a.id}/edit`)}
-                            on_delete={handleDelete}
+                            on_edit={is_owner ? () => navigate(`/trips/${trip_id}/itinerary/${a.id}/edit`) : undefined}
+                            on_delete={is_owner ? handleDelete : undefined}
                         />
                     ))}
                 </section>
