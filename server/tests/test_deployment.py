@@ -55,3 +55,10 @@ class TestLambdaHandlers:
         import migrate_handler
 
         assert callable(migrate_handler.handler)
+
+    def test_utils_conflicts_importable(self):
+        """utils.conflicts must be importable — it is packaged in the Lambda ZIP."""
+        from utils.conflicts import find_conflicts, find_trip_conflicts
+
+        assert callable(find_conflicts)
+        assert callable(find_trip_conflicts)
