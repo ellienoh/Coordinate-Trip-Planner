@@ -1,0 +1,59 @@
+import { useEffect, useState } from "react";
+import { API_BASE } from "../config";
+import styles from "./ProfilePage.module.css";
+import type { Profile } from "../types/Profile";
+import ProfileEditForm from "../components/ProfileEditForm";
+import Avatar from "../components/Avatar";
+
+export default function ProfilePage() {
+    const [profile, set_profile] = useState<Profile | null>(null);
+    const [error, set_error] = useState("");
+    const [editing, set_editing] = useState(false);
+
+    useEffect(() => {
+        fetch(`${API_BASE}/api/profile`, { credentials: "include" })
+            .then(res => res.json().then(data => ({ res, data })))
+            .then(({ res, data }) => {
+                if (!res.ok) throw new Error(data.error || "Couldn't load your profile.");
+                set_profile(data);
+            })
+            .catch(err => set_error(err.message));
+    }, []);
+
+    if (error) return <p>{error}</p>;
+    if (!profile) return <p>Loading…</p>;
+
+    if (editing) {
+        return (
+            <div className={styles.profile_page}>
+                <div className={styles.profile_card}>
+                    <ProfileEditForm
+                        profile={profile}
+                        on_cancel={() => set_editing(false)}
+                        on_saved={updated => {
+                            set_profile(updated);
+                            set_editing(false);
+                        }}
+                    />
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className={styles.profile_page}>
+            <div className={styles.profile_card}>
+                <Avatar name={profile.username} src={profile.profile_picture_url} />
+                <h1>{profile.display_name }</h1>
+                <p>@{profile.username}</p>
+                <p>{profile.email}</p>
+                <div className={styles.bio}>
+                    <p className={styles.bio}>{profile.biography || "No bio yet."}</p>
+                </div>
+                <p>{profile.is_public ? "Public profile" : "Private profile"}</p>
+                <button className="submit-button" onClick={ () => set_editing(true)}
+                    >Edit Profile</button>
+            </div>
+        </div>
+    );
+}

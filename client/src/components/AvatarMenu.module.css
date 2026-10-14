@@ -1,0 +1,13 @@
+.avatar_toggle,
+.avatar_toggle:hover,
+.avatar_toggle:focus,
+.avatar_toggle:active {
+    background: none !important;
+    border: none !important;
+    padding: 0;
+    box-shadow: none !important;
+}
+
+.avatar_toggle::after {
+    display: none;
+}

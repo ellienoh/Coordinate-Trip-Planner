@@ -1,5 +1,7 @@
 """Profile routes: view and edit the logged-in user's profile."""
 
+from urllib.parse import urlparse
+
 from flask import Blueprint, g, jsonify, request
 
 from auth_utils import login_required
@@ -10,6 +12,7 @@ profile_bp = Blueprint("profile", __name__, url_prefix="/api/profile")
 
 MAX_DISPLAY_NAME_LENGTH = 50
 MAX_BIOGRAPHY_LENGTH = 1000
+MAX_PICTURE_URL_LENGTH = 500
 
 
 @profile_bp.get("")
@@ -61,6 +64,23 @@ def update_profile():
                 400,
             )
         user.biography = biography
+        changed = True
+
+    if "profile_picture_url" in data:
+        raw = data["profile_picture_url"]
+        url = raw.strip() if isinstance(raw, str) else ""
+        if url and (
+            len(url) > MAX_PICTURE_URL_LENGTH
+            or urlparse(url).scheme not in ("http", "https")
+        ):
+            return jsonify(error="Profile picture must be a valid http(s) URL."), 400
+        user.profile_picture_url = url or None
+        changed = True
+
+    if "is_public" in data:
+        if not isinstance(data["is_public"], bool):
+            return jsonify(error="is_public must be true or false."), 400
+        user.is_public = data["is_public"]
         changed = True
 
     if not changed:
