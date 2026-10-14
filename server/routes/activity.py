@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from auth_utils import login_required
 from extensions import db
-from models import Activity, Trip
+from models import Activity, Trip, TripParticipant
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
 MAX_TITLE_LENGTH = 200
@@ -15,16 +15,32 @@ MAX_LOCATION_LENGTH = 500
 
 
 def load_owned_trip(trip_id: int):
-    """Return (trip, None) if the current user owns the trip, else (None, error).
-
-    NOTE: Right now, trips are only loaded for the owner,
-      but in the future we want to allow participants to view trips as well.
-    """
-
+    """Return (trip, None) if the current user owns the trip, else (None, error)."""
     trip = db.session.get(Trip, trip_id)
     if trip is None:
         return None, (jsonify(error="Trip not found"), 404)
     if trip.owner_id != g.current_user.id:
+        return None, (jsonify(error="Permission denied"), 403)
+    return trip, None
+
+
+def load_accessible_trip(trip_id: int):
+    """Return (trip, None) for the owner or any participant, else (None, error)."""
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return None, (jsonify(error="Trip not found"), 404)
+    if trip.owner_id == g.current_user.id:
+        return trip, None
+    is_participant = (
+        db.session.execute(
+            select(TripParticipant).where(
+                TripParticipant.trip_id == trip_id,
+                TripParticipant.username == g.current_user.username,
+            )
+        ).scalar()
+        is not None
+    )
+    if not is_participant:
         return None, (jsonify(error="Permission denied"), 403)
     return trip, None
 
@@ -121,7 +137,7 @@ def create_activity(trip_id):
 @login_required
 def get_activities(trip_id):
     """Return a trip's activities ordered by date and start time."""
-    trip, error = load_owned_trip(trip_id)
+    trip, error = load_accessible_trip(trip_id)
     if error:
         return error
     activities = (
