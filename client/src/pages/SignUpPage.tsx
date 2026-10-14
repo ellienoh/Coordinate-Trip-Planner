@@ -36,7 +36,7 @@ export default function SignUpPage() {
                     set_error(data.error || 'Signup failed.')
                     return
                 }
-                navigate('/')
+                navigate('/home')
             } catch {
                 set_error('An error occurred. Please try again.')
             } finally {

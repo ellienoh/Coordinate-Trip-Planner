@@ -20,6 +20,7 @@ import FriendsPage from './pages/FriendsPage'
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/ItinViewPage'
 import TripDetailsTab from './pages/TripDetailsPage'
+import LandingPage from './pages/LandingPage'
 import NewActivityPage from './pages/NewActivityPage'
 import EditActivityPage from './pages/EditActivityPage'
 
@@ -27,10 +28,10 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
+        <Route index element={<LandingPage />} />
+
         <Route element={<AppLayout />}>
-          <Route index element={<HomePage />} />
-        </Route>
-        <Route element={<AppLayout />}>
+          <Route path="home" element={<HomePage />} />
           <Route path="trips" index element={<TripMenuPage />} />
           <Route path="orgs" index element={<OrgMenuPage />} />
           <Route path="friends" index element={<FriendsPage />} />

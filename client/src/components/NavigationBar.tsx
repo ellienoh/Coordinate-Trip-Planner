@@ -51,8 +51,8 @@ export default function NavigationBar() {
         <img src={logo} alt="Coordinate Logo" className="brand-logo" />
       </NavLink>
       <div className="nav-links">
-        <NavLink to="/" end>Home</NavLink>
-        <NavLink to="/faq" end>FAQ</NavLink>
+        <NavLink to="home" end>Home</NavLink>
+        <NavLink to="faq" end>FAQ</NavLink>
         <NavLink to="trips">Trips</NavLink>
         <NavLink to="/friends" end>
           Friends
