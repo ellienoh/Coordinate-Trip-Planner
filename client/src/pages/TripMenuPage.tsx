@@ -14,7 +14,7 @@ export default function TripMenuPage() {
     useEffect(() => {
         async function loadTrips() {
             try {
-                const res = await fetch(`${API_BASE}/api/trips`);
+                const res = await fetch(`${API_BASE}/api/trips`, { credentials: "include" });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not load trips.');
                 if (currentTab === 'current-trips') {
@@ -32,7 +32,7 @@ export default function TripMenuPage() {
     }, [currentTab]);
 
     function handleToggleArchiveTrip(tripId: number) {
-        fetch(`${API_BASE}/api/trips/${tripId}/archive`, { method: 'POST' })
+        fetch(`${API_BASE}/api/trips/${tripId}/archive`, { method: 'POST', credentials: "include" })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {

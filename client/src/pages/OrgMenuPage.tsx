@@ -13,7 +13,7 @@ export default function OrgMenuPage() {
     useEffect(() => {
         async function loadOrgs() {
             try {
-                const res = await fetch(`${API_BASE}/api/orgs`);
+                const res = await fetch(`${API_BASE}/api/orgs`, { credentials: "include" });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not load organizations.');
                 if (currentTab === 'active-orgs') {
@@ -31,7 +31,7 @@ export default function OrgMenuPage() {
     }, [currentTab]);
 
     function handleToggleArchiveOrg(orgId: number) {
-        fetch(`${API_BASE}/api/orgs/${orgId}/archive`, { method: 'POST' })
+        fetch(`${API_BASE}/api/orgs/${orgId}/archive`, { method: 'POST', credentials: "include" })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {

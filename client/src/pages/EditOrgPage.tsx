@@ -18,7 +18,7 @@ export default function NewOrgPage() {
             set_error(null);
             try {
                 // Fetch organization data from the server
-                const res = await fetch(`${API_BASE}/api/orgs/${org_id}`);
+                const res = await fetch(`${API_BASE}/api/orgs/${org_id}`, { credentials: "include" });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'An error occurred while fetching the organization data.');
 
@@ -44,6 +44,7 @@ export default function NewOrgPage() {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: "include",
                 body: JSON.stringify({
                     title,
                     about: about,

@@ -17,7 +17,7 @@ export default function NewTripPage() {
             // Reset error when any of the form fields change
             set_error(null);
             try {
-                const res = await fetch(`${API_BASE}/api/auth/me`);
+                const res = await fetch(`${API_BASE}/api/auth/me`, { credentials: "include" });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'An error occurred while checking authentication.');
             } catch (error: any) {
@@ -38,6 +38,7 @@ export default function NewTripPage() {
             const res = await fetch(`${API_BASE}/api/trips`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: "include",
                 body: JSON.stringify({
                     title,
                     start_date: start_date,
