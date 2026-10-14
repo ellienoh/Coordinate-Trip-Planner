@@ -1,7 +1,7 @@
 """add trip ownership and archive status
 
 Revision ID: 82ca536c2afa
-Revises: 33c75baa82a3
+Revises: b0c886d2a8aa
 Create Date: 2026-10-10 15:06:45.077285
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '82ca536c2afa'
-down_revision = '33c75baa82a3'
+down_revision = 'b0c886d2a8aa'
 branch_labels = None
 depends_on = None
 
