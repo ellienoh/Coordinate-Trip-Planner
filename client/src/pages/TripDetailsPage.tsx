@@ -39,7 +39,14 @@ export default function TripDetailsPage() {
             fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' }),
         ])
             .then(async ([trip_res, parts_res, me_res]) => {
-                if (!trip_res.ok || !parts_res.ok) throw new Error()
+                if (!trip_res.ok) {
+                    const err = Object.assign(new Error(), { status: trip_res.status })
+                    throw err
+                }
+                if (!parts_res.ok) {
+                    const err = Object.assign(new Error(), { status: parts_res.status })
+                    throw err
+                }
                 const [trip_data, parts_data, me_data] = await Promise.all([
                     trip_res.json() as Promise<TripInfo>,
                     parts_res.json() as Promise<{ participants: Participant[] }>,
@@ -49,7 +56,16 @@ export default function TripDetailsPage() {
                 set_participants(parts_data.participants)
                 if (me_res.ok) set_current_user(me_data as CurrentUser)
             })
-            .catch(() => set_error('Failed to load trip.'))
+            .catch((err: unknown) => {
+                const status = (err as { status?: number }).status
+                if (status === 403) {
+                    set_error("You don't have permission to view this trip.")
+                } else if (status === 404) {
+                    set_error('Trip not found.')
+                } else {
+                    set_error('Failed to load trip. Make sure you are logged in and try again.')
+                }
+            })
             .finally(() => set_loading(false))
     }, [trip_id])
 
@@ -71,7 +87,7 @@ export default function TripDetailsPage() {
         trip !== null && current_user !== null && trip.owner_id === current_user.id
 
     if (loading) return <p className="loading">Loading…</p>
-    if (error) return <p className="error">{error + ' Make sure you are logged in and try again.'}</p>
+    if (error) return <p className="error">{error}</p>
 
     return (
         <div className="trip-details-page">
