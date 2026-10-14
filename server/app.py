@@ -25,11 +25,24 @@ def create_app() -> Flask:
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
         "connect_args": {"connect_timeout": 3},
     }
-    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    # In production ALLOWED_ORIGIN is set to the Amplify URL.
+    # Cross-origin requests require SameSite=None; Secure and explicit CORS
+    # credentials support. Locally, Vite proxies /api to the same origin so
+    # SameSite=Lax and plain CORS are sufficient.
+    allowed_origin = os.environ.get("ALLOWED_ORIGIN")
+    if allowed_origin:
+        app.config["SESSION_COOKIE_SAMESITE"] = "None"
+        app.config["SESSION_COOKIE_SECURE"] = True
+    else:
+        app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
     db.init_app(app)
     migrate.init_app(app, db)
-    CORS(app)
+
+    if allowed_origin:
+        CORS(app, supports_credentials=True, origins=[allowed_origin])
+    else:
+        CORS(app)
     app.register_blueprint(activity_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(trips_bp)
