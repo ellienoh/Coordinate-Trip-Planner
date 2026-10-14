@@ -6,7 +6,7 @@ import { formatTimeRange } from "../utils/TimeFormatter";
 interface Props {
   activity: Activity;
   on_edit: (id: number) => void;
-  on_delete: (id: number) => void;
+  on_delete?: (id: number) => void;
 }
 
 export default function ActivityCard({ activity, on_edit, on_delete}: Props) {
@@ -49,12 +49,14 @@ export default function ActivityCard({ activity, on_edit, on_delete}: Props) {
                 }
             }>Edit</button></li>
 
-            <li><button className={styles.menu_item + " " + styles.menu_item_danger}
-                onClick={() => {
-                    on_delete(activity.id)
-                    set_menu_open(false);
-                }
-            }>Delete</button></li>
+            {on_delete && (
+              <li><button className={styles.menu_item + " " + styles.menu_item_danger}
+                  onClick={() => {
+                      on_delete(activity.id)
+                      set_menu_open(false);
+                  }
+              }>Delete</button></li>
+            )}
           </ul>
         )}
       </div>
