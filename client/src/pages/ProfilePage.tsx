@@ -1,18 +1,13 @@
 import { useEffect, useState } from "react";
 import { API_BASE } from "../config";
 import styles from "./ProfilePage.module.css";
-
-interface Profile {
-    username: string;
-    display_name: string;
-    biography: string | null;
-    profile_picture_url: string | null;
-    is_public: boolean;
-}
+import type { Profile } from "../types/Profile";
+import ProfileEditForm from "../components/ProfileEditForm";
 
 export default function ProfilePage() {
     const [profile, set_profile] = useState<Profile | null>(null);
     const [error, set_error] = useState("");
+    const [editing, set_editing] = useState(false);
 
     useEffect(() => {
         fetch(`${API_BASE}/api/profile`, { credentials: "include" })
@@ -27,18 +22,33 @@ export default function ProfilePage() {
     if (error) return <p>{error}</p>;
     if (!profile) return <p>Loading…</p>;
 
+    if (editing) {
+        return (
+            <div className={styles.profile_page}>
+                <div className={styles.profile_card}>
+                    <ProfileEditForm
+                        profile={profile}
+                        on_cancel={() => set_editing(false)}
+                        on_saved={updated => {
+                            set_profile(updated);
+                            set_editing(false);
+                        }}
+                    />
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className={styles.profile_page}>
             <div className={styles.profile_card}>
-                {profile.profile_picture_url ? (
-                    <img src={profile.profile_picture_url} alt="" className={styles.profile_picture} />
-                ) : (
-                    <div className={styles.avatar}>{profile.username[0].toUpperCase()}</div>
-                )}
+                <div className={styles.avatar}>{profile.username[0].toUpperCase()}</div>
                 <h1>{profile.display_name}</h1>
                 <p>@{profile.username}</p>
+                <p>{profile.email}</p>
                 <p>{profile.biography || "No bio yet."}</p>
                 <p>{profile.is_public ? "Public profile" : "Private profile"}</p>
+                <button onClick={() => set_editing(true)}>Edit Profile</button>
             </div>
         </div>
     );
