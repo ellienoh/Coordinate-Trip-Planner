@@ -100,6 +100,7 @@ export default function OrgMenuPage() {
                             <h2 className="org-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
                         </div>
                         <p className="org-about">{item.about}</p>
+                        {item.org_type && <p className="org-type">Type: {item.org_type}</p>}
                     </div>
                     <div className="org-item-actions">
                         <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}/edit-org`); }}>
