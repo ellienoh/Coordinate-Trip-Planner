@@ -69,7 +69,7 @@ export default function NavigationBar() {
         <NavDropdown title="Testing" align="end">
           <NavDropdown.Item as={NavLink} to="/login">Login</NavDropdown.Item>
           <NavDropdown.Item as={NavLink} to="/signup">Sign Up</NavDropdown.Item>
-          <NavDropdown.Item as={NavLink} to="/trips/:trip_id/invite">Trip Invite</NavDropdown.Item>
+          <NavDropdown.Item as={NavLink} to="/profile">Profile</NavDropdown.Item>
           <NavDropdown.Item onClick={handleLogout}>Log out</NavDropdown.Item>        </NavDropdown>
         <div className="avatar" />
       </div>
