@@ -3,6 +3,7 @@ import { API_BASE } from "../config";
 import styles from "./ProfilePage.module.css";
 import type { Profile } from "../types/Profile";
 import ProfileEditForm from "../components/ProfileEditForm";
+import Avatar from "../components/Avatar";
 
 export default function ProfilePage() {
     const [profile, set_profile] = useState<Profile | null>(null);
@@ -42,13 +43,16 @@ export default function ProfilePage() {
     return (
         <div className={styles.profile_page}>
             <div className={styles.profile_card}>
-                <div className={styles.avatar}>{profile.username[0].toUpperCase()}</div>
-                <h1>{profile.display_name}</h1>
+                <Avatar name={profile.username} src={profile.profile_picture_url} />
+                <h1>{profile.display_name }</h1>
                 <p>@{profile.username}</p>
                 <p>{profile.email}</p>
-                <p>{profile.biography || "No bio yet."}</p>
+                <div className={styles.bio}>
+                    <p className={styles.bio}>{profile.biography || "No bio yet."}</p>
+                </div>
                 <p>{profile.is_public ? "Public profile" : "Private profile"}</p>
-                <button onClick={() => set_editing(true)}>Edit Profile</button>
+                <button className="submit-button" onClick={ () => set_editing(true)}
+                    >Edit Profile</button>
             </div>
         </div>
     );
