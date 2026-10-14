@@ -7,6 +7,8 @@ from app import create_app
 from extensions import db as _db
 from models import Activity, Trip, TripInvitation, TripParticipant, User
 
+_PARTICIPANT_USERNAME = "s7_participant"
+
 OWNER = {
     "username": "s7_owner",
     "display_name": "S7 Owner",
@@ -29,6 +31,13 @@ def _delete_test_user(app, username):
         )
         _db.session.execute(
             delete(TripInvitation).where(TripInvitation.trip_id.in_(trip_ids))
+        )
+        # Also remove invitations where this user is the invitee
+        _db.session.execute(
+            delete(TripInvitation).where(TripInvitation.invitee_username == username)
+        )
+        _db.session.execute(
+            delete(TripParticipant).where(TripParticipant.username == username)
         )
         _db.session.execute(delete(Activity).where(Activity.trip_id.in_(trip_ids)))
         _db.session.execute(delete(Trip).where(Trip.owner_id == user.id))
@@ -129,3 +138,40 @@ def test_organization(client):
     )
     assert res.status_code == 201, res.get_json()
     return res.get_json()["id"]
+
+
+@pytest.fixture()
+def invitee_client(app):
+    """A logged-in client acting as the trip invitee."""
+    username = "s7_invitee_c"
+    _delete_test_user(app, username)
+    c = app.test_client()
+    data = _signup_test_user(c, username, "s7inviteec@coord.test", "S7 Invitee C")
+    yield c, {"username": username, "id": data["id"]}
+    _delete_test_user(app, username)
+
+
+@pytest.fixture()
+def participant_client(app, test_trip, client):
+    """A logged-in user who is a participant (not owner) on the test trip."""
+    _delete_test_user(app, _PARTICIPANT_USERNAME)
+    c = app.test_client()
+    _signup_test_user(
+        c,
+        _PARTICIPANT_USERNAME,
+        "s7participant@coord.test",
+        "S7 Participant",
+    )
+    client.post(
+        f"/api/trips/{test_trip}/participants",
+        json={"username": _PARTICIPANT_USERNAME},
+    )
+    yield c
+    with app.app_context():
+        _db.session.execute(
+            delete(TripParticipant).where(
+                TripParticipant.username == _PARTICIPANT_USERNAME
+            )
+        )
+        _db.session.commit()
+    _delete_test_user(app, _PARTICIPANT_USERNAME)

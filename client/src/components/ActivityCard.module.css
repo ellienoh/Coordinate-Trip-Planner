@@ -59,3 +59,18 @@
 .menu_item_danger {
   color: var(--danger);
 }
+
+.conflict {
+  border-left: 4px solid #e0a100;
+}
+
+.conflict_badge {
+  display: inline-block;
+  margin-bottom: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #fff4d6;
+  color: #8a6100;
+  font-size: 0.75rem;
+  font-weight: 600;
+}

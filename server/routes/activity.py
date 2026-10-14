@@ -7,7 +7,8 @@ from sqlalchemy import select
 
 from auth_utils import login_required
 from extensions import db
-from models import Activity, Trip
+from models import Activity, Trip, TripParticipant
+from utils.conflicts import find_conflicts, find_trip_conflicts
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
 MAX_TITLE_LENGTH = 200
@@ -15,16 +16,32 @@ MAX_LOCATION_LENGTH = 500
 
 
 def load_owned_trip(trip_id: int):
-    """Return (trip, None) if the current user owns the trip, else (None, error).
-
-    NOTE: Right now, trips are only loaded for the owner,
-      but in the future we want to allow participants to view trips as well.
-    """
-
+    """Return (trip, None) if the current user owns the trip, else (None, error)."""
     trip = db.session.get(Trip, trip_id)
     if trip is None:
         return None, (jsonify(error="Trip not found"), 404)
     if trip.owner_id != g.current_user.id:
+        return None, (jsonify(error="Permission denied"), 403)
+    return trip, None
+
+
+def load_accessible_trip(trip_id: int):
+    """Return (trip, None) for the owner or any participant, else (None, error)."""
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return None, (jsonify(error="Trip not found"), 404)
+    if trip.owner_id == g.current_user.id:
+        return trip, None
+    is_participant = (
+        db.session.execute(
+            select(TripParticipant).where(
+                TripParticipant.trip_id == trip_id,
+                TripParticipant.username == g.current_user.username,
+            )
+        ).scalar()
+        is not None
+    )
+    if not is_participant:
         return None, (jsonify(error="Permission denied"), 403)
     return trip, None
 
@@ -103,6 +120,16 @@ def create_activity(trip_id):
     if start_time >= end_time:
         return jsonify(error="start_time must be before end_time"), 400
 
+    conflicts = find_trip_conflicts(trip_id, date, start_time, end_time)
+    if conflicts and not data.get("allow_conflicts"):
+        return (
+            jsonify(
+                error="Activity conflicts with existing activities",
+                conflicts=[activity_to_dict(a) for a in conflicts],
+            ),
+            409,
+        )
+
     activity = Activity(
         trip_id=trip_id,
         title=title,
@@ -121,7 +148,7 @@ def create_activity(trip_id):
 @login_required
 def get_activities(trip_id):
     """Return a trip's activities ordered by date and start time."""
-    trip, error = load_owned_trip(trip_id)
+    trip, error = load_accessible_trip(trip_id)
     if error:
         return error
     activities = (
@@ -133,7 +160,17 @@ def get_activities(trip_id):
         .scalars()
         .all()
     )
-    return jsonify(activities=[activity_to_dict(a) for a in activities])
+    result = []
+    for a in activities:
+        item = activity_to_dict(a)
+        item["has_conflict"] = bool(
+            find_conflicts(
+                a.date, a.start_time, a.end_time, activities, exclude_id=a.id
+            )
+        )
+        result.append(item)
+
+    return jsonify(activities=result)
 
 
 @activity_bp.patch("/activities/<int:activity_id>")
@@ -212,6 +249,45 @@ def update_activity(trip_id, activity_id):
     if activity.start_time >= activity.end_time:
         return jsonify(error="start_time must be before end_time"), 400
 
+    conflicts = find_trip_conflicts(
+        trip_id,
+        activity.date,
+        activity.start_time,
+        activity.end_time,
+        exclude_id=activity.id,
+    )
+    if conflicts and not data.get("allow_conflicts"):
+        return (
+            jsonify(
+                error="Activity conflicts with existing activities",
+                conflicts=[activity_to_dict(a) for a in conflicts],
+            ),
+            409,
+        )
+
     db.session.commit()
 
     return jsonify(activity_to_dict(activity)), 200
+
+
+@activity_bp.delete("/activities/<int:activity_id>")
+@login_required
+def delete_activity(trip_id, activity_id):
+    """Delete an activity from a trip's itinerary. Only the trip owner may do this."""
+    trip, error = load_owned_trip(trip_id)
+    if error:
+        return error
+
+    activity = db.session.execute(
+        select(Activity).where(
+            Activity.id == activity_id,
+            Activity.trip_id == trip_id,
+        )
+    ).scalar()
+    if activity is None:
+        return jsonify(error="Activity not found"), 404
+
+    db.session.delete(activity)
+    db.session.commit()
+
+    return jsonify(success=True), 200

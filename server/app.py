@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from extensions import db, migrate
 from routes.activity import activity_bp
 from routes.auth import auth_bp
+from routes.friends import friends_bp
 from routes.organizations import organizations_bp
 from routes.profile import profile_bp
 from routes.trips import trips_bp
@@ -45,6 +46,7 @@ def create_app() -> Flask:
         CORS(app)
     app.register_blueprint(activity_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(friends_bp)
     app.register_blueprint(trips_bp)
     app.register_blueprint(profile_bp)
     app.register_blueprint(wishlist_bp)

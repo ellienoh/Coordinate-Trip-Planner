@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { API_BASE } from '../config'
 
 export default function TripInvitePage() {
+    const navigate = useNavigate()
     const { trip_id } = useParams()
     const [username_input, set_username_input] = useState('')
     const [sent_username, set_sent_username] = useState('')
@@ -28,6 +29,7 @@ export default function TripInvitePage() {
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
                     body: JSON.stringify({ username: trimmed }),
                 }
             )
@@ -53,6 +55,14 @@ export default function TripInvitePage() {
     return (
         <div className="trip-invite-page">
             <div className="trip-invite-card">
+                <button
+                    type="button"
+                    className="back-button"
+                    onClick={() => navigate(`/trips/${trip_id}`)}
+                    aria-label="Back to trip"
+                >
+                    ← Back
+                </button>
                 <h1>Invite a user</h1>
                 <p className="trip-invite-subtitle">
                     Enter a Coordinate username to invite them to this trip.

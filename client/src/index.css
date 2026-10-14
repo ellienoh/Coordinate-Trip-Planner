@@ -1,5 +1,6 @@
 :root {
   --text: #342D2D;
+  --text-inverted: #fff;
   --text-muted: #6D6D6D;
   --bg: #fff;
   --border: #342D2D;
@@ -265,6 +266,127 @@ code {
   color: var(--text);
 }
 
+.back-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  cursor: pointer;
+  margin-bottom: 20px;
+  display: inline-block;
+  transition: background 0.15s, color 0.15s;
+}
+
+.back-button:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.back-button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Invitations page */
+
+.invitations-page {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+
+.invitations-empty {
+  color: var(--text-muted);
+  margin-top: 16px;
+}
+
+.invitations-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.invitation-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px 20px;
+}
+
+.invitation-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.invitation-trip-title {
+  font-weight: 600;
+}
+
+.invitation-from {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.invitation-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.invitation-accept-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.invitation-accept-button:hover {
+  opacity: 0.88;
+}
+
+.invitation-accept-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.invitation-decline-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.invitation-decline-button:hover {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.invitation-decline-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Nav bar */
 
 .app-navbar {
@@ -445,4 +567,107 @@ code {
   background: var(--bg);
   color: var(--text);
   box-sizing: border-box;
+}
+
+/* Friends Page */
+
+.friends-page {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 48px 20px;
+}
+
+.friends-section {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 24px 28px;
+  margin-bottom: 24px;
+}
+
+.friends-section h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.request-list,
+.friend-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.request-item,
+.friend-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.request-item:last-child,
+.friend-item:last-child {
+  border-bottom: none;
+}
+
+.request-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.accept-button,
+.deny-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.accept-button {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.deny-button {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.accept-button:hover,
+.deny-button:hover {
+  opacity: 0.85;
+}
+
+.friends-empty {
+  color: var(--text-muted);
+  font-size: 15px;
+  margin: 0;
+}
+
+.friends-username {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Nav badge */
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  padding: 0 4px;
+  margin-left: 4px;
+  line-height: 1;
+  vertical-align: middle;
 }
