@@ -156,7 +156,7 @@ class TestSendFriendRequest:
         assert res.status_code == 409
 
     def test_send_after_own_decline_allowed(self, client, user_a, user_b, app):
-        """Re-requesting after B declines A's request succeeds with 200."""
+        """Re-requesting after B declines A's request creates a new request."""
         _login(client, user_a["username"])
         r1 = client.post(
             "/api/friend-requests",
@@ -164,23 +164,23 @@ class TestSendFriendRequest:
         )
         req_id = r1.get_json()["id"]
 
-        # B declines
+        # B declines — row is deleted
         _login(client, user_b["username"])
         client.patch(
             f"/api/friend-requests/{req_id}",
             json={"action": "decline"},
         )
 
-        # A re-requests — should return 200 and update the same row
+        # A re-requests — new row created with different ID
         _login(client, user_a["username"])
         res = client.post(
             "/api/friend-requests",
             json={"requestee_username": user_b["username"]},
         )
-        assert res.status_code == 200
+        assert res.status_code == 201
         data = res.get_json()
         assert data["status"] == "pending"
-        assert data["id"] == req_id
+        assert data["id"] != req_id
 
     def test_send_reverse_pending_rejected(self, client, user_a, user_b):
         """If B already has a pending request to A, A cannot send one back."""
@@ -325,12 +325,15 @@ class TestRespondToFriendRequest:
         assert res.get_json()["status"] == "accepted"
 
     def test_decline_success(self, client, user_a, user_b):
-        """Requestee can decline a pending request."""
+        """Requestee declining a pending request removes the row."""
         req_id = self._send(client, user_a["username"], user_b["username"])
         _login(client, user_b["username"])
         res = client.patch(f"/api/friend-requests/{req_id}", json={"action": "decline"})
         assert res.status_code == 200
-        assert res.get_json()["status"] == "declined"
+        res2 = client.patch(
+            f"/api/friend-requests/{req_id}", json={"action": "decline"}
+        )
+        assert res2.status_code == 404
 
     def test_respond_requires_login(self, client, user_a, user_b):
         """Unauthenticated PATCH returns 401."""
@@ -458,15 +461,6 @@ class TestCancelFriendRequest:
         res_b = client.get("/api/friends")
         names_b = [f["username"] for f in res_b.get_json()["friends"]]
         assert user_a["username"] not in names_b
-
-    def test_cancel_declined_rejected(self, client, user_a, user_b):
-        """Declined requests cannot be deleted."""
-        req_id = self._send(client, user_a["username"], user_b["username"])
-        _login(client, user_b["username"])
-        client.patch(f"/api/friend-requests/{req_id}", json={"action": "decline"})
-        _login(client, user_a["username"])
-        res = client.delete(f"/api/friend-requests/{req_id}")
-        assert res.status_code == 409
 
     def test_cancel_not_found(self, client, user_a):
         """DELETE on a nonexistent request returns 404."""

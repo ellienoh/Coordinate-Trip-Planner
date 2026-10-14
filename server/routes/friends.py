@@ -80,24 +80,8 @@ def send_friend_request():
         )
     ).scalar()
 
-    if existing is not None:
-        if existing.status == "pending":
-            return jsonify(error="A pending request to this user already exists"), 409
-        # status == "declined" — allow re-request by updating the existing row
-        from datetime import datetime, timezone
-
-        existing.status = "pending"
-        existing.created_at = datetime.now(timezone.utc)
-        db.session.commit()
-        return (
-            jsonify(
-                id=existing.id,
-                requester_username=existing.requester_username,
-                requestee_username=existing.requestee_username,
-                status=existing.status,
-            ),
-            200,
-        )
+    if existing is not None and existing.status == "pending":
+        return jsonify(error="A pending request to this user already exists"), 409
 
     # Check if there's a pending request from the other direction
     reverse_pending = db.session.execute(
@@ -238,6 +222,11 @@ def respond_to_friend_request(request_id):
     if action not in _ACTION_TO_STATUS:
         return jsonify(error="action must be 'accept' or 'decline'"), 400
 
+    if action == "decline":
+        db.session.delete(fr)
+        db.session.commit()
+        return jsonify(message="Friend request declined"), 200
+
     fr.status = _ACTION_TO_STATUS[action]
     db.session.commit()
 
@@ -276,7 +265,6 @@ def cancel_or_remove_friend_request(request_id):
         db.session.commit()
         return jsonify(message="Friendship removed"), 200
 
-    # declined — nothing actionable
     return jsonify(error="This request cannot be deleted"), 409
 
 

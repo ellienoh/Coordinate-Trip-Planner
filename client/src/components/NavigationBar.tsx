@@ -1,4 +1,5 @@
 import "bootstrap/dist/css/bootstrap.min.css";
+import { useState, useEffect } from "react";
 import { NavDropdown } from "react-bootstrap";
 import { NavLink, useNavigate } from "react-router";
 import logo from "../assets/CoordinateLogoWhite.png";
@@ -6,6 +7,31 @@ import { API_BASE } from "../config";
 
 export default function NavigationBar() {
   const navigate = useNavigate();
+  const [pending_count, set_pending_count] = useState(0);
+
+  useEffect(() => {
+    async function fetchPending() {
+      try {
+        const res = await fetch(`${API_BASE}/api/friend-requests/incoming`, {
+          credentials: "include",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          set_pending_count(data.requests.length);
+        }
+      } catch {
+        // silently fail — badge is best-effort
+      }
+    }
+
+    fetchPending();
+    window.addEventListener("focus", fetchPending);
+    window.addEventListener("friend-request-changed", fetchPending);
+    return () => {
+      window.removeEventListener("focus", fetchPending);
+      window.removeEventListener("friend-request-changed", fetchPending);
+    };
+  }, []);
 
   async function handleLogout() {
     try {
@@ -28,7 +54,12 @@ export default function NavigationBar() {
         <NavLink to="/" end>Home</NavLink>
         <NavLink to="/faq" end>FAQ</NavLink>
         <NavLink to="trips">Trips</NavLink>
-        <NavLink to="/friends" end>Friends</NavLink>
+        <NavLink to="/friends" end>
+          Friends
+          {pending_count > 0 && (
+            <span className="nav-badge">{pending_count}</span>
+          )}
+        </NavLink>
         <NavLink to="/orgs">Organizations</NavLink>
       </div>
 
