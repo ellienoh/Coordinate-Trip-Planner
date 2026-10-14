@@ -10,6 +10,7 @@ interface IncomingRequest {
 }
 
 interface Friend {
+  id: number;
   username: string;
   display_name: string | null;
 }
@@ -19,6 +20,7 @@ export default function FriendsPage() {
   const [friends, set_friends] = useState<Friend[]>([]);
   const [loading, set_loading] = useState(true);
   const [error, set_error] = useState<string | null>(null);
+  const [unfriend_error, set_unfriend_error] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -43,6 +45,23 @@ export default function FriendsPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  async function handleUnfriend(friendship_id: number, username: string) {
+    if (!window.confirm(`Remove ${username} from your friends?`)) return;
+    set_unfriend_error(null);
+    const res = await fetch(`${API_BASE}/api/friend-requests/${friendship_id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (res.ok) {
+      fetchData();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      set_unfriend_error(
+        (data as { error?: string }).error || "Failed to remove friend."
+      );
+    }
+  }
 
   async function handleRespond(req_id: number, action: "accept" | "decline") {
     const res = await fetch(`${API_BASE}/api/friend-requests/${req_id}`, {
@@ -121,16 +140,31 @@ export default function FriendsPage() {
 
       <div className="friends-section">
         <h2>Friends ({friends.length})</h2>
+        {unfriend_error && (
+          <p className="error" role="alert">
+            {unfriend_error}
+          </p>
+        )}
         {friends.length === 0 ? (
           <p className="friends-empty">No friends yet.</p>
         ) : (
           <ul className="friend-list">
             {friends.map((f) => (
               <li key={f.username} className="friend-item">
-                {f.display_name || f.username}
-                {f.display_name && (
-                  <span className="friends-username"> @{f.username}</span>
-                )}
+                <span>
+                  {f.display_name || f.username}
+                  {f.display_name && (
+                    <span className="friends-username"> @{f.username}</span>
+                  )}
+                </span>
+                <button
+                  className="unfriend-button"
+                  onClick={() =>
+                    handleUnfriend(f.id, f.display_name || f.username)
+                  }
+                >
+                  Unfriend
+                </button>
               </li>
             ))}
           </ul>

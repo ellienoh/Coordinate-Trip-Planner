@@ -462,6 +462,19 @@ class TestCancelFriendRequest:
         names_b = [f["username"] for f in res_b.get_json()["friends"]]
         assert user_a["username"] not in names_b
 
+    def test_send_after_unfriend_allowed(self, client, user_a, user_b):
+        """After unfriending, either user can send a new friend request."""
+        req_id = self._make_friends(client, user_a["username"], user_b["username"])
+        _login(client, user_a["username"])
+        client.delete(f"/api/friend-requests/{req_id}")
+
+        res = client.post(
+            "/api/friend-requests",
+            json={"requestee_username": user_b["username"]},
+        )
+        assert res.status_code == 201
+        assert res.get_json()["status"] == "pending"
+
     def test_cancel_not_found(self, client, user_a):
         """DELETE on a nonexistent request returns 404."""
         _login(client, user_a["username"])
@@ -484,6 +497,7 @@ class TestListFriends:
         req_id = r1.get_json()["id"]
         _login(client, receiver)
         client.patch(f"/api/friend-requests/{req_id}", json={"action": "accept"})
+        return req_id
 
     def test_friends_empty(self, client, user_a):
         """No friends returns an empty list."""
@@ -546,3 +560,23 @@ class TestListFriends:
         names = [f["username"] for f in res.get_json()["friends"]]
         assert user_b["username"] in names
         assert user_c["username"] in names
+
+    def test_friends_includes_id(self, client, user_a, user_b):
+        """Each friend entry includes the integer friendship id."""
+        req_id = self._make_friends(client, user_a["username"], user_b["username"])
+        _login(client, user_a["username"])
+        res = client.get("/api/friends")
+        assert res.status_code == 200
+        friends = res.get_json()["friends"]
+        assert len(friends) == 1
+        assert friends[0]["id"] == req_id
+        assert friends[0]["username"] == user_b["username"]
+
+    def test_friends_id_usable_for_unfriend(self, client, user_a, user_b):
+        """The id returned by GET /api/friends can be used to DELETE the friendship."""
+        self._make_friends(client, user_a["username"], user_b["username"])
+        _login(client, user_a["username"])
+        friendship_id = client.get("/api/friends").get_json()["friends"][0]["id"]
+        res = client.delete(f"/api/friend-requests/{friendship_id}")
+        assert res.status_code == 200
+        assert client.get("/api/friends").get_json()["friends"] == []

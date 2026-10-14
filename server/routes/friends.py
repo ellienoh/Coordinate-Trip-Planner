@@ -289,12 +289,18 @@ def list_friends():
         .all()
     )
 
-    friend_names = {
-        r.requestee_username
-        if r.requester_username == me.username
-        else r.requester_username
+    friend_entries = [
+        {
+            "id": r.id,
+            "username": (
+                r.requestee_username
+                if r.requester_username == me.username
+                else r.requester_username
+            ),
+        }
         for r in rows
-    }
+    ]
+    friend_names = {e["username"] for e in friend_entries}
     display_names = {}
     if friend_names:
         users = (
@@ -307,9 +313,10 @@ def list_friends():
     return jsonify(
         friends=[
             {
-                "username": name,
-                "display_name": display_names.get(name),
+                "id": e["id"],
+                "username": e["username"],
+                "display_name": display_names.get(e["username"]),
             }
-            for name in friend_names
+            for e in friend_entries
         ]
     )
