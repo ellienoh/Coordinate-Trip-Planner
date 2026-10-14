@@ -670,8 +670,12 @@ class TestDeleteActivity:
 
     def test_delete_only_removes_that_activity(self, client, test_trip):
         """Other activities on the same trip are left alone."""
-        keep_id = make_activity(client, test_trip, title="Keep").get_json()["id"]
-        remove_id = make_activity(client, test_trip, title="Remove").get_json()["id"]
+        keep_id = make_activity(
+            client, test_trip, title="Keep", start_time="09:00", end_time="10:00"
+        ).get_json()["id"]
+        remove_id = make_activity(
+            client, test_trip, title="Remove", start_time="11:00", end_time="12:00"
+        ).get_json()["id"]
 
         res = client.delete(f"/api/trips/{test_trip}/activities/{remove_id}")
         assert res.status_code == 200
