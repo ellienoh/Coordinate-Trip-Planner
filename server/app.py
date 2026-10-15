@@ -13,6 +13,7 @@ from routes.friends import friends_bp
 from routes.organizations import organizations_bp
 from routes.profile import profile_bp
 from routes.trips import trips_bp
+from routes.users import users_bp
 from routes.wishlist import wishlist_bp
 
 load_dotenv()
@@ -36,6 +37,7 @@ def create_app() -> Flask:
     app.register_blueprint(friends_bp)
     app.register_blueprint(trips_bp)
     app.register_blueprint(profile_bp)
+    app.register_blueprint(users_bp)
     app.register_blueprint(wishlist_bp)
     app.register_blueprint(organizations_bp)
 
