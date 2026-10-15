@@ -12,7 +12,7 @@ interface Props {
   on_submit: (values: ActivityInput) => void;
 }
 
-const EMPTY: ActivityInput = { title: "", date: "", start_time: "", end_time: "", location: "" };
+const EMPTY: ActivityInput = { title: "", date: "", start_time: "", end_time: "", location: "", note: "" };
 
 export default function ActivityForm({
   heading, initial = EMPTY, min_date, max_date, submit_label, submitting, error, on_submit,
@@ -85,6 +85,16 @@ export default function ActivityForm({
           onChange={e => update("location", e.target.value)} 
           required />
       </div>
+
+      <label>
+        Note (optional)
+        <textarea
+            value={values.note ?? ""}
+            onChange={e => set_values({ ...values, note: e.target.value })}
+            maxLength={500}
+            rows={3}
+        />
+      </label>
 
       {error && <p className="error section">{error}</p>}
 

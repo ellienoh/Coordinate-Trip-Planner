@@ -82,6 +82,8 @@ def create_activity(trip_id):
     end_time_str = (_v if isinstance(_v, str) else "").strip()
     _v = data.get("location")
     location = (_v if isinstance(_v, str) else "").strip()
+    _v = data.get("note")
+    note = (_v if isinstance(_v, str) else "").strip()
 
     if not title:
         return jsonify(error="title is required"), 400
@@ -101,6 +103,11 @@ def create_activity(trip_id):
     if len(location) > MAX_LOCATION_LENGTH:
         return (
             jsonify(error=f"location must be at most {MAX_LOCATION_LENGTH} characters"),
+            400,
+        )
+    if len(note) > MAX_NOTE_LENGTH:
+        return (
+            jsonify(error=f"note must be at most {MAX_NOTE_LENGTH} characters"),
             400,
         )
 
@@ -139,6 +146,7 @@ def create_activity(trip_id):
         start_time=start_time,
         end_time=end_time,
         location=location,
+        note=note or None,
     )
     db.session.add(activity)
     db.session.commit()
