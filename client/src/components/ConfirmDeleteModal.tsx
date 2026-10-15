@@ -1,6 +1,4 @@
 import { Modal, Button } from "react-bootstrap";
-import type { Trip } from "../types/Trip";
-import type { Organization } from "../types/Organization";
 
 interface Props {
   on_no: () => void;

@@ -1,6 +1,7 @@
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
 import { API_BASE } from "../config";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
 import type { Trip } from "../types/Trip";
 
 export default function TripMenuPage() {
@@ -10,6 +11,8 @@ export default function TripMenuPage() {
     const [trips, set_trips] = useState<Trip[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
+    const [will_delete, set_will_delete] = useState(false);
+    const [pending_id, set_pending_id] = useState(0);
 
     useEffect(() => {
         async function loadTrips() {
@@ -31,19 +34,34 @@ export default function TripMenuPage() {
         loadTrips();
     }, [currentTab]);
 
-    function handleToggleArchiveTrip(tripId: number) {
-        fetch(`${API_BASE}/api/trips/${tripId}/archive`, { method: 'POST' })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    set_trips(prevTrips => prevTrips.filter(trip => trip.id !== tripId));
-                } else {
-                    set_error(data.error || 'Could not archive trip.');
-                }
-            })
-            .catch(err => {
-                set_error(err instanceof Error ? err.message : 'Something went wrong.');
-            });
+    async function handleToggleArchiveTrip(tripId: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/trips/${tripId}/archive`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                set_trips(prevTrips => prevTrips.filter(trip => trip.id !== tripId));
+            } else {
+                set_error(data.error || 'Could not archive trip.');
+            }
+        }
+        catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+
+    async function handleDeleteTrip(tripId: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/trips/${tripId}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not delete trip.');
+            if (data.success) {
+                set_trips(prevTrips => prevTrips.filter(trip => trip.id !== tripId));
+            } else {
+                set_error(data.error || 'Could not delete trip.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
     }
 
     const sortedTrips = [...trips].sort((a, b) => {
@@ -112,12 +130,22 @@ export default function TripMenuPage() {
                         <button className="view-trip-details-button" onClick={() => {navigate(`/trips/${item.id}`); }}>
                             View Trip
                         </button>
+                        <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
+                            Delete Trip
+                        </button>
                         <button className="archive-button" onClick={() => {handleToggleArchiveTrip(item.id); }}>
                             {item.is_archived ? 'Unarchive Trip' : 'Archive Trip'}
                         </button>
                     </div>
                 </div>
             ))}
+            <ConfirmDeleteModal
+                will_delete={will_delete}
+                object="trip"
+                saving={false}
+                on_no={() => set_will_delete(false)}
+                on_yes={() => {handleDeleteTrip(pending_id); set_will_delete(false);}}
+            />
 
         </div>
     )
