@@ -2,10 +2,13 @@
 
 from urllib.parse import urlparse
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, request, session
+from sqlalchemy import delete, or_, select
+from werkzeug.security import check_password_hash
 
 from auth_utils import login_required
 from extensions import db
+from models import FriendRequest, Trip, TripInvitation, TripParticipant
 from routes.auth import user_to_dict
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/api/profile")
@@ -88,3 +91,49 @@ def update_profile():
 
     db.session.commit()
     return jsonify(user_to_dict(user)), 200
+
+
+@profile_bp.delete("")
+@login_required
+def delete_account():
+    """Permanently delete the logged-in user and all of their data."""
+    data = request.get_json(silent=True)
+    password = data.get("password") if isinstance(data, dict) else None
+    user = g.current_user
+
+    if not isinstance(password, str) or not check_password_hash(
+        user.pswd_hash, password
+    ):
+        return jsonify(error="Incorrect password."), 403
+
+    username = user.username
+
+    # Rows on OTHER people's trips that point at this user by username text
+    db.session.execute(
+        delete(TripParticipant).where(TripParticipant.username == username)
+    )
+    db.session.execute(
+        delete(TripInvitation).where(TripInvitation.invitee_username == username)
+    )
+    db.session.execute(
+        delete(FriendRequest).where(
+            or_(
+                FriendRequest.requester_username == username,
+                FriendRequest.requestee_username == username,
+            )
+        )
+    )
+
+    # Rows on this user's OWN trips (the trips are deleted by the cascade below)
+    own_trip_ids = select(Trip.id).where(Trip.owner_id == user.id)
+    db.session.execute(
+        delete(TripParticipant).where(TripParticipant.trip_id.in_(own_trip_ids))
+    )
+    db.session.execute(
+        delete(TripInvitation).where(TripInvitation.trip_id.in_(own_trip_ids))
+    )
+
+    db.session.delete(user)  # cascades: trips, activities, wishlist, orgs
+    db.session.commit()
+    session.clear()
+    return jsonify(message="Your account has been deleted."), 200
