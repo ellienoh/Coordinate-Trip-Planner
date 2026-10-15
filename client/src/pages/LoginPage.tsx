@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { API_BASE } from "../config";
 
 export default function LoginPage() {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const account_deleted = searchParams.get("deleted") === "1";
     const [identifier, set_identifier] = useState("");
     const [password, set_password] = useState("");
     const [error, set_error] = useState("");
@@ -74,6 +76,12 @@ export default function LoginPage() {
                 {/* <Link to="/forgot-password">
                     Forgot password?
                 </Link> */}
+
+                {account_deleted && (
+                    <p className="auth-success">
+                        Your account has been deleted.
+                    </p>
+                )}
 
                 <p className="auth-error">{error}</p>
 
