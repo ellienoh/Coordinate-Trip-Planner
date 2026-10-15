@@ -1,0 +1,24 @@
+.toggle {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: #555;
+}
+
+.body {
+    margin-top: 6px;
+}
+
+.textarea {
+    width: 100%;
+    resize: vertical;
+    overflow-wrap: anywhere;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-start;
+    gap: 8px;
+    margin-top: 4px;
+}

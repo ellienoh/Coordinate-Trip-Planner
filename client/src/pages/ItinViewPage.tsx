@@ -14,7 +14,6 @@ export default function ItineraryPage() {
     const [error, set_error] = useState("");
     const [delete_error, set_delete_error] = useState("");
 
-
     useEffect(() => {
         let cancelled = false;
 
