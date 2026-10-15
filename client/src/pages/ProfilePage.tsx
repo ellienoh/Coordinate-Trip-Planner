@@ -4,11 +4,13 @@ import styles from "./ProfilePage.module.css";
 import type { Profile } from "../types/Profile";
 import ProfileEditForm from "../components/ProfileEditForm";
 import Avatar from "../components/Avatar";
+import DeleteAccountModal from "../components/DeleteAccountModal";
 
 export default function ProfilePage() {
     const [profile, set_profile] = useState<Profile | null>(null);
     const [error, set_error] = useState("");
     const [editing, set_editing] = useState(false);
+    const [deleting, set_deleting] = useState(false);
 
     useEffect(() => {
         fetch(`${API_BASE}/api/profile`, { credentials: "include" })
@@ -51,8 +53,15 @@ export default function ProfilePage() {
                     <p className={styles.bio}>{profile.biography || "No bio yet."}</p>
                 </div>
                 <p>{profile.is_public ? "Public profile" : "Private profile"}</p>
-                <button className="submit-button" onClick={ () => set_editing(true)}
-                    >Edit Profile</button>
+                <button className="submit-button" onClick={() => set_editing(true)}>
+                    Edit Profile
+                </button>
+                <button className="submit-button" onClick={() => set_deleting(true)}>
+                    Delete Account
+                </button>
+                {deleting && (
+                    <DeleteAccountModal on_cancel={() => set_deleting(false)} />
+                )}
             </div>
         </div>
     );

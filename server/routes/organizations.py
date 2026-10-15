@@ -1,10 +1,11 @@
 """Organization routes."""
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, g, jsonify, request
 from sqlalchemy import select
 
+from auth_utils import login_required
 from extensions import db
-from models.organization import Organization
+from models import Organization
 
 organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")
 
@@ -13,11 +14,10 @@ _INVALID_TYPE_MSG = "Invalid org_type. Must be Family, Travel agency, School, or
 
 
 @organizations_bp.post("")
+@login_required
 def create_organization():
     """Create a new organization."""
-    user_id = session.get("user_id")
-    if user_id is None:
-        return jsonify(error="Authentication required."), 401
+    user_id = g.current_user.id
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
@@ -51,11 +51,10 @@ def create_organization():
 
 
 @organizations_bp.get("")
+@login_required
 def list_my_organizations():
     """List all organizations for the logged-in user."""
-    user_id = session.get("user_id")
-    if user_id is None:
-        return jsonify(error="Authentication required."), 401
+    user_id = g.current_user.id
 
     def serialize(t):
         return dict(
@@ -81,15 +80,18 @@ def list_my_organizations():
 
 
 @organizations_bp.get("/<int:org_id>")
+@login_required
 def get_organization(org_id: int):
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found."), 404
 
-    user_id = session.get("user_id")
-    if not user_id:
-        return jsonify(error="Authentication required."), 401
-    if user_id != organization.owner_id:
+    # user_id = g.current_user.id
+    # if not user_id:
+    #     return jsonify(error="Authentication required."), 401
+    # if user_id != organization.owner_id:
+    #     return jsonify(error="Permission denied."), 403
+    if g.current_user.id != organization.owner_id:
         return jsonify(error="Permission denied."), 403
 
     return jsonify(
@@ -103,15 +105,19 @@ def get_organization(org_id: int):
 
 
 @organizations_bp.post("/<int:org_id>")
+@login_required
 def update_organization(org_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found."), 404
 
-    user_id = session.get("user_id")
-    if not user_id:
-        return jsonify(error="Authentication required."), 401
-    if user_id != organization.owner_id:
+    # user_id = session.get("user_id")
+    # if not user_id:
+    #     return jsonify(error="Authentication required."), 401
+    # if user_id != organization.owner_id:
+    #     return jsonify(error="Permission denied."), 403
+
+    if g.current_user.id != organization.owner_id:
         return jsonify(error="Permission denied."), 403
 
     data = request.get_json(silent=True) or {}
@@ -145,16 +151,36 @@ def update_organization(org_id):
     ), 200
 
 
+@organizations_bp.delete("/<int:org_id>")
+@login_required
+def delete_organization(org_id):
+    organization = db.session.get(Organization, org_id)
+    if not organization:
+        return jsonify(error="Organization not found."), 404
+
+    if g.current_user.id != organization.owner_id:
+        return jsonify(error="Permission denied."), 403
+
+    db.session.delete(organization)
+    db.session.commit()
+
+    return jsonify(success=True), 200
+
+
 @organizations_bp.post("/<int:org_id>/archive")
+@login_required
 def toggle_archive_organization(org_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found."), 404
 
-    user_id = session.get("user_id")
-    if not user_id:
-        return jsonify(error="Authentication required."), 401
-    if user_id != organization.owner_id:
+    # user_id = session.get("user_id")
+    # if not user_id:
+    #     return jsonify(error="Authentication required."), 401
+    # if user_id != organization.owner_id:
+    #     return jsonify(error="Permission denied."), 403
+
+    if g.current_user.id != organization.owner_id:
         return jsonify(error="Permission denied."), 403
 
     organization.is_archived = not organization.is_archived

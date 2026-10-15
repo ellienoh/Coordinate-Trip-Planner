@@ -25,6 +25,8 @@ import LandingPage from './pages/LandingPage'
 import NewActivityPage from './pages/NewActivityPage'
 import EditActivityPage from './pages/EditActivityPage'
 import InvitationsPage from './pages/InvitationsPage'
+import UserSearchPage from './pages/UserSearchPage'
+import UserProfilePage from './pages/UserProfilePage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -39,6 +41,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="invitations" element={<InvitationsPage />} />
           <Route path="friends" index element={<FriendsPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="search" element={<UserSearchPage />} />
+          <Route path="users/:username" element={<UserProfilePage />} />
         </Route>
 
         <Route element={<AppLayout />}>

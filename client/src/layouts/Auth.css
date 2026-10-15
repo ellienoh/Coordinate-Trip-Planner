@@ -23,3 +23,7 @@
   min-height: 1.5em;
   margin: 0.5rem 0;
 }
+
+.auth-success {
+    color: #2e7d32;
+}

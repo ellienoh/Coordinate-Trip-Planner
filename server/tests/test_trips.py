@@ -388,6 +388,33 @@ class TestUpdateTrip:
         assert data["participants_can_edit"] is False
 
 
+class TestDeleteTrip:
+    def test_delete_trip_success(self, client, test_trip):
+        """DELETE /api/trips/<id> deletes the trip and returns 200."""
+        res = client.delete(f"/api/trips/{test_trip}")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["success"] is True
+
+    def test_delete_trip_logged_out(self, logged_out_client, test_trip):
+        """DELETE returns error 401 if the user is not logged in."""
+        res = logged_out_client.delete(f"/api/trips/{test_trip}")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_delete_trip_not_owner(self, diff_client, test_trip):
+        """DELETE returns error 403 if the user is not the trip owner."""
+        res = diff_client.delete(f"/api/trips/{test_trip}")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
+
+    def test_delete_trip_not_found(self, client):
+        """DELETE for a nonexistent trip returns error 404."""
+        res = client.delete("/api/trips/999999")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Trip not found"
+
+
 class TestToggleArchive:
     def test_toggle_archive_success(self, client, test_trip):
         """POST /api/trips/<id>/archive toggles the archived status and returns 201."""

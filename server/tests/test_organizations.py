@@ -31,7 +31,7 @@ class TestCreateOrganization:
             },
         )
         assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required."
+        assert res.get_json()["error"] == "Authentication required"
 
     def test_create_organization_missing_title(self, client):
         """POST /api/organizations returns 400 if title is missing."""
@@ -71,7 +71,7 @@ class TestListMyOrganizations:
         """GET /api/organizations returns 401 if user is not logged in."""
         res = logged_out_client.get("/api/orgs")
         assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required."
+        assert res.get_json()["error"] == "Authentication required"
 
     def test_list_my_organizations_no_organizations(self, client):
         """GET  returns an empty list if the user has no organizations."""
@@ -95,7 +95,7 @@ class TestGetOrganization:
         """GET /api/organizations/<id> returns 401 if user is not logged in."""
         res = logged_out_client.get(f"/api/orgs/{test_organization}")
         assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required."
+        assert res.get_json()["error"] == "Authentication required"
 
     # TODO: Change when members are included in the organization model.
     # Currently, only the owner can view the organization.
@@ -141,7 +141,7 @@ class TestUpdateOrganization:
             },
         )
         assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required."
+        assert res.get_json()["error"] == "Authentication required"
 
     def test_update_organization_not_owner(self, diff_client, test_organization):
         """POST returns 403 if user is not the owner of the organization."""
@@ -199,6 +199,33 @@ class TestUpdateOrganization:
         )
         assert res.status_code == 400
         assert res.get_json()["error"] == "About section cannot be empty."
+
+
+class TestDeleteOrganization:
+    def test_delete_organization_success(self, client, test_organization):
+        """DELETE /api/organizations/<id> deletes the organization."""
+        res = client.delete(f"/api/orgs/{test_organization}")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["success"] is True
+
+    def test_delete_organization_logged_out(self, logged_out_client, test_organization):
+        """DELETE /api/organizations/<id> returns 401 if user is not logged in."""
+        res = logged_out_client.delete(f"/api/orgs/{test_organization}")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_delete_organization_not_owner(self, diff_client, test_organization):
+        """DELETE returns 403 if user is not the owner of the organization."""
+        res = diff_client.delete(f"/api/orgs/{test_organization}")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied."
+
+    def test_delete_organization_not_found(self, client):
+        """DELETE returns 404 if the organization ID does not exist."""
+        res = client.delete("/api/orgs/999999")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Organization not found."
 
 
 class TestOrganizationType:
@@ -375,7 +402,7 @@ class TestToggleArchiveOrganization:
         """POST /api/organizations/<id>/archive returns 401 if user is not logged in."""
         res = logged_out_client.post(f"/api/orgs/{test_organization}/archive")
         assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required."
+        assert res.get_json()["error"] == "Authentication required"
 
     def test_toggle_archive_organization_not_owner(
         self, diff_client, test_organization

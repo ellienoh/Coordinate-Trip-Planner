@@ -711,3 +711,67 @@ class TestDeleteActivity:
 
         listing = client.get(f"/api/trips/{test_activity['trip_id']}/activities")
         assert len(listing.get_json()["activities"]) == 1
+
+
+class TestActivityNote:
+    def note_url(self, activity):
+        return f"/api/trips/{activity['trip_id']}/activities/{activity['id']}/note"
+
+    def test_set_note(self, client, app, test_activity):
+        """PATCH saves the note on the activity."""
+        res = client.patch(self.note_url(test_activity), json={"note": "Bring water"})
+        assert res.status_code == 200
+        assert res.get_json()["note"] == "Bring water"
+        with app.app_context():
+            assert _db.session.get(Activity, test_activity["id"]).note == "Bring water"
+
+    def test_note_only_applies_to_that_activity(self, client, test_trip, test_activity):
+        """Other activities on the trip don't get the note."""
+        other_id = make_activity(
+            client, test_trip, start_time="13:00", end_time="14:00"
+        ).get_json()["id"]
+
+        client.patch(self.note_url(test_activity), json={"note": "Only here"})
+
+        activities = client.get(f"/api/trips/{test_trip}/activities").get_json()
+        notes = {a["id"]: a["note"] for a in activities["activities"]}
+        assert notes[test_activity["id"]] == "Only here"
+        assert notes[other_id] is None
+
+    def test_empty_note_removes_it(self, client, app, test_activity):
+        """Saving an empty note deletes it from the database."""
+        client.patch(self.note_url(test_activity), json={"note": "Bring water"})
+        res = client.patch(self.note_url(test_activity), json={"note": ""})
+        assert res.status_code == 200
+        assert res.get_json()["note"] is None
+        with app.app_context():
+            assert _db.session.get(Activity, test_activity["id"]).note is None
+
+    def test_note_too_long(self, client, test_activity):
+        """A note over 500 characters returns 400."""
+        res = client.patch(self.note_url(test_activity), json={"note": "x" * 501})
+        assert res.status_code == 400
+
+    def test_note_ignores_conflicts(self, client, test_trip, test_activity):
+        """Saving a note on an overlapping activity doesn't return 409."""
+        make_activity(
+            client,
+            test_trip,
+            date="2027-01-05",
+            start_time="10:00",
+            end_time="11:00",
+            allow_conflicts=True,
+        )
+        res = client.patch(self.note_url(test_activity), json={"note": "Still works"})
+        assert res.status_code == 200
+
+    def test_note_other_user(self, diff_client, test_activity):
+        """A user who doesn't own the trip gets 403."""
+        res = diff_client.patch(self.note_url(test_activity), json={"note": "X"})
+        assert res.status_code == 403
+
+    def test_create_with_note(self, client, test_trip):
+        """POST with a note stores it on the new activity."""
+        res = make_activity(client, test_trip, note="Reservation at 7")
+        assert res.status_code == 201
+        assert res.get_json()["note"] == "Reservation at 7"
