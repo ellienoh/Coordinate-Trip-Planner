@@ -14,12 +14,6 @@ export default function ItineraryPage() {
     const [error, set_error] = useState("");
     const [delete_error, set_delete_error] = useState("");
 
-    const MOCK_NOTES = [
-    "Bring sunscreen and a water bottle",
-    "Reservation under Nathaniel, 4 people",
-    ];
-
-
     useEffect(() => {
         let cancelled = false;
 
