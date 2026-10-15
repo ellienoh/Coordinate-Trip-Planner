@@ -8,6 +8,7 @@ export interface Activity {
   location: string;
   created_at: string;
   has_conflict?: boolean;  // optional, only present in GET /activities
+  note?: string | null;  // optional, only present in GET /activities
 }
 
 export type ActivityInput = Omit<Activity, "id" | "trip_id" | "created_at" | "has_conflict">;
