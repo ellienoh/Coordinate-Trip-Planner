@@ -1,6 +1,7 @@
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
 import { API_BASE } from "../config";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
 import type { Organization } from "../types/Organization";
 
 export default function OrgMenuPage() {
@@ -9,6 +10,8 @@ export default function OrgMenuPage() {
     const [orgs, set_orgs] = useState<Organization[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
+    const [will_delete, set_will_delete] = useState(false);
+    const [pending_id, set_pending_id] = useState(0);
 
     useEffect(() => {
         async function loadOrgs() {
@@ -30,19 +33,34 @@ export default function OrgMenuPage() {
         loadOrgs();
     }, [currentTab]);
 
-    function handleToggleArchiveOrg(orgId: number) {
-        fetch(`${API_BASE}/api/orgs/${orgId}/archive`, { method: 'POST' })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    set_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
-                } else {
-                    set_error(data.error || 'Could not archive organization.');
-                }
-            })
-            .catch(err => {
-                set_error(err instanceof Error ? err.message : 'Something went wrong.');
-            });
+    async function handleToggleArchiveOrg(orgId: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/archive`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not archive organization.');
+            if (data.success) {
+                set_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
+            } else {
+                set_error(data.error || 'Could not archive organization.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+
+    async function handleDeleteOrg(orgId: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not delete organization.');
+            if (data.success) {
+                set_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
+            } else {
+                set_error(data.error || 'Could not delete organization.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
     }
     
     return (
@@ -105,13 +123,22 @@ export default function OrgMenuPage() {
                         <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}/edit-org`); }}>
                             Edit Organization
                         </button>
+                        <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
+                            Delete Organization
+                        </button>
                         <button className="archive-button" onClick={() => {handleToggleArchiveOrg(item.id); }}>
                             {item.is_archived ? 'Unarchive Organization' : 'Archive Organization'}
                         </button>
                     </div>
                 </div>
             ))}
-
+            <ConfirmDeleteModal
+                will_delete={will_delete}
+                object="organization"
+                saving={false}
+                on_no={() => set_will_delete(false)}
+                on_yes={() => {handleDeleteOrg(pending_id); set_will_delete(false);}}
+            />
         </div>
-    )
+    );
 }

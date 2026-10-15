@@ -26,9 +26,9 @@ export default function ConflictModal({ conflicts, saving, on_edit, on_save_anyw
         </ul>
       </Modal.Body>
       <Modal.Footer>
-        <Button variant="secondary" onClick={on_edit}>Edit</Button>
+        <Button variant="secondary" onClick={on_edit}>I changed my mind</Button>
         <Button variant="primary" onClick={on_save_anyway} disabled={saving}>
-          {saving ? "Saving..." : "Save Anyways"}
+          {saving ? "Deleting..." : "Delete"}
         </Button>
       </Modal.Footer>
     </Modal>

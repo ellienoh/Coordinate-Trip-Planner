@@ -205,6 +205,23 @@ def update_trip(trip_id):
     )
 
 
+@trips_bp.delete("/<int:trip_id>")
+@login_required
+def delete_trip(trip_id):
+    """Delete a trip by its ID."""
+    trip = db.session.get(Trip, trip_id)
+    if not trip:
+        return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
+
+    db.session.delete(trip)
+    db.session.commit()
+
+    return jsonify(success=True), 200
+
+
 @trips_bp.post("/<int:trip_id>/archive")
 @login_required
 def toggle_archive_trip(trip_id):
