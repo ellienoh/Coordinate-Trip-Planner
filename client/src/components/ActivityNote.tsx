@@ -1,5 +1,6 @@
 import { useState } from "react";
 import styles from "./ActivityNote.module.css";
+import { API_BASE } from "../config";
 
 interface Props {
     trip_id: number;
@@ -20,7 +21,18 @@ export default function ActivityNote({ trip_id, activity_id, initial_note }: Pro
         set_saving(true);
         set_error("");
         try {
-            // add with PATCH method to update the note for the activity
+            const res = await fetch(`${API_BASE}/api/trips/${trip_id}/activities/${activity_id}/note`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                    note: draft.trim() || null,
+                }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Couldn't save your note.");
+
             set_saved_note(draft.trim());
             set_draft(draft.trim());
         } catch (err) {

@@ -49,15 +49,8 @@ export default function ItineraryPage() {
 
                 if (!cancelled) {
                     set_trip_name(trip.title);
-<<<<<<< HEAD
                     set_activities(data.activities);
                     set_is_owner(me !== null && trip.owner_id === me.id);
-=======
-                    
-                    set_activities(
-                        data.activities.map((a, i) => ({ ...a, note: MOCK_NOTES[i] ?? null }))
-                    );
->>>>>>> eea0f12 (14: Add note onto activity card with mock data)
                 }
             } catch (err) {
                 if (!cancelled) set_error(err instanceof Error ? err.message : "Something went wrong.");

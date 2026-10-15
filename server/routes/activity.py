@@ -13,6 +13,7 @@ from utils.conflicts import find_conflicts, find_trip_conflicts
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
 MAX_TITLE_LENGTH = 200
 MAX_LOCATION_LENGTH = 500
+MAX_NOTE_LENGTH = 500
 
 
 def load_owned_trip(trip_id: int):
@@ -57,6 +58,7 @@ def activity_to_dict(activity: Activity) -> dict:
         "end_time": activity.end_time.strftime("%H:%M"),
         "location": activity.location,
         "created_at": activity.created_at.isoformat(),
+        "note": activity.note,
     }
 
 
@@ -291,3 +293,36 @@ def delete_activity(trip_id, activity_id):
     db.session.commit()
 
     return jsonify(success=True), 200
+
+
+@activity_bp.patch("/activities/<int:activity_id>/note")
+@login_required
+def set_activity_note(trip_id, activity_id):
+    """Set or replace an activity's note. An empty note clears it."""
+    trip, error = load_owned_trip(trip_id)
+    if error:
+        return error
+
+    activity = db.session.execute(
+        select(Activity).where(
+            Activity.id == activity_id,
+            Activity.trip_id == trip_id,
+        )
+    ).scalar()
+    if activity is None:
+        return jsonify(error="Activity not found"), 404
+
+    data = request.get_json(silent=True) or {}
+    _v = data.get("note")
+    note = (_v if isinstance(_v, str) else "").strip()
+
+    if len(note) > MAX_NOTE_LENGTH:
+        return (
+            jsonify(error=f"note must be at most {MAX_NOTE_LENGTH} characters"),
+            400,
+        )
+
+    activity.note = note or None
+    db.session.commit()
+
+    return jsonify(activity_to_dict(activity)), 200

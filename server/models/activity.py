@@ -27,3 +27,4 @@ class Activity(db.Model):
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
     )
+    note = db.Column(db.String(500), nullable=True)
