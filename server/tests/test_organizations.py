@@ -201,6 +201,33 @@ class TestUpdateOrganization:
         assert res.get_json()["error"] == "About section cannot be empty."
 
 
+class TestDeleteOrganization:
+    def test_delete_organization_success(self, client, test_organization):
+        """DELETE /api/organizations/<id> deletes the organization."""
+        res = client.delete(f"/api/orgs/{test_organization}")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["success"] is True
+
+    def test_delete_organization_logged_out(self, logged_out_client, test_organization):
+        """DELETE /api/organizations/<id> returns 401 if user is not logged in."""
+        res = logged_out_client.delete(f"/api/orgs/{test_organization}")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_delete_organization_not_owner(self, diff_client, test_organization):
+        """DELETE returns 403 if user is not the owner of the organization."""
+        res = diff_client.delete(f"/api/orgs/{test_organization}")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied."
+
+    def test_delete_organization_not_found(self, client):
+        """DELETE returns 404 if the organization ID does not exist."""
+        res = client.delete("/api/orgs/999999")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Organization not found."
+
+
 class TestOrganizationType:
     """Tests for org_type field on organization create/update/get."""
 
