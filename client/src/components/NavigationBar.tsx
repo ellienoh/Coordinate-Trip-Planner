@@ -47,6 +47,7 @@ export default function NavigationBar() {
             <span className="nav-badge">{pending_count}</span>
           )}
         </NavLink>
+        <NavLink to="/search">Find Users</NavLink>
         <NavLink to="/orgs">Organizations</NavLink>
         <NavLink to="/invitations">Invitations</NavLink>
       </div>

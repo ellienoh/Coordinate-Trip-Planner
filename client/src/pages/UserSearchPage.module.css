@@ -1,0 +1,40 @@
+.page {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 32px;
+}
+
+.search_input {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    font: inherit;
+}
+
+.results {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.result {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 8px;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.result:hover {
+    background: var(--panel-hover);
+}
+
+.handle {
+    color: var(--text-muted);
+}
+
+.error {
+    color: var(--danger);
+}
