@@ -4,6 +4,13 @@ import styles from "./ActivityCard.module.css";
 import { formatTimeRange } from "../utils/TimeFormatter";
 import ActivityNote from "./ActivityNote";
 
+function format_date(iso: string): string {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+        month: "short", day: "numeric", year: "numeric",
+    });
+}
+
 interface Props {
   activity: Activity;
   on_edit?: (id: number) => void;
@@ -36,7 +43,7 @@ export default function ActivityCard({ activity, on_edit, on_delete}: Props) {
             <span className={styles.conflict_badge}>⚠ Overlaps another activity</span>
         )}
         <p>@{activity.location}</p>
-        <p>{formatTimeRange(activity.start_time, activity.end_time)}</p>
+        <p>{format_date(activity.date)} · {formatTimeRange(activity.start_time, activity.end_time)}</p>
         <ActivityNote trip_id={activity.trip_id} activity_id={activity.id} initial_note={activity.note} />
       </div>
       {(on_edit || on_delete) && (
