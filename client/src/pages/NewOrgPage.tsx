@@ -76,6 +76,7 @@ export default function NewOrgPage() {
                                 placeholder="Enter organization title"
                                 value={title}
                                 onChange={(e) => set_title(e.target.value)}
+                                maxLength={50}
                                 required
                             />
                         </div>

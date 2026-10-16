@@ -64,6 +64,14 @@ export default function TripMenuPage() {
         }
     }
 
+    function formatDate(dateString: string): string {
+        const date = new Date(dateString);
+        const month = (date.getMonth() + 1).toString().padStart(2, '0');
+        const day = date.getDate().toString().padStart(2, '0');
+        const year = date.getFullYear();
+        return `${month}/${day}/${year}`;
+    }
+
     const sortedTrips = [...trips].sort((a, b) => {
         if (sortOrder === 'alphabetical') {
             return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
@@ -125,7 +133,9 @@ export default function TripMenuPage() {
                                 <h2 className="trip-title">{item.title}</h2>
                                 <h2 className="trip-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
                             </div>
-                            <p className="trip-dates">{item.start_date} to {item.end_date}</p>
+                            <p className="trip-dates">
+                                From <strong>{formatDate(item.start_date)}</strong> to <strong>{formatDate(item.end_date)}</strong>
+                            </p>
                         </div>
                         <div className="trip-item-actions">
                             <button className="view-trip-details-button" onClick={() => {navigate(`/trips/${item.id}`); }}>

@@ -478,6 +478,11 @@ code {
   gap: 8px;
 }
 
+/* TODO: fix overflow */
+.org-title {
+  overflow-wrap: break-word;
+}
+
 .trip-title-is-archived, .org-title-is-archived {
   color: var(--text-muted);
 }
@@ -551,9 +556,16 @@ code {
   margin-top: 5px;
   margin-left: 5px;
   margin-right: 5px;
-  margin-bottom: 5px;
+  margin-bottom: 20px;
   transition: all 0.3s;
   background: var(--panel-bg);
+
+}
+
+.org-title-container, .trip-title-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .trip-item:hover, .org-item:hover {
