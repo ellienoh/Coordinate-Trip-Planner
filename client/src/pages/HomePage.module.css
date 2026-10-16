@@ -1,0 +1,13 @@
+.home_page {
+    align-items: left;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 32px;
+    background: var(--bg);
+}
+
+.welcome_text {
+  font-size: 3rem;
+  margin: 0 0 0.75rem;
+}

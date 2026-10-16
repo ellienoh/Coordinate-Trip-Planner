@@ -1,5 +1,6 @@
 """Profile routes: view and edit the logged-in user's profile."""
 
+import time
 from urllib.parse import urlparse
 
 from flask import Blueprint, g, jsonify, request, session
@@ -8,7 +9,7 @@ from werkzeug.security import check_password_hash
 
 from auth_utils import login_required
 from extensions import db
-from models import FriendRequest, Trip, TripInvitation, TripParticipant
+from models import FriendRequest, ProfilePicture, Trip, TripInvitation, TripParticipant
 from routes.auth import user_to_dict
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/api/profile")
@@ -16,6 +17,24 @@ profile_bp = Blueprint("profile", __name__, url_prefix="/api/profile")
 MAX_DISPLAY_NAME_LENGTH = 50
 MAX_BIOGRAPHY_LENGTH = 1000
 MAX_PICTURE_URL_LENGTH = 500
+MAX_PICTURE_BYTES = 10 * 1024 * 1024  # 10 MB upload limit
+
+
+def _detect_image_type(data):
+    """Return the image MIME type from the file's first bytes, or None.
+
+    The browser-supplied filename and content type are not trusted.
+    SVG is deliberately not allowed because it can contain scripts.
+    """
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 @profile_bp.get("")
@@ -137,3 +156,51 @@ def delete_account():
     db.session.commit()
     session.clear()
     return jsonify(message="Your account has been deleted."), 200
+
+
+@profile_bp.put("/picture")
+@login_required
+def upload_picture():
+    """Save an uploaded profile picture (PNG, JPEG, GIF or WebP, max 10 MB)."""
+    file = request.files.get("picture")
+    if file is None:
+        return jsonify(error="No picture was uploaded."), 400
+
+    data = file.read(MAX_PICTURE_BYTES + 1)
+    if not data:
+        return jsonify(error="The uploaded file is empty."), 400
+    if len(data) > MAX_PICTURE_BYTES:
+        return jsonify(error="Picture must be 10 MB or smaller."), 413
+
+    content_type = _detect_image_type(data)
+    if content_type is None:
+        return jsonify(error="Picture must be a PNG, JPEG, GIF or WebP image."), 400
+
+    user = g.current_user
+    picture = db.session.get(ProfilePicture, user.id)
+    if picture is None:
+        picture = ProfilePicture(user_id=user.id, content_type=content_type, data=data)
+        db.session.add(picture)
+    else:
+        picture.content_type = content_type
+        picture.data = data
+
+    # ?v= changes on every upload so browsers don't show the old picture
+    user.profile_picture_url = (
+        f"/api/users/{user.username}/picture?v={int(time.time())}"
+    )
+    db.session.commit()
+    return jsonify(user_to_dict(user)), 200
+
+
+@profile_bp.delete("/picture")
+@login_required
+def delete_picture():
+    """Remove the logged-in user's profile picture."""
+    user = g.current_user
+    picture = db.session.get(ProfilePicture, user.id)
+    if picture is not None:
+        db.session.delete(picture)
+    user.profile_picture_url = None
+    db.session.commit()
+    return jsonify(user_to_dict(user)), 200
