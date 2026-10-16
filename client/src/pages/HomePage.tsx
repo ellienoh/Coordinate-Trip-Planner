@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { API_BASE } from "../config";
 import type { User } from "../types/User";
+import styles from "./HomePage.module.css"
+import UpcomingTrips from "../components/UpcomingTrips";
 
 export default function HomePage() {
     const [user, set_user] = useState<User | null>(null);
@@ -17,13 +19,11 @@ export default function HomePage() {
     if (loading) return <p>Loading…</p>;
 
     return (
-        <div className="home-page">
-            <h1>Welcome to the Home Page</h1>
-            {user ? (
-                <p>Logged in as {user.username} (id: {user.id})</p>
-            ) : (
-                <p>Not logged in.</p>
-            )}
+        <div className={styles.home_page}>
+            {user && <h1 className={styles.welcome_text}>Welcome, {user.username}</h1>}
+            <section>
+                <UpcomingTrips/>
+            </section>
         </div>
     );
 }
