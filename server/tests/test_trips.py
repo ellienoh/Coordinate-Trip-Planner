@@ -223,6 +223,32 @@ class TestListMyTrips:
         assert data["current"] == []
         assert data["archived"] == []
 
+    def test_accepted_participant_sees_trip_in_list(
+        self, client, test_trip, invitee_client
+    ):
+        """Accepted invitee's joined trip appears in their My Trips list."""
+        c, invitee = invitee_client
+        # Owner sends invitation
+        inv_res = client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": invitee["username"]},
+        )
+        assert inv_res.status_code == 201
+        inv_id = inv_res.get_json()["id"]
+        # Invitee accepts
+        accept_res = c.patch(
+            f"/api/trips/invitations/{inv_id}", json={"status": "accepted"}
+        )
+        assert accept_res.status_code == 200
+        # Joined trip must appear in the invitee's trip list
+        list_res = c.get("/api/trips")
+        assert list_res.status_code == 200
+        data = list_res.get_json()
+        all_ids = [t["id"] for t in data["current"]] + [
+            t["id"] for t in data["archived"]
+        ]
+        assert test_trip in all_ids
+
 
 class TestUpdateTrip:
     def test_update_trip_success(self, client, test_trip):
