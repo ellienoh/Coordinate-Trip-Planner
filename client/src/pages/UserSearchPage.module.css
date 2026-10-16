@@ -38,3 +38,19 @@
 .error {
     color: var(--danger);
 }
+
+.result_row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.result_row .result {
+    flex: 1;
+    min-width: 0;
+}
+
+.add_friend_button {
+    flex-shrink: 0;
+    margin-left: 8px;
+}

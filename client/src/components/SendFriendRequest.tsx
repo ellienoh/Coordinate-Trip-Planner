@@ -3,10 +3,11 @@ import { API_BASE } from "../config";
 
 interface Props {
   onSuccess?: () => void;
+  initial_username?: string;
 }
 
-export default function SendFriendRequest({ onSuccess }: Props) {
-  const [username, set_username] = useState("");
+export default function SendFriendRequest({ onSuccess, initial_username }: Props) {
+  const [username, set_username] = useState(initial_username ?? "");
   const [submitting, set_submitting] = useState(false);
   const [error, set_error] = useState<string | null>(null);
   const [success, set_success] = useState<string | null>(null);

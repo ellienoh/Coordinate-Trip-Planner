@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useLocation } from "react-router";
 import { API_BASE } from "../config";
 import SendFriendRequest from "../components/SendFriendRequest";
 
@@ -16,6 +17,9 @@ interface Friend {
 }
 
 export default function FriendsPage() {
+  const location = useLocation();
+  const prefill_username =
+    (location.state as { prefill_username?: string } | null)?.prefill_username;
   const [incoming, set_incoming] = useState<IncomingRequest[]>([]);
   const [friends, set_friends] = useState<Friend[]>([]);
   const [loading, set_loading] = useState(true);
@@ -98,7 +102,7 @@ export default function FriendsPage() {
 
       <div className="friends-section">
         <h2>Add Friend</h2>
-        <SendFriendRequest onSuccess={fetchData} />
+        <SendFriendRequest onSuccess={fetchData} initial_username={prefill_username} />
       </div>
 
       <div className="friends-section">
