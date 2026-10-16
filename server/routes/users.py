@@ -1,11 +1,11 @@
 """User routes: search for users and view another user's profile."""
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request
 from sqlalchemy import case, select
 
 from auth_utils import login_required
 from extensions import db
-from models import User
+from models import ProfilePicture, User
 
 users_bp = Blueprint("users", __name__, url_prefix="/api/users")
 
@@ -72,3 +72,24 @@ def get_user_profile(username):
     data["is_public"] = user.is_public
     data["biography"] = user.biography if user.is_public else None
     return jsonify(data), 200
+
+
+@users_bp.get("/<string:username>/picture")
+def get_user_picture(username):
+    """Serve a user's uploaded profile picture.
+
+    Public on purpose for the MVP: <img> tags on a different domain (the
+    deployed frontend) cannot send the login cookie.
+    """
+    picture = db.session.execute(
+        select(ProfilePicture)
+        .join(User, User.id == ProfilePicture.user_id)
+        .where(User.username == username.strip().lower())
+    ).scalar()
+    if picture is None:
+        return jsonify(error="No profile picture."), 404
+
+    response = Response(picture.data, mimetype=picture.content_type)
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response

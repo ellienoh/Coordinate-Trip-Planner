@@ -28,6 +28,8 @@ def create_app() -> Flask:
         "connect_args": {"connect_timeout": 3},
     }
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    # Reject huge request bodies early (10 MB picture + form overhead)
+    app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -40,6 +42,11 @@ def create_app() -> Flask:
     app.register_blueprint(users_bp)
     app.register_blueprint(wishlist_bp)
     app.register_blueprint(organizations_bp)
+
+    @app.errorhandler(413)
+    def too_large(_error):
+        """Return JSON when a request body is over the size limit."""
+        return jsonify(error="Upload is too large (10 MB limit)."), 413
 
     @app.get("/")
     def index():
