@@ -65,10 +65,9 @@ export default function TripMenuPage() {
     }
 
     function formatDate(dateString: string): string {
-        const date = new Date(dateString);
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const day = date.getDate().toString().padStart(2, '0');
-        const year = date.getFullYear();
+        const month = dateString.slice(5, 7);
+        const day = dateString.slice(8, 10);
+        const year = dateString.slice(0, 4);
         return `${month}/${day}/${year}`;
     }
 
