@@ -185,8 +185,7 @@ def update_trip(trip_id):
     if trip.start_date > trip.end_date:
         return jsonify(error="start_date cannot be after end_date"), 400
 
-    if budget is not None:
-        trip.budget = budget
+    trip.budget = budget
     trip.participants_can_edit = participants_can_edit
 
     db.session.commit()

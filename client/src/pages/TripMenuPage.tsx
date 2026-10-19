@@ -64,6 +64,13 @@ export default function TripMenuPage() {
         }
     }
 
+    function formatDate(dateString: string): string {
+        const month = dateString.slice(5, 7);
+        const day = dateString.slice(8, 10);
+        const year = dateString.slice(0, 4);
+        return `${month}/${day}/${year}`;
+    }
+
     const sortedTrips = [...trips].sort((a, b) => {
         if (sortOrder === 'alphabetical') {
             return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
@@ -117,28 +124,32 @@ export default function TripMenuPage() {
                 {currentTab === 'current-trips' ? 'No current trips.' : 'No archived trips.'}
             </p>}
 
-            {sortedTrips.map((item) => (
-                <div key={item.id} className="trip-item">
-                    <div className="trip-item-details">
-                        <div className="trip-title-container">
-                            <h2 className="trip-title">{item.title}</h2>
-                            <h2 className="trip-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+            <div className="trip-list">
+                {sortedTrips.map((item) => (
+                    <div key={item.id} className="trip-item">
+                        <div className="trip-item-details">
+                            <div className="trip-title-container">
+                                <h2 className="trip-title">{item.title}</h2>
+                                <h2 className="trip-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+                            </div>
+                            <p className="trip-dates">
+                                From <strong>{formatDate(item.start_date)}</strong> to <strong>{formatDate(item.end_date)}</strong>
+                            </p>
                         </div>
-                        <p className="trip-dates">{item.start_date} to {item.end_date}</p>
+                        <div className="trip-item-actions">
+                            <button className="view-trip-details-button" onClick={() => {navigate(`/trips/${item.id}`); }}>
+                                View Trip
+                            </button>
+                            <button className="archive-button" onClick={() => {handleToggleArchiveTrip(item.id); }}>
+                                {item.is_archived ? 'Unarchive Trip' : 'Archive Trip'}
+                            </button>
+                            <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
+                                Delete Trip
+                            </button>
+                        </div>
                     </div>
-                    <div className="trip-item-actions">
-                        <button className="view-trip-details-button" onClick={() => {navigate(`/trips/${item.id}`); }}>
-                            View Trip
-                        </button>
-                        <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
-                            Delete Trip
-                        </button>
-                        <button className="archive-button" onClick={() => {handleToggleArchiveTrip(item.id); }}>
-                            {item.is_archived ? 'Unarchive Trip' : 'Archive Trip'}
-                        </button>
-                    </div>
-                </div>
-            ))}
+                ))}
+            </div>
             <ConfirmDeleteModal
                 will_delete={will_delete}
                 object="trip"

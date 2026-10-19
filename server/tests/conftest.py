@@ -120,6 +120,8 @@ def test_trip(client):
             "title": "Story7 Test Trip",
             "start_date": "2027-01-01",
             "end_date": "2027-01-10",
+            "budget": 1000.00,
+            "participants_can_edit": True,
         },
     )
     assert res.status_code == 201, res.get_json()
