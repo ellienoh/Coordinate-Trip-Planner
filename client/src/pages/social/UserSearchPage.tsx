@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { API_BASE } from "../config";
-import Avatar from "../components/Avatar";
+import { API_BASE } from "@/config";
+import Avatar from "@/components/Avatar";
 import styles from "./UserSearchPage.module.css";
 
 interface SearchResult {

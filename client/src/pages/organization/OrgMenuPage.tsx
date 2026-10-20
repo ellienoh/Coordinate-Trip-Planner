@@ -1,8 +1,8 @@
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
-import { API_BASE } from "../config";
-import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
-import type { Organization } from "../types/Organization";
+import { API_BASE } from "@/config";
+import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
+import type { Organization } from "@/types/Organization";
 
 export default function OrgMenuPage() {
     const navigate = useNavigate();

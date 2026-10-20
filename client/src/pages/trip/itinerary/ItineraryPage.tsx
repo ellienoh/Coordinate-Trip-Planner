@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import ActivityCard from "../components/ActivityCard";
-import type { Activity } from "../types/Activity";
-import { API_BASE } from "../config";
+import ActivityCard from "@/components/ActivityCard";
+import type { Activity } from "@/types/Activity";
+import { API_BASE } from "@/config";
 
 export default function ItineraryPage() {
     const navigate = useNavigate();

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import ActivityForm from "../components/ActivityForm";
-import ConflictModal from "../components/ConflictModal";
-import { API_BASE } from "../config";
-import type { Activity, ActivityInput } from "../types/Activity";
+import ActivityForm from "@/components/ActivityForm";
+import ConflictModal from "@/components/ConflictModal";
+import { API_BASE } from "@/config";
+import type { Activity, ActivityInput } from "@/types/Activity";
 
 export default function EditActivityPage() {
     const { trip_id, activity_id } = useParams();
