@@ -1,8 +1,8 @@
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
-import { API_BASE } from "../config";
-import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
-import type { Trip } from "../types/Trip";
+import { API_BASE } from "@/config";
+import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
+import type { Trip } from "@/types/Trip";
 
 export default function TripMenuPage() {
     const navigate = useNavigate();

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
-import { API_BASE } from "../config";
+import { API_BASE } from "@/config";
 
-export default function EditTripPage() {
+export default function NewTripPage() {
     const navigate = useNavigate();
     const [title, set_title] = useState('');
     const [start_date, set_start_date] = useState('');
@@ -12,43 +12,32 @@ export default function EditTripPage() {
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
 
-    const trip_id = window.location.pathname.split('/')[2]; // Extract trip_id from the URL
-
-    /* Load trip data when the component mounts */
     useEffect(() => {
-        async function fetchTripData() {
+        async function checkAuth() {
+            // Reset error when any of the form fields change
             set_error(null);
             try {
-                // Fetch trip data from the server
-                const res = await fetch(`${API_BASE}/api/trips/:trip_id`.replace(':trip_id', trip_id), { credentials: "include" });
+                const res = await fetch(`${API_BASE}/api/auth/me`);
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'An error occurred while fetching the trip data.');
-
-                // Populate form fields with fetched data
-                set_title(data.title);
-                set_start_date(data.start_date);
-                set_end_date(data.end_date);
-                set_budget(data.budget !== null ? String(data.budget) : '');
-                set_participants_can_edit(data.participants_can_edit);
+                if (!res.ok) throw new Error(data.error || 'An error occurred while checking authentication.');
             } catch (error: any) {
-                set_error(error.message || 'An error occurred while fetching the trip data.');
+                set_error(error.message || 'An error occurred while checking authentication.');
             }
         }
-        fetchTripData();
-    }, [trip_id]);
+        checkAuth();
+    }, []);
 
-    /* Handle saving trip changes */
+    /* Handle new trip submission */
     async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
         e.preventDefault();
         set_submitting(true);
         set_error(null);
         
         try {
-            // Send POST request to edit this trip
-            const res = await fetch(`${API_BASE}/api/trips/${trip_id}`, {
+            // Send POST request to create a new trip
+            const res = await fetch(`${API_BASE}/api/trips`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                credentials: "include",
                 body: JSON.stringify({
                     title,
                     start_date: start_date,
@@ -60,10 +49,9 @@ export default function EditTripPage() {
 
             // Handle response
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'An error occurred while saving trip changes.');
+            if (!res.ok) throw new Error(data.error || 'An error occurred while creating the trip.');
 
-            // For now, navigate to the trip details page for this trip
-            navigate(`/trips/${data.id}`);
+            navigate(`/trips`);
 
         } catch (err: any) {
             set_error(err.message);
@@ -72,12 +60,13 @@ export default function EditTripPage() {
         }
     };
 
+    
     return (
         <div className="new-trip-page">
             <div className="new-trip-form-card">
-                <h1 className="new-trip-header">Edit Trip</h1>
+                <h1 className="new-trip-header">New Trip</h1>
                 <p className="new-trip-subtitle">
-                    Make changes to your trip details and permissions.
+                    Create a new trip here, and choose your editing permissions.
                 </p>
                 {error && <p className="error">{error}</p>}
                 {!error && (
@@ -147,11 +136,11 @@ export default function EditTripPage() {
                         {error && <p className="error section">{error}</p>}
 
                         <button className="submit-button" type="submit" disabled={submitting}>
-                            {submitting ? "Loading..." : "Save Changes"}
+                            {submitting ? "Loading..." : "Create Trip"}
                         </button>
                     </form>
                 )}
             </div>
         </div>
     );
-}
+};

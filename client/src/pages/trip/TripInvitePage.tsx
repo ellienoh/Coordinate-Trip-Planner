@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { API_BASE } from '../config'
+import { API_BASE } from '@/config'
 
 export default function TripInvitePage() {
     const navigate = useNavigate()

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { API_BASE } from "../config";
-import SendFriendRequest from "../components/SendFriendRequest";
+import { API_BASE } from "@/config";
+import SendFriendRequest from "@/components/SendFriendRequest";
 
 interface IncomingRequest {
   id: number;

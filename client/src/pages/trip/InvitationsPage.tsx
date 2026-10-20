@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { API_BASE } from '../config'
+import { API_BASE } from '@/config'
 
 type PendingInvitation = {
     id: number
