@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { API_BASE } from "../config";
+import { API_BASE } from "@/config";
 
 export default function ForgotPasswordPage() {
     const [email, set_email] = useState("");

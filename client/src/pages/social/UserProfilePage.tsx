@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { API_BASE } from "../config";
-import Avatar from "../components/Avatar";
-import styles from "./ProfilePage.module.css";
+import { API_BASE } from "@/config";
+import Avatar from "@/components/Avatar";
+import styles from "../profile/ProfilePage.module.css";
 
 interface PublicProfile {
     username: string;

@@ -1,8 +1,8 @@
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
-import { API_BASE } from "../config";
-import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
-import type { Organization } from "../types/Organization";
+import { API_BASE } from "@/config";
+import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
+import type { Organization } from "@/types/Organization";
 
 export default function OrgMenuPage() {
     const navigate = useNavigate();
@@ -110,28 +110,30 @@ export default function OrgMenuPage() {
                 {currentTab === 'active-orgs' ? 'No active organizations.' : 'No archived organizations.'}
             </p>}
 
-            {orgs.map((item) => (
-                <div key={item.id} className="org-item">
-                    <div className="org-item-details">
-                        <div className="org-title-container">
-                            <h2 className="org-title">{item.title}</h2>
-                            <h2 className="org-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+            <div className="org-list">
+                {orgs.map((item) => (
+                    <div key={item.id} className="org-item">
+                        <div className="org-item-details">
+                            <div className="org-title-container">
+                                <h2 className="org-title">{item.title}</h2>
+                                <h2 className="org-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+                            </div>
+                            <p className="org-about">{item.about}</p>
                         </div>
-                        <p className="org-about">{item.about}</p>
+                        <div className="org-item-actions">
+                            <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}/edit-org`); }}>
+                                Edit Organization
+                            </button>
+                            <button className="archive-button" onClick={() => {handleToggleArchiveOrg(item.id); }}>
+                                {item.is_archived ? 'Unarchive' : 'Archive'}
+                            </button>
+                            <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
+                                Delete
+                            </button>
+                        </div>
                     </div>
-                    <div className="org-item-actions">
-                        <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}/edit-org`); }}>
-                            Edit Organization
-                        </button>
-                        <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
-                            Delete Organization
-                        </button>
-                        <button className="archive-button" onClick={() => {handleToggleArchiveOrg(item.id); }}>
-                            {item.is_archived ? 'Unarchive Organization' : 'Archive Organization'}
-                        </button>
-                    </div>
-                </div>
-            ))}
+                ))}
+            </div>
             <ConfirmDeleteModal
                 will_delete={will_delete}
                 object="organization"

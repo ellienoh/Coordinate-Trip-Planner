@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router'
-import { API_BASE } from '../config'
+import { API_BASE } from '@/config'
 
 type TripInfo = {
     id: number

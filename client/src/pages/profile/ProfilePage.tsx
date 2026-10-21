@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { API_BASE } from "../config";
+import { API_BASE } from "@/config";
 import styles from "./ProfilePage.module.css";
-import type { Profile } from "../types/Profile";
-import ProfileEditForm from "../components/ProfileEditForm";
-import Avatar from "../components/Avatar";
-import DeleteAccountModal from "../components/DeleteAccountModal";
+import type { Profile } from "@/types/Profile";
+import ProfileEditForm from "@/components/ProfileEditForm";
+import Avatar from "@/components/Avatar";
+import DeleteAccountModal from "@/components/DeleteAccountModal";
 
 export default function ProfilePage() {
     const [profile, set_profile] = useState<Profile | null>(null);

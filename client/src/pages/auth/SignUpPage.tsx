@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { API_BASE } from "../config";
+import { API_BASE } from "@/config";
 
 export default function SignUpPage() {
     const navigate = useNavigate();

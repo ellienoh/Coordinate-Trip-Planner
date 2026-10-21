@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
-import { API_BASE } from "../config";
+import { API_BASE } from "@/config";
 
 export default function NewOrgPage() {
     const navigate = useNavigate();
@@ -10,16 +10,24 @@ export default function NewOrgPage() {
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
 
+    const org_id = window.location.pathname.split('/')[2]; // Extract org_id from the URL
+
     useEffect(() => {
         async function checkAuth() {
             // Reset error when any of the form fields change
             set_error(null);
             try {
-                const res = await fetch(`${API_BASE}/api/auth/me`);
+                // Fetch organization data from the server
+                const res = await fetch(`${API_BASE}/api/orgs/${org_id}`);
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'An error occurred while checking authentication.');
+                if (!res.ok) throw new Error(data.error || 'An error occurred while fetching the organization data.');
+
+                // Populate form fields with fetched data
+                set_title(data.title);
+                set_about(data.about);
+                set_org_type(data.org_type ?? '');
             } catch (error: any) {
-                set_error(error.message || 'An error occurred while checking authentication.');
+                set_error(error.message || 'An error occurred while fetching the organization data.');
             }
         }
         checkAuth();
@@ -32,8 +40,8 @@ export default function NewOrgPage() {
         set_error(null);
         
         try {
-            // Send POST request to create a new trip
-            const res = await fetch(`${API_BASE}/api/orgs`, {
+            // Send POST request to edit this organization
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -45,7 +53,7 @@ export default function NewOrgPage() {
 
             // Handle response
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'An error occurred while creating the organization.');
+            if (!res.ok) throw new Error(data.error || 'An error occurred while editing the organization.');
 
             navigate(`/orgs`);
 
@@ -60,9 +68,9 @@ export default function NewOrgPage() {
     return (
         <div className="new-org-page">
             <div className="new-org-form-card">
-                <h1 className="new-org-header">New Organization</h1>
+                <h1 className="new-org-header">Edit Organization</h1>
                 <p className="new-org-subtitle">
-                    Create a new organization here, and choose your editing permissions.
+                    Make changes to your organization here.
                 </p>
                 {error && <p className="error">{error}</p>}
                 {!error && (
@@ -91,9 +99,9 @@ export default function NewOrgPage() {
                             />
                         </div>
                         <div className="section">
-                            <label htmlFor="new-org-type-select" className="input-label">Organization Type</label>
+                            <label htmlFor="edit-org-type-select" className="input-label">Organization Type</label>
                             <select
-                                id="new-org-type-select"
+                                id="edit-org-type-select"
                                 className="type-select"
                                 value={org_type}
                                 onChange={(e) => set_org_type(e.target.value)}
@@ -109,7 +117,7 @@ export default function NewOrgPage() {
                         {error && <p className="error section">{error}</p>}
 
                         <button className="submit-button" type="submit" disabled={submitting}>
-                            {submitting ? "Loading..." : "Create Organization"}
+                            {submitting ? "Loading..." : "Save Changes"}
                         </button>
                     </form>
                 )}
