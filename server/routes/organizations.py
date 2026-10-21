@@ -1,7 +1,6 @@
 """Organization routes."""
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import select
 
 from auth_utils import login_required
 from extensions import db
@@ -54,7 +53,6 @@ def create_organization():
 @login_required
 def list_my_organizations():
     """List all organizations for the logged-in user."""
-    user_id = g.current_user.id
 
     def serialize(t):
         return dict(
@@ -63,20 +61,18 @@ def list_my_organizations():
             about=t.about,
             owner_id=t.owner_id,
             is_archived=t.is_archived,
+            members=[{"id": m.id, "username": m.username} for m in t.members],
             org_type=t.org_type,
         )
 
-    def fetch(archived):
-        rows = db.session.execute(
-            select(Organization)
-            .where(
-                Organization.owner_id == user_id, Organization.is_archived.is_(archived)
-            )
-            .order_by(Organization.title.asc())
-        ).scalars()
-        return [serialize(t) for t in rows]
+    orgs = {o.id: o for o in g.current_user.owned_organizations}
+    orgs.update({o.id: o for o in g.current_user.memberships})
+    ordered_orgs = sorted(orgs.values(), key=lambda o: o.title.lower())
 
-    return jsonify(active=fetch(False), archived=fetch(True)), 200
+    return jsonify(
+        active=[serialize(o) for o in ordered_orgs if not o.is_archived],
+        archived=[serialize(o) for o in ordered_orgs if o.is_archived],
+    ), 200
 
 
 @organizations_bp.get("/<int:org_id>")
