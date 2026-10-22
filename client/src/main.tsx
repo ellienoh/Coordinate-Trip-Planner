@@ -27,6 +27,8 @@ import EditActivityPage from './pages/trip/itinerary/EditActivityPage'
 import InvitationsPage from './pages/trip/InvitationsPage'
 import UserSearchPage from './pages/social/UserSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -58,6 +60,8 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<AuthLayout />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignUpPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
         </Route>
 
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />

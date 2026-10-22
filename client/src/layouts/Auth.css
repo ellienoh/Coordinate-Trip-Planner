@@ -27,3 +27,15 @@
 .auth-success {
     color: #2e7d32;
 }
+
+.auth-info {
+    color: var(--text-muted);
+    min-height: 1.5em;
+    margin: 0.5rem 0;
+}
+
+.auth-forgot {
+    font-size: 0.85rem;
+    text-align: right;
+    margin: 0.25rem 0;
+}

@@ -73,9 +73,9 @@ export default function LoginPage() {
                     disabled={submitting}
                 />
 
-                {/* <Link to="/forgot-password">
-                    Forgot password?
-                </Link> */}
+                <p className="auth-forgot">
+                    <Link to="/forgot-password">Forgot password?</Link>
+                </p>
 
                 {account_deleted && (
                     <p className="auth-success">
