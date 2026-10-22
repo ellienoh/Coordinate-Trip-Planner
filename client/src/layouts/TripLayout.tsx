@@ -8,6 +8,7 @@ export default function TripLayout() {
 			<nav className={styles.tabs}>
 				<NavLink to="." end>Details</NavLink>
 				<NavLink to="itinerary">Itinerary</NavLink>
+				<NavLink to="availability">Availability</NavLink>
 			</nav>
 
 			<Outlet />

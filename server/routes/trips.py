@@ -138,6 +138,7 @@ def get_trip(trip_id):
         participants_can_edit=trip.participants_can_edit,
         created_at=trip.created_at.isoformat(),
         owner_id=trip.owner_id,
+        owner_username=trip.owner.username,
         is_archived=trip.is_archived,
     ), 200
 

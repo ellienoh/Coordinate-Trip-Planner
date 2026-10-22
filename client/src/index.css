@@ -438,6 +438,292 @@ code {
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
   color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.participant-item {
+  justify-content: space-between;
+}
+
+.participant-role-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-left: auto;
+}
+
+/* Availability Page */
+
+.availability-page {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+}
+
+.availability-form-section {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 24px 28px;
+}
+
+.availability-form-hint {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+
+.availability-ranges-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.availability-range-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.availability-date-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.availability-date-input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.availability-date-input:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.availability-preferred-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+  padding-bottom: 2px;
+}
+
+.availability-remove-range-button {
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  cursor: pointer;
+  align-self: flex-end;
+  transition: background 0.15s, color 0.15s;
+}
+
+.availability-remove-range-button:hover {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.availability-form-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.availability-add-range-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.availability-add-range-button:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.availability-save-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 20px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.availability-save-button:hover {
+  opacity: 0.88;
+}
+
+.availability-save-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.availability-save-success {
+  font-size: 14px;
+  color: #2e7d32;
+  margin-top: 10px;
+}
+
+.availability-save-error {
+  margin-top: 10px;
+}
+
+.availability-group-section {
+  /* inherits layout */
+}
+
+.availability-empty {
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+
+.availability-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.availability-user-card {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px 20px;
+}
+
+.availability-user-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.availability-user-name {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.availability-range-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.availability-range-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.availability-range-chip--preferred {
+  border-left: 3px solid var(--brand);
+  background: rgba(48, 75, 195, 0.04);
+}
+
+.availability-preferred-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-left: auto;
+}
+
+.availability-overlap-section {
+  margin-top: 24px;
+}
+
+.availability-overlap-section h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: var(--text);
+}
+
+.availability-overlap-hint {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.availability-overlap-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.availability-overlap-window {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brand);
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.availability-overlap-dates {
+  font-weight: 600;
+}
+
+.availability-overlap-meta {
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.availability-overlap-count {
+  font-weight: 700;
+  color: var(--brand);
+  font-size: 15px;
 }
 
 .sort-order-label, .trip-tab-label, .org-tab-label {
