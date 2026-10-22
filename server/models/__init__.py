@@ -7,6 +7,7 @@ from models.profile_picture import ProfilePicture
 from models.trip import Trip
 from models.trip_invitation import TripInvitation
 from models.trip_participant import TripParticipant
+from models.trip_suggestion import TripSuggestion
 from models.user import User
 from models.wishlist_item import WishlistItem
 
@@ -18,6 +19,7 @@ __all__ = [
     "Trip",
     "TripInvitation",
     "TripParticipant",
+    "TripSuggestion",
     "User",
     "WishlistItem",
 ]
