@@ -46,7 +46,7 @@ def membership_required(view):
         if organization is None:
             return jsonify(error="Organization not found"), 404
         if g.current_user not in organization.all_members:
-            return jsonify(error="Permission denied"), 403
+            return jsonify(error="Only members have permission"), 403
         return view(*args, **kwargs)
 
     return wrapped
@@ -70,7 +70,7 @@ def owner_required(view):
         if organization is None:
             return jsonify(error="Organization not found"), 404
         if g.current_user.id != organization.owner_id:
-            return jsonify(error="Permission denied"), 403
+            return jsonify(error="Only the owner has permission"), 403
         return view(*args, **kwargs)
 
     return wrapped
@@ -94,9 +94,9 @@ def organizor_required(view):
         if organization is None:
             return jsonify(error="Organization not found"), 404
         if g.current_user not in organization.organizers:
-            return jsonify(error="Permission denied"), 403
+            return jsonify(error="Only organizers or owner have permission"), 403
         if g.current_user.id != organization.owner_id:
-            return jsonify(error="Permission denied"), 403
+            return jsonify(error="Only organizers or owner have permission"), 403
         return view(*args, **kwargs)
 
     return wrapped

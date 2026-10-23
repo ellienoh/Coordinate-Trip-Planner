@@ -25,7 +25,13 @@ class Organization(db.Model):
     )
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
     org_type = db.Column(db.String(50), nullable=True)
-    owner = db.relationship("User", back_populates="owned_organizations")
+    owner = db.relationship(
+        "User",
+        secondary="organization_members",
+        primaryjoin="and_(Organization.id == organization_members.c.organization_id, "
+        "organization_members.c.role == 'owner')",
+        viewonly=True,
+    )
     all_members = db.relationship(
         "User", secondary="organization_members", back_populates="memberships"
     )

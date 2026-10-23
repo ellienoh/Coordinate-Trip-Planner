@@ -3,7 +3,7 @@
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import insert
 
-from auth_utils import login_required, membership_required
+from auth_utils import login_required, membership_required, owner_required
 from extensions import db
 from models.organization import ROLE_OWNER, Organization, member_association_table
 
@@ -222,13 +222,11 @@ def leave_organization(org_id):
 
 @organizations_bp.post("/<int:org_id>/promote/<int:user_id>")
 @login_required
+@owner_required
 def promote_to_organizer(org_id, user_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found"), 404
-
-    if g.current_user.id != organization.owner_id:
-        return jsonify(error="Permission denied"), 403
 
     if user_id == organization.owner_id:
         return jsonify(error="Cannot promote owner to organizer"), 400
@@ -261,13 +259,11 @@ def promote_to_organizer(org_id, user_id):
 
 @organizations_bp.post("/<int:org_id>/demote/<int:user_id>")
 @login_required
+@owner_required
 def demote_to_member(org_id, user_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found"), 404
-
-    if g.current_user.id != organization.owner_id:
-        return jsonify(error="Permission denied"), 403
 
     if user_id == organization.owner_id:
         return jsonify(error="Cannot demote owner"), 400
@@ -295,4 +291,46 @@ def demote_to_member(org_id, user_id):
     )
     db.session.commit()
 
+    return jsonify(success=True), 200
+
+
+@organizations_bp.post("/<int:org_id>/transfer/<int:user_id>")
+@login_required
+@owner_required
+def transfer_ownership(org_id, user_id):
+    organization = db.session.get(Organization, org_id)
+    if not organization:
+        return jsonify(error="Organization not found"), 404
+
+    association = db.session.execute(
+        member_association_table.select().where(
+            (member_association_table.c.user_id == user_id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+    ).first()
+
+    if not association:
+        return jsonify(error="User is not a member of this organization"), 400
+
+    if user_id == organization.owner_id:
+        return jsonify(error="User is already the owner"), 400
+
+    db.session.execute(
+        member_association_table.update()
+        .where(
+            (member_association_table.c.user_id == organization.owner_id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+        .values(role="organizer")
+    )
+    db.session.execute(
+        member_association_table.update()
+        .where(
+            (member_association_table.c.user_id == user_id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+        .values(role="owner")
+    )
+    organization.owner_id = user_id
+    db.session.commit()
     return jsonify(success=True), 200

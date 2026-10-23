@@ -103,7 +103,8 @@ class TestGetOrganization:
         """GET returns 403 if user is not the owner of the organization."""
         res = diff_client.get(f"/api/orgs/{test_organization}")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied"
+        assert res.get_json()["error"] == "Only members have permission"
+        # TODO: Change later!!
 
     def test_get_organization_invalid_id(self, client):
         """GET /api/organizations/<id> returns 404 if the organization ID is invalid."""
@@ -504,7 +505,7 @@ class TestLeaveOrganization:
         """POST returns 403 if the user is not a member of the organization."""
         res = member_client.post(f"/api/orgs/{test_organization}/leave")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied"
+        assert res.get_json()["error"] == "Only members have permission"
 
 
 class TestPromoteToOrganizer:
@@ -540,7 +541,7 @@ class TestPromoteToOrganizer:
             f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
         )
         assert promote_res.status_code == 403
-        assert promote_res.get_json()["error"] == "Permission denied"
+        assert promote_res.get_json()["error"] == "Only the owner has permission"
 
     def test_promote_to_organizer_not_a_member(self, client, test_organization):
         """POST returns 400 if the user to be promoted is not a member."""
@@ -587,10 +588,55 @@ class TestDemoteToMember:
             f"/api/orgs/{test_organization}/demote/{member_client.get('/api/profile').get_json()['id']}"
         )
         assert demote_res.status_code == 403
-        assert demote_res.get_json()["error"] == "Permission denied"
+        assert demote_res.get_json()["error"] == "Only the owner has permission"
 
     def test_demote_to_member_not_a_member(self, client, test_organization):
         """POST returns 400 if the user to be demoted is not a member."""
         res = client.post(f"/api/orgs/{test_organization}/demote/999999")
         assert res.status_code == 400
         assert res.get_json()["error"] == "User is not a member of this organization"
+
+
+class TestTransferOwnership:
+    def test_transfer_ownership_success(self, client, member_client, test_organization):
+        """POST /api/organizations/<id>/transfer transfers ownership to a member."""
+        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert join_res.status_code == 200
+
+        transfer_res = client.post(
+            f"/api/orgs/{test_organization}/transfer/{member_client.get('/api/profile').get_json()['id']}"
+        )
+        assert transfer_res.status_code == 200
+        data = transfer_res.get_json()
+        assert data["success"] is True
+
+    def test_transfer_ownership_logged_out(self, logged_out_client, test_organization):
+        """POST returns 401 if user is not logged in."""
+        res = logged_out_client.post(f"/api/orgs/{test_organization}/transfer/1")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_transfer_ownership_not_owner(self, member_client, test_organization):
+        """POST returns 403 if user is not the owner of the organization."""
+        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert join_res.status_code == 200
+
+        transfer_res = member_client.post(
+            f"/api/orgs/{test_organization}/transfer/{member_client.get('/api/profile').get_json()['id']}"
+        )
+        assert transfer_res.status_code == 403
+        assert transfer_res.get_json()["error"] == "Only the owner has permission"
+
+    def test_transfer_ownership_not_a_member(self, client, test_organization):
+        """POST returns 400 if the user to be transferred to is not a member."""
+        res = client.post(f"/api/orgs/{test_organization}/transfer/999999")
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "User is not a member of this organization"
+
+    def test_transfer_ownership_to_self(self, client, test_organization):
+        """POST returns 400 if the user tries to transfer ownership to themselves."""
+        res = client.post(
+            f"/api/orgs/{test_organization}/transfer/{client.get('/api/profile').get_json()['id']}"
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "User is already the owner"
