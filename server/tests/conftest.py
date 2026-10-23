@@ -122,6 +122,17 @@ def test_invitee_user(app):
 
 
 @pytest.fixture()
+def member_client(app):
+    """Member account, created with its own client so the owner stays logged in."""
+    username = "s7_member"
+    _delete_test_user(app, username)
+    c = app.test_client()
+    _signup_test_user(c, username, "s7member@coord.test", "S7 Member")
+    yield c
+    _delete_test_user(app, username)
+
+
+@pytest.fixture()
 def test_trip(client):
     """Create a trip as the logged-in owner. Cleanup happens in `owner`."""
     res = client.post(

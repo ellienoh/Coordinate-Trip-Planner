@@ -42,7 +42,7 @@ class TestCreateOrganization:
             },
         )
         assert res.status_code == 400
-        assert res.get_json()["error"] == "Title cannot be empty."
+        assert res.get_json()["error"] == "Title cannot be empty"
 
     def test_create_organization_missing_about(self, client):
         """POST /api/organizations returns 400 if about is missing."""
@@ -53,7 +53,7 @@ class TestCreateOrganization:
             },
         )
         assert res.status_code == 400
-        assert res.get_json()["error"] == "About section cannot be empty."
+        assert res.get_json()["error"] == "About section cannot be empty"
 
 
 class TestListMyOrganizations:
@@ -82,7 +82,7 @@ class TestListMyOrganizations:
 
 
 class TestGetOrganization:
-    def test_get_organization_success(self, client, test_organization):
+    def test_get_organization_success_owner(self, client, test_organization):
         """GET /api/organizations/<id> returns the organization details."""
         res = client.get(f"/api/orgs/{test_organization}")
         assert res.status_code == 200
@@ -103,7 +103,7 @@ class TestGetOrganization:
         """GET returns 403 if user is not the owner of the organization."""
         res = diff_client.get(f"/api/orgs/{test_organization}")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied."
+        assert res.get_json()["error"] == "Permission denied"
 
     def test_get_organization_invalid_id(self, client):
         """GET /api/organizations/<id> returns 404 if the organization ID is invalid."""
@@ -153,7 +153,7 @@ class TestUpdateOrganization:
             },
         )
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied."
+        assert res.get_json()["error"] == "Permission denied"
 
     def test_update_organization_not_found(self, client):
         """POST returns 404 if the organization ID does not exist."""
@@ -165,7 +165,7 @@ class TestUpdateOrganization:
             },
         )
         assert res.status_code == 404
-        assert res.get_json()["error"] == "Organization not found."
+        assert res.get_json()["error"] == "Organization not found"
 
     def test_update_organization_invalid_id(self, client):
         """POST returns 404 if the organization ID is invalid."""
@@ -187,7 +187,7 @@ class TestUpdateOrganization:
             },
         )
         assert res.status_code == 400
-        assert res.get_json()["error"] == "Title cannot be empty."
+        assert res.get_json()["error"] == "Title cannot be empty"
 
     def test_update_organization_missing_about(self, client, test_organization):
         """POST /api/organizations/<id> returns 400 if about is missing."""
@@ -198,7 +198,7 @@ class TestUpdateOrganization:
             },
         )
         assert res.status_code == 400
-        assert res.get_json()["error"] == "About section cannot be empty."
+        assert res.get_json()["error"] == "About section cannot be empty"
 
 
 class TestDeleteOrganization:
@@ -219,13 +219,13 @@ class TestDeleteOrganization:
         """DELETE returns 403 if user is not the owner of the organization."""
         res = diff_client.delete(f"/api/orgs/{test_organization}")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied."
+        assert res.get_json()["error"] == "Permission denied"
 
     def test_delete_organization_not_found(self, client):
         """DELETE returns 404 if the organization ID does not exist."""
         res = client.delete("/api/orgs/999999")
         assert res.status_code == 404
-        assert res.get_json()["error"] == "Organization not found."
+        assert res.get_json()["error"] == "Organization not found"
 
 
 class TestOrganizationType:
@@ -386,6 +386,7 @@ class TestOrganizationType:
             },
         )
         assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
 
 
 class TestToggleArchiveOrganization:
@@ -410,10 +411,139 @@ class TestToggleArchiveOrganization:
         """POST returns 403 if user is not the owner of the organization."""
         res = diff_client.post(f"/api/orgs/{test_organization}/archive")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied."
+        assert res.get_json()["error"] == "Permission denied"
 
     def test_toggle_archive_organization_not_found(self, client):
         """POST returns 404 if the organization ID does not exist."""
         res = client.post("/api/orgs/999999/archive")
         assert res.status_code == 404
-        assert res.get_json()["error"] == "Organization not found."
+        assert res.get_json()["error"] == "Organization not found"
+
+
+class TestJoinOrganization:
+    def test_join_organization_success(self, member_client, test_organization):
+        """POST /api/organizations/<id>/join allows a user to join an organization."""
+        res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["success"] is True
+        assert (
+            member_client.get(f"/api/orgs/{test_organization}").get_json()["id"]
+            == test_organization
+        )
+
+    def test_join_organization_logged_out(self, logged_out_client, test_organization):
+        """POST /api/organizations/<id>/join returns 401 if user is not logged in."""
+        res = logged_out_client.post(f"/api/orgs/{test_organization}/join")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_join_organization_not_found(self, member_client):
+        """POST returns 404 if the organization ID does not exist."""
+        res = member_client.post("/api/orgs/999999/join")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Organization not found"
+
+    def test_join_organization_invalid_org_id(self, member_client):
+        """POST returns 404 if the organization ID is invalid."""
+        res = member_client.post("/api/orgs/invalid/join")
+        assert res.status_code == 404
+
+    def test_join_organization_owner_cannot_join(self, client, test_organization):
+        """POST returns 400 if the owner tries to join their own organization."""
+        res = client.post(f"/api/orgs/{test_organization}/join")
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Owner cannot join their own organization"
+
+    def test_join_organization_already_member(self, member_client, test_organization):
+        """POST returns 400 if the user is already a member of the organization."""
+        # First join attempt should succeed
+        res1 = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert res1.status_code == 200
+
+        # Second join attempt should fail
+        res2 = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert res2.status_code == 400
+        assert (
+            res2.get_json()["error"] == "User is already a member of this organization"
+        )
+
+
+class TestLeaveOrganization:
+    def test_leave_organization_success(self, member_client, test_organization):
+        """POST /api/organizations/<id>/leave allows a user to leave an organization."""
+        # First join the organization
+        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert join_res.status_code == 200
+
+        # Now leave the organization
+        leave_res = member_client.post(f"/api/orgs/{test_organization}/leave")
+        assert leave_res.status_code == 200
+        data = leave_res.get_json()
+        assert data["success"] is True
+        assert member_client.get(f"/api/orgs/{test_organization}").status_code == 403
+
+    def test_leave_organization_logged_out(self, logged_out_client, test_organization):
+        """POST /api/organizations/<id>/leave returns 401 if user is not logged in."""
+        res = logged_out_client.post(f"/api/orgs/{test_organization}/leave")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_leave_organization_not_found(self, member_client):
+        """POST returns 404 if the organization ID does not exist."""
+        res = member_client.post("/api/orgs/999999/leave")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Organization not found"
+
+    def test_leave_organization_invalid_org_id(self, member_client):
+        """POST returns 404 if the organization ID is invalid."""
+        res = member_client.post("/api/orgs/invalid/leave")
+        assert res.status_code == 404
+
+    def test_leave_organization_not_a_member(self, member_client, test_organization):
+        """POST returns 403 if the user is not a member of the organization."""
+        res = member_client.post(f"/api/orgs/{test_organization}/leave")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
+
+
+class TestPromoteToOrganizer:
+    def test_promote_to_organizer_success(
+        self, client, member_client, test_organization
+    ):
+        """POST /api/organizations/<id>/promote promotes a member to organizer."""
+        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert join_res.status_code == 200
+
+        # TODO: may change later for to get the user id
+        promote_res = client.post(
+            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
+        )
+        assert promote_res.status_code == 200
+        data = promote_res.get_json()
+        assert data["success"] is True
+
+    def test_promote_to_organizer_logged_out(
+        self, logged_out_client, test_organization
+    ):
+        """POST /api/organizations/<id>/promote returns 401 if user is not logged in."""
+        res = logged_out_client.post(f"/api/orgs/{test_organization}/promote/1")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_promote_to_organizer_not_owner(self, member_client, test_organization):
+        """POST returns 403 if user is not the owner of the organization."""
+        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert join_res.status_code == 200
+
+        promote_res = member_client.post(
+            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
+        )
+        assert promote_res.status_code == 403
+        assert promote_res.get_json()["error"] == "Permission denied"
+
+    def test_promote_to_organizer_not_a_member(self, client, test_organization):
+        """POST returns 400 if the user to be promoted is not a member."""
+        res = client.post(f"/api/orgs/{test_organization}/promote/999999")
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "User is not a member of this organization"
