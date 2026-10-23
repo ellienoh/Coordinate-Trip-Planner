@@ -547,3 +547,50 @@ class TestPromoteToOrganizer:
         res = client.post(f"/api/orgs/{test_organization}/promote/999999")
         assert res.status_code == 400
         assert res.get_json()["error"] == "User is not a member of this organization"
+
+
+class TestDemoteToMember:
+    def test_demote_to_member_success(self, client, member_client, test_organization):
+        """POST /api/organizations/<id>/demote demotes an organizer to member."""
+        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert join_res.status_code == 200
+
+        promote_res = client.post(
+            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
+        )
+        assert promote_res.status_code == 200
+
+        demote_res = client.post(
+            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/profile').get_json()['id']}"
+        )
+        assert demote_res.status_code == 200
+        data = demote_res.get_json()
+        assert data["success"] is True
+
+    def test_demote_to_member_logged_out(self, logged_out_client, test_organization):
+        """POST /api/organizations/<id>/demote returns 401 if user is not logged in."""
+        res = logged_out_client.post(f"/api/orgs/{test_organization}/demote/1")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_demote_to_member_not_owner(self, member_client, test_organization):
+        """POST returns 403 if user is not the owner of the organization."""
+        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert join_res.status_code == 200
+
+        promote_res = member_client.post(
+            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
+        )
+        assert promote_res.status_code == 403
+
+        demote_res = member_client.post(
+            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/profile').get_json()['id']}"
+        )
+        assert demote_res.status_code == 403
+        assert demote_res.get_json()["error"] == "Permission denied"
+
+    def test_demote_to_member_not_a_member(self, client, test_organization):
+        """POST returns 400 if the user to be demoted is not a member."""
+        res = client.post(f"/api/orgs/{test_organization}/demote/999999")
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "User is not a member of this organization"

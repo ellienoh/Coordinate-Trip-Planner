@@ -257,3 +257,42 @@ def promote_to_organizer(org_id, user_id):
     db.session.commit()
 
     return jsonify(success=True), 200
+
+
+@organizations_bp.post("/<int:org_id>/demote/<int:user_id>")
+@login_required
+def demote_to_member(org_id, user_id):
+    organization = db.session.get(Organization, org_id)
+    if not organization:
+        return jsonify(error="Organization not found"), 404
+
+    if g.current_user.id != organization.owner_id:
+        return jsonify(error="Permission denied"), 403
+
+    if user_id == organization.owner_id:
+        return jsonify(error="Cannot demote owner"), 400
+
+    association = db.session.execute(
+        member_association_table.select().where(
+            (member_association_table.c.user_id == user_id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+    ).first()
+
+    if not association:
+        return jsonify(error="User is not a member of this organization"), 400
+
+    if association.role == "member":
+        return jsonify(error="User is already a member"), 400
+
+    db.session.execute(
+        member_association_table.update()
+        .where(
+            (member_association_table.c.user_id == user_id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+        .values(role="member")
+    )
+    db.session.commit()
+
+    return jsonify(success=True), 200
