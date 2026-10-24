@@ -24,7 +24,18 @@ class User(db.Model):
     )
 
     owned_organizations = db.relationship(
-        "Organization", back_populates="owner", cascade="all, delete-orphan"
+        "Organization",
+        secondary="organization_members",
+        primaryjoin="and_(User.id == organization_members.c.user_id, "
+        "organization_members.c.role == 'owner')",
+        viewonly=True,
+        cascade="all, delete-orphan",
+    )
+
+    memberships = db.relationship(
+        "Organization",
+        secondary="organization_members",
+        back_populates="members",
     )
 
     owned_trips = db.relationship(
