@@ -164,6 +164,22 @@ def invitee_client(app):
 
 
 @pytest.fixture()
+def invited_client(app, test_trip, client):
+    """A logged-in client who has a pending invitation to test_trip."""
+    username = "s8_invited"
+    _delete_test_user(app, username)
+    c = app.test_client()
+    _signup_test_user(c, username, "s8invited@coord.test", "S8 Invited")
+    res = client.post(
+        f"/api/trips/{test_trip}/invitations",
+        json={"username": username},
+    )
+    assert res.status_code == 201, res.get_json()
+    yield c, username
+    _delete_test_user(app, username)
+
+
+@pytest.fixture()
 def participant_client(app, test_trip, client):
     """A logged-in user who is a participant (not owner) on the test trip."""
     _delete_test_user(app, _PARTICIPANT_USERNAME)

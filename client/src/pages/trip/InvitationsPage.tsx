@@ -82,6 +82,12 @@ export default function InvitationsPage() {
                             </div>
                             <div className="invitation-actions">
                                 <button
+                                    className="invitation-view-button"
+                                    onClick={() => navigate(`/trips/${inv.trip_id}`)}
+                                >
+                                    View Trip
+                                </button>
+                                <button
                                     className="invitation-accept-button"
                                     disabled={responding === inv.id}
                                     onClick={() => handle_respond(inv.id, inv.trip_id, 'accepted')}

@@ -8,6 +8,7 @@ from models.trip import Trip
 from models.trip_availability import TripAvailability
 from models.trip_invitation import TripInvitation
 from models.trip_participant import TripParticipant
+from models.trip_suggestion import TripSuggestion
 from models.user import User
 from models.wishlist_item import WishlistItem
 
@@ -20,6 +21,7 @@ __all__ = [
     "TripAvailability",
     "TripInvitation",
     "TripParticipant",
+    "TripSuggestion",
     "User",
     "WishlistItem",
 ]

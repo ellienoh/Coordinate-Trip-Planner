@@ -7,9 +7,11 @@ from sqlalchemy import select
 
 from auth_utils import login_required
 from extensions import db
-from models import Trip, TripInvitation, TripParticipant, User
+from models import Trip, TripInvitation, TripParticipant, TripSuggestion, User
 
 trips_bp = Blueprint("trips", __name__, url_prefix="/api/trips")
+
+_MAX_SUGGESTION_NOTE = 2000
 
 
 def trip_to_dict(trip: Trip) -> dict:
@@ -111,7 +113,7 @@ def list_my_trips():
 @trips_bp.get("/<int:trip_id>")
 @login_required
 def get_trip(trip_id):
-    """Return a trip by its ID. Accessible to the owner and trip participants."""
+    """Return a trip by its ID. Owner, participants, and pending invitees may read."""
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
@@ -127,7 +129,18 @@ def get_trip(trip_id):
             is not None
         )
         if not is_participant:
-            return jsonify(error="Permission denied"), 403
+            has_pending_invitation = (
+                db.session.execute(
+                    select(TripInvitation).where(
+                        TripInvitation.trip_id == trip_id,
+                        TripInvitation.invitee_username == g.current_user.username,
+                        TripInvitation.status == "pending",
+                    )
+                ).scalar()
+                is not None
+            )
+            if not has_pending_invitation:
+                return jsonify(error="Permission denied"), 403
 
     return jsonify(
         id=trip.id,
@@ -338,7 +351,7 @@ def add_trip_participant(trip_id):
 @trips_bp.get("/<int:trip_id>/participants")
 @login_required
 def get_trip_participants(trip_id):
-    """Return all participants for a trip. Accessible to the owner and participants."""
+    """Return participants for a trip. Owner, participants, and invitees may read."""
     trip = db.session.get(Trip, trip_id)
     if trip is None:
         return jsonify(error="Trip not found"), 404
@@ -354,7 +367,18 @@ def get_trip_participants(trip_id):
             is not None
         )
         if not is_participant:
-            return jsonify(error="Permission denied"), 403
+            has_pending_invitation = (
+                db.session.execute(
+                    select(TripInvitation).where(
+                        TripInvitation.trip_id == trip_id,
+                        TripInvitation.invitee_username == g.current_user.username,
+                        TripInvitation.status == "pending",
+                    )
+                ).scalar()
+                is not None
+            )
+            if not has_pending_invitation:
+                return jsonify(error="Permission denied"), 403
 
     rows = (
         db.session.execute(
@@ -460,3 +484,110 @@ def respond_to_invitation(invitation_id):
 
     db.session.commit()
     return jsonify(status=inv.status)
+
+
+@trips_bp.post("/<int:trip_id>/suggestions")
+@login_required
+def submit_suggestion(trip_id):
+    """Submit a suggested change for a trip.
+
+    Allowed for non-owner participants and users with a pending invitation.
+    Never modifies the trip or its activities directly.
+    """
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id == trip.owner_id:
+        return jsonify(error="Trip owner cannot submit suggestions"), 403
+
+    is_participant = (
+        db.session.execute(
+            select(TripParticipant).where(
+                TripParticipant.trip_id == trip_id,
+                TripParticipant.username == g.current_user.username,
+            )
+        ).scalar()
+        is not None
+    )
+    has_pending_invitation = (
+        db.session.execute(
+            select(TripInvitation).where(
+                TripInvitation.trip_id == trip_id,
+                TripInvitation.invitee_username == g.current_user.username,
+                TripInvitation.status == "pending",
+            )
+        ).scalar()
+        is not None
+    )
+
+    if not is_participant and not has_pending_invitation:
+        return jsonify(error="Permission denied"), 403
+
+    data = request.get_json(silent=True) or {}
+    note = data.get("note", "").strip()
+
+    if not note:
+        return jsonify(error="note cannot be empty"), 400
+    if len(note) > _MAX_SUGGESTION_NOTE:
+        return (
+            jsonify(error=f"note cannot exceed {_MAX_SUGGESTION_NOTE} characters"),
+            400,
+        )
+
+    suggestion = TripSuggestion(
+        trip_id=trip_id,
+        submitter_username=g.current_user.username,
+        note=note,
+    )
+    db.session.add(suggestion)
+    db.session.commit()
+
+    return (
+        jsonify(
+            id=suggestion.id,
+            trip_id=suggestion.trip_id,
+            submitter_username=suggestion.submitter_username,
+            note=suggestion.note,
+            status=suggestion.status,
+            created_at=suggestion.created_at.isoformat(),
+        ),
+        201,
+    )
+
+
+@trips_bp.get("/<int:trip_id>/suggestions")
+@login_required
+def get_suggestions(trip_id):
+    """Return pending suggestions for a trip. Only the trip owner may call this."""
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
+
+    rows = (
+        db.session.execute(
+            select(TripSuggestion)
+            .where(
+                TripSuggestion.trip_id == trip_id,
+                TripSuggestion.status == "pending",
+            )
+            .order_by(TripSuggestion.created_at)
+        )
+        .scalars()
+        .all()
+    )
+
+    return jsonify(
+        suggestions=[
+            {
+                "id": s.id,
+                "submitter_username": s.submitter_username,
+                "note": s.note,
+                "created_at": s.created_at.isoformat(),
+            }
+            for s in rows
+        ]
+    )

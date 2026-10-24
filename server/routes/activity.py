@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from auth_utils import login_required
 from extensions import db
-from models import Activity, Trip, TripParticipant
+from models import Activity, Trip, TripInvitation, TripParticipant
 from utils.conflicts import find_conflicts, find_trip_conflicts
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
@@ -27,7 +27,7 @@ def load_owned_trip(trip_id: int):
 
 
 def load_accessible_trip(trip_id: int):
-    """Return (trip, None) for the owner or any participant, else (None, error)."""
+    """Return (trip, None) for the owner, any participant, or a pending invitee."""
     trip = db.session.get(Trip, trip_id)
     if trip is None:
         return None, (jsonify(error="Trip not found"), 404)
@@ -42,7 +42,19 @@ def load_accessible_trip(trip_id: int):
         ).scalar()
         is not None
     )
-    if not is_participant:
+    if is_participant:
+        return trip, None
+    has_pending_invitation = (
+        db.session.execute(
+            select(TripInvitation).where(
+                TripInvitation.trip_id == trip_id,
+                TripInvitation.invitee_username == g.current_user.username,
+                TripInvitation.status == "pending",
+            )
+        ).scalar()
+        is not None
+    )
+    if not has_pending_invitation:
         return None, (jsonify(error="Permission denied"), 403)
     return trip, None
 

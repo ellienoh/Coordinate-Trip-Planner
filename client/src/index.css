@@ -389,6 +389,212 @@ code {
   cursor: not-allowed;
 }
 
+.invitation-view-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.invitation-view-button:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.invitation-banner {
+  background: var(--panel-bg);
+  border: 1px solid var(--brand);
+  border-radius: 6px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.suggestions-section {
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+
+.suggestions-toggle {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.suggestions-toggle:hover {
+  color: var(--brand);
+}
+
+.suggestions-panel {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.suggestion-item {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 16px;
+}
+
+.suggestion-meta {
+  font-size: 12px;
+  color: var(--text-muted, #888);
+  margin: 0 0 6px;
+}
+
+.suggestion-note {
+  font-size: 14px;
+  color: var(--text);
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.suggestions-empty {
+  font-size: 14px;
+  color: var(--text-muted, #888);
+  margin: 0;
+}
+
+.suggest-section {
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+
+.suggest-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.suggest-button:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.suggest-form {
+  background: var(--panel-bg);
+  border-radius: 6px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.suggest-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.suggest-textarea {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.suggest-textarea:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.suggest-textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.suggest-char-count {
+  font-size: 12px;
+  color: var(--text-muted, #888);
+  text-align: right;
+  margin: 0;
+}
+
+.suggest-success {
+  color: #2e7d32;
+  font-size: 14px;
+  margin: 0;
+}
+
+.suggest-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.suggest-submit-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.suggest-submit-button:hover {
+  opacity: 0.85;
+}
+
+.suggest-submit-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.suggest-cancel-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.suggest-cancel-button:hover {
+  background: var(--panel-bg);
+}
+
+.suggest-cancel-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Nav bar */
 
 .app-navbar {
