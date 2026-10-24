@@ -10,6 +10,7 @@ type TripInfo = {
     budget: string | null
     participants_can_edit: boolean
     owner_id: number
+    owner_username: string
 }
 
 type Participant = {
@@ -105,26 +106,28 @@ export default function TripDetailsPage() {
 
             <h2>Participants</h2>
 
-            {participants.length === 0 ? (
-                <p>No participants yet.</p>
-            ) : (
-                <ul className="participant-list">
-                    {participants.map(p => (
-                        <li key={p.username} className="participant-item">
-                            <span>{p.username}</span>
-                            {is_owner && (
-                                <button
-                                    className="remove-participant-button"
-                                    onClick={() => handle_remove(p.username)}
-                                    aria-label={`Remove ${p.username} from trip`}
-                                >
-                                    Remove
-                                </button>
-                            )}
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <ul className="participant-list">
+                {trip && (
+                    <li key="__owner__" className="participant-item">
+                        <span>{trip.owner_username}</span>
+                        <span className="participant-role-badge">Owner</span>
+                    </li>
+                )}
+                {participants.map(p => (
+                    <li key={p.username} className="participant-item">
+                        <span>{p.username}</span>
+                        {is_owner && (
+                            <button
+                                className="remove-participant-button"
+                                onClick={() => handle_remove(p.username)}
+                                aria-label={`Remove ${p.username} from trip`}
+                            >
+                                Remove
+                            </button>
+                        )}
+                    </li>
+                ))}
+            </ul>
         </div>
     )
 }

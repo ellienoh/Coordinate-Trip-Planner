@@ -5,6 +5,7 @@ from models.friend_request import FriendRequest
 from models.organization import Organization
 from models.profile_picture import ProfilePicture
 from models.trip import Trip
+from models.trip_availability import TripAvailability
 from models.trip_invitation import TripInvitation
 from models.trip_participant import TripParticipant
 from models.user import User
@@ -16,6 +17,7 @@ __all__ = [
     "Organization",
     "ProfilePicture",
     "Trip",
+    "TripAvailability",
     "TripInvitation",
     "TripParticipant",
     "User",

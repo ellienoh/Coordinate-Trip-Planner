@@ -25,6 +25,7 @@ import LandingPage from './pages/LandingPage'
 import NewActivityPage from './pages/trip/itinerary/NewActivityPage'
 import EditActivityPage from './pages/trip/itinerary/EditActivityPage'
 import InvitationsPage from './pages/trip/InvitationsPage'
+import AvailabilityPage from './pages/trip/AvailabilityPage'
 import UserSearchPage from './pages/social/UserSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
@@ -54,6 +55,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="itinerary" element={<ItineraryTab />} />
             <Route path="itinerary/new" element={<NewActivityPage />} />
             <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
+            <Route path="availability" element={<AvailabilityPage />} />
           </Route>
         </Route>
 
