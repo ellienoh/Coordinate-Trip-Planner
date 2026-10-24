@@ -5,6 +5,7 @@ import type { Profile } from "@/types/Profile";
 import ProfileEditForm from "@/components/ProfileEditForm";
 import Avatar from "@/components/Avatar";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
+import WishlistSection from "@/components/WishlistSection";
 
 export default function ProfilePage() {
     const [profile, set_profile] = useState<Profile | null>(null);
@@ -53,6 +54,7 @@ export default function ProfilePage() {
                     <p className={styles.bio}>{profile.biography || "No bio yet."}</p>
                 </div>
                 <p>{profile.is_public ? "Public profile" : "Private profile"}</p>
+                <WishlistSection />
                 <button className="submit-button" onClick={() => set_editing(true)}>
                     Edit Profile
                 </button>
