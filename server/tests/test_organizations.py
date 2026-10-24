@@ -5,8 +5,6 @@ from models.organization import Organization
 
 
 class TestCreateOrganization:
-    """Tests for the POST /api/organizations endpoint."""
-
     def test_create_organization_success(self, client):
         """POST /api/organizations creates a new organization and returns 201."""
         res = client.post(
@@ -91,20 +89,21 @@ class TestGetOrganization:
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
 
+    def test_get_organization_success_member(self, member_client, test_organization):
+        """GET /api/organizations/<id> returns the organization details for a member."""
+        member_client.post(f"/api/orgs/{test_organization}/join")
+        res = member_client.get(f"/api/orgs/{test_organization}")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["id"] == test_organization
+        assert data["title"] == "Story7 Test Organization"
+        assert data["about"] == "This is a test organization for Story7."
+
     def test_get_organization_logged_out(self, logged_out_client, test_organization):
         """GET /api/organizations/<id> returns 401 if user is not logged in."""
         res = logged_out_client.get(f"/api/orgs/{test_organization}")
         assert res.status_code == 401
         assert res.get_json()["error"] == "Authentication required"
-
-    # TODO: Change when members are included in the organization model.
-    # Currently, only the owner can view the organization.
-    def test_get_organization_not_owner(self, diff_client, test_organization):
-        """GET returns 403 if user is not the owner of the organization."""
-        res = diff_client.get(f"/api/orgs/{test_organization}")
-        assert res.status_code == 403
-        assert res.get_json()["error"] == "Only members have permission"
-        # TODO: Change later!!
 
     def test_get_organization_invalid_id(self, client):
         """GET /api/organizations/<id> returns 404 if the organization ID is invalid."""
@@ -115,6 +114,12 @@ class TestGetOrganization:
         """GET /api/organizations/<id> returns 404 if the organization ID is missing."""
         res = client.get("/api/orgs/")
         assert res.status_code == 404
+
+    def test_get_organization_not_member(self, diff_client, test_organization):
+        """GET returns 403 if user is not a member of the organization."""
+        res = diff_client.get(f"/api/orgs/{test_organization}")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Only members have permission"
 
 
 class TestUpdateOrganization:
@@ -154,7 +159,7 @@ class TestUpdateOrganization:
             },
         )
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied"
+        assert res.get_json()["error"] == "Only the owner has permission"
 
     def test_update_organization_not_found(self, client):
         """POST returns 404 if the organization ID does not exist."""
@@ -220,7 +225,7 @@ class TestDeleteOrganization:
         """DELETE returns 403 if user is not the owner of the organization."""
         res = diff_client.delete(f"/api/orgs/{test_organization}")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied"
+        assert res.get_json()["error"] == "Only the owner has permission"
 
     def test_delete_organization_not_found(self, client):
         """DELETE returns 404 if the organization ID does not exist."""
@@ -230,8 +235,6 @@ class TestDeleteOrganization:
 
 
 class TestOrganizationType:
-    """Tests for org_type field on organization create/update/get."""
-
     def test_create_with_type_family(self, client):
         """POST /api/orgs with type Family returns 201 and echoes the type."""
         res = client.post(
@@ -387,7 +390,7 @@ class TestOrganizationType:
             },
         )
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied"
+        assert res.get_json()["error"] == "Only the owner has permission"
 
 
 class TestToggleArchiveOrganization:
@@ -412,7 +415,7 @@ class TestToggleArchiveOrganization:
         """POST returns 403 if user is not the owner of the organization."""
         res = diff_client.post(f"/api/orgs/{test_organization}/archive")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Permission denied"
+        assert res.get_json()["error"] == "Only the owner has permission"
 
     def test_toggle_archive_organization_not_found(self, client):
         """POST returns 404 if the organization ID does not exist."""
@@ -516,9 +519,8 @@ class TestPromoteToOrganizer:
         join_res = member_client.post(f"/api/orgs/{test_organization}/join")
         assert join_res.status_code == 200
 
-        # TODO: may change later for to get the user id
         promote_res = client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
+            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert promote_res.status_code == 200
         data = promote_res.get_json()
@@ -557,12 +559,12 @@ class TestDemoteToMember:
         assert join_res.status_code == 200
 
         promote_res = client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
+            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert promote_res.status_code == 200
 
         demote_res = client.post(
-            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/profile').get_json()['id']}"
+            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert demote_res.status_code == 200
         data = demote_res.get_json()

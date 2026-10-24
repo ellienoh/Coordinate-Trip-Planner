@@ -102,6 +102,7 @@ def get_organization(org_id: int):
 
 @organizations_bp.post("/<int:org_id>")
 @login_required
+@owner_required
 def update_organization(org_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
@@ -143,6 +144,7 @@ def update_organization(org_id):
 
 @organizations_bp.delete("/<int:org_id>")
 @login_required
+@owner_required
 def delete_organization(org_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
@@ -159,6 +161,7 @@ def delete_organization(org_id):
 
 @organizations_bp.post("/<int:org_id>/archive")
 @login_required
+@owner_required
 def toggle_archive_organization(org_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
