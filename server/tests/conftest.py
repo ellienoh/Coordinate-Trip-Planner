@@ -23,6 +23,20 @@ OWNER = {
     "password": "TestPass123!",
 }
 
+MEMBER = {
+    "username": "s7_member",
+    "display_name": "S7 Member",
+    "email": "s7_member@coord.test",
+    "password": "TestPass123!",
+}
+
+ORGANIZER = {
+    "username": "s7_organizer",
+    "display_name": "S7 Organizer",
+    "email": "s7_organizer@coord.test",
+    "password": "TestPass123!",
+}
+
 
 def _delete_test_user(app, username):
     """Delete a user and everything that hangs off their trips."""
@@ -160,6 +174,8 @@ def test_organization(client):
         json={
             "title": "Story7 Test Organization",
             "about": "This is a test organization for Story7.",
+            "members": [{"username": "s7_member", "role": "member"}],
+            "organizers": [{"username": "s7_organizer", "role": "organizer"}],
         },
     )
     assert res.status_code == 201, res.get_json()

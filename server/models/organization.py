@@ -31,6 +31,7 @@ class Organization(db.Model):
         primaryjoin="and_(Organization.id == organization_members.c.organization_id, "
         "organization_members.c.role == 'owner')",
         viewonly=True,
+        uselist=False,
     )
     all_members = db.relationship(
         "User", secondary="organization_members", back_populates="memberships"
@@ -71,7 +72,8 @@ member_association_table = db.Table(
         "role", db.String(20), nullable=False, default="member", server_default="member"
     ),
     sa.CheckConstraint(
-        "role IN (ROLE_MEMBER, ROLE_ORGANIZER, ROLE_OWNER)", name="check_role_valid"
+        f"role IN ('{ROLE_MEMBER}', '{ROLE_ORGANIZER}', '{ROLE_OWNER}')",
+        name="check_role_valid",
     ),
     sa.Index(
         "uq_one_owner_per_organization",
