@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 
 from auth_utils import login_required
 from extensions import db
-from models import Trip, TripAvailability, TripParticipant
+from models import Trip, TripAvailability, TripParticipant, User
 
 availability_bp = Blueprint(
     "availability", __name__, url_prefix="/api/trips/<int:trip_id>"
@@ -28,7 +28,7 @@ def _require_member(trip_id: int):
         db.session.execute(
             select(TripParticipant).where(
                 TripParticipant.trip_id == trip_id,
-                TripParticipant.username == g.current_user.username,
+                TripParticipant.user_id == g.current_user.id,
             )
         ).scalar()
         is not None
@@ -53,19 +53,16 @@ def get_availability(trip_id):
     if err:
         return err
 
-    rows = (
-        db.session.execute(
-            select(TripAvailability)
-            .where(TripAvailability.trip_id == trip_id)
-            .order_by(TripAvailability.username, TripAvailability.start_date)
-        )
-        .scalars()
-        .all()
-    )
+    rows = db.session.execute(
+        select(TripAvailability, User.username)
+        .join(User, User.id == TripAvailability.user_id)
+        .where(TripAvailability.trip_id == trip_id)
+        .order_by(User.username, TripAvailability.start_date)
+    ).all()
 
     by_user: dict[str, list] = {}
-    for r in rows:
-        by_user.setdefault(r.username, []).append(
+    for r, username in rows:
+        by_user.setdefault(username, []).append(
             {
                 "id": r.id,
                 "start_date": r.start_date.isoformat(),
@@ -133,17 +130,16 @@ def set_availability(trip_id):
             )
         parsed.append((start, end, bool(item.get("preferred", False))))
 
-    username = g.current_user.username
     db.session.execute(
         delete(TripAvailability).where(
             TripAvailability.trip_id == trip_id,
-            TripAvailability.username == username,
+            TripAvailability.user_id == g.current_user.id,
         )
     )
     new_rows = [
         TripAvailability(
             trip_id=trip_id,
-            username=username,
+            user_id=g.current_user.id,
             start_date=s,
             end_date=e,
             preferred=p,
@@ -177,7 +173,7 @@ def clear_availability(trip_id):
     db.session.execute(
         delete(TripAvailability).where(
             TripAvailability.trip_id == trip_id,
-            TripAvailability.username == g.current_user.username,
+            TripAvailability.user_id == g.current_user.id,
         )
     )
     db.session.commit()
