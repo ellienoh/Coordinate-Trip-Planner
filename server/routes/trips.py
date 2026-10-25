@@ -383,9 +383,6 @@ def get_trip_participants(trip_id):
     return jsonify(participants=[{"username": r.user.username} for r in rows])
 
 
-1
-
-
 @trips_bp.delete("/<int:trip_id>/participants/<username>")
 @login_required
 def remove_trip_participant(trip_id, username):
