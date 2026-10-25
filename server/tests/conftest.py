@@ -32,22 +32,25 @@ def _delete_test_user(app, username):
         ).scalar()
         if user is None:
             return
+
         trip_ids = select(Trip.id).where(Trip.owner_id == user.id)
+
         _db.session.execute(
             delete(TripParticipant).where(TripParticipant.trip_id.in_(trip_ids))
         )
         _db.session.execute(
             delete(TripInvitation).where(TripInvitation.trip_id.in_(trip_ids))
         )
+
         # Also remove invitations where this user is the invitee
         _db.session.execute(
-            delete(TripInvitation).where(TripInvitation.invitee_username == username)
+            delete(TripInvitation).where(TripInvitation.invitee_id == user.id)
         )
         _db.session.execute(
-            delete(TripAvailability).where(TripAvailability.username == username)
+            delete(TripAvailability).where(TripAvailability.user_id == user.id)
         )
         _db.session.execute(
-            delete(TripParticipant).where(TripParticipant.username == username)
+            delete(TripParticipant).where(TripParticipant.user_id == user.id)
         )
         _db.session.execute(delete(Activity).where(Activity.trip_id.in_(trip_ids)))
         _db.session.execute(delete(Trip).where(Trip.owner_id == user.id))
@@ -201,16 +204,10 @@ def participant_client(app, test_trip, client):
         "s7participant@coord.test",
         "S7 Participant",
     )
-    client.post(
+    res = client.post(
         f"/api/trips/{test_trip}/participants",
         json={"username": _PARTICIPANT_USERNAME},
     )
+    assert res.status_code == 201, res.get_json()
     yield c
-    with app.app_context():
-        _db.session.execute(
-            delete(TripParticipant).where(
-                TripParticipant.username == _PARTICIPANT_USERNAME
-            )
-        )
-        _db.session.commit()
     _delete_test_user(app, _PARTICIPANT_USERNAME)

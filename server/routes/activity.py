@@ -37,7 +37,7 @@ def load_accessible_trip(trip_id: int):
         db.session.execute(
             select(TripParticipant).where(
                 TripParticipant.trip_id == trip_id,
-                TripParticipant.username == g.current_user.username,
+                TripParticipant.user_id == g.current_user.id,
             )
         ).scalar()
         is not None
@@ -48,7 +48,7 @@ def load_accessible_trip(trip_id: int):
         db.session.execute(
             select(TripInvitation).where(
                 TripInvitation.trip_id == trip_id,
-                TripInvitation.invitee_username == g.current_user.username,
+                TripInvitation.invitee_id == g.current_user.id,
                 TripInvitation.status == "pending",
             )
         ).scalar()

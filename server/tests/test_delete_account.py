@@ -81,8 +81,10 @@ def test_cannot_log_in_after_delete(app, client, owner):
         assert res.status_code != 200
 
 
-def test_delete_removes_owned_data(app, client, owner, test_trip):
+def test_delete_removes_owned_data(app, client, owner, test_trip, test_invitee_user):
     uid = _user_id(app, owner["username"])
+    other_id = test_invitee_user["id"]
+
     with app.app_context():
         db.session.add(
             Activity(
@@ -96,8 +98,8 @@ def test_delete_removes_owned_data(app, client, owner, test_trip):
         )
         db.session.add(WishlistItem(user_id=uid, destination="Kyoto"))
         db.session.add(Organization(title="Club", about="About", owner_id=uid))
-        db.session.add(TripInvitation(trip_id=test_trip, invitee_username="s7_x"))
-        db.session.add(TripParticipant(trip_id=test_trip, username="s7_x"))
+        db.session.add(TripInvitation(trip_id=test_trip, invitee_id=other_id))
+        db.session.add(TripParticipant(trip_id=test_trip, user_id=other_id))
         db.session.commit()
 
     assert _delete(client).status_code == 200
@@ -127,10 +129,11 @@ def test_delete_removes_username_links_on_other_trips(app, client, diff_client, 
         json={"title": "Other", "start_date": "2027-02-01", "end_date": "2027-02-05"},
     )
     other_trip = res.get_json()["id"]
+    uid = _user_id(app, owner["username"])
     name = owner["username"]
     with app.app_context():
-        db.session.add(TripParticipant(trip_id=other_trip, username=name))
-        db.session.add(TripInvitation(trip_id=other_trip, invitee_username=name))
+        db.session.add(TripParticipant(trip_id=other_trip, user_id=uid))
+        db.session.add(TripInvitation(trip_id=other_trip, invitee_id=uid))
         db.session.add(
             FriendRequest(requester_username=name, requestee_username="s7_diff")
         )
@@ -143,10 +146,10 @@ def test_delete_removes_username_links_on_other_trips(app, client, diff_client, 
 
     with app.app_context():
         assert not db.session.execute(
-            select(TripParticipant).where(TripParticipant.username == name)
+            select(TripParticipant).where(TripParticipant.user_id == uid)
         ).first()
         assert not db.session.execute(
-            select(TripInvitation).where(TripInvitation.invitee_username == name)
+            select(TripInvitation).where(TripInvitation.invitee_id == uid)
         ).first()
         assert not db.session.execute(
             select(FriendRequest).where(
