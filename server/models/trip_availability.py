@@ -17,7 +17,13 @@ class TripAvailability(db.Model):
         nullable=False,
         index=True,
     )
-    username = db.Column(db.String(255), nullable=False)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user = db.relationship("User")
     start_date = db.Column(db.Date, nullable=False)
     end_date = db.Column(db.Date, nullable=False)
     preferred = db.Column(db.Boolean, nullable=False, default=False)

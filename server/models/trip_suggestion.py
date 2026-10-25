@@ -17,7 +17,13 @@ class TripSuggestion(db.Model):
         nullable=False,
         index=True,
     )
-    submitter_username = db.Column(db.String(255), nullable=False)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user = db.relationship("User")
     note = db.Column(db.String(2000), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="pending")
     created_at = db.Column(
