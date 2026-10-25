@@ -42,6 +42,30 @@ export default function ActivityNote({ trip_id, activity_id, initial_note }: Pro
         }
     }
 
+    async function remove() {
+        if (!window.confirm("Remove this note?")) return;
+        set_saving(true);
+        set_error("");
+        try {
+            const res = await fetch(`${API_BASE}/api/trips/${trip_id}/activities/${activity_id}/note`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ note: null }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Couldn't remove your note.");
+
+            set_saved_note("");
+            set_draft("");
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : "Something went wrong.");
+        } finally {
+            set_saving(false);
+        }
+    }
+
     return (
         <div className={styles.note}>
             <button className={styles.toggle} onClick={() => set_open(o => !o)}>
@@ -59,6 +83,11 @@ export default function ActivityNote({ trip_id, activity_id, initial_note }: Pro
                     />
                     {error && <p className="error">{error}</p>}
                     <div className={styles.actions}>
+                        {saved_note && (
+                            <button onClick={remove} disabled={saving}>
+                                Remove note
+                            </button>
+                        )}
                         <button onClick={() => set_draft(saved_note)} disabled={!changed || saving}>
                             Cancel
                         </button>
