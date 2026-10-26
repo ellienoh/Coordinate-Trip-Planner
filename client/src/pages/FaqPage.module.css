@@ -1,0 +1,41 @@
+.page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 32px 16px;
+}
+
+.search_row {
+    display: flex;
+    gap: 8px;
+    margin: 16px 0 24px;
+}
+
+.search_input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    font: inherit;
+}
+
+.category {
+    margin-bottom: 24px;
+}
+
+.entry {
+    border-bottom: 1px solid var(--panel-hover);
+    padding: 10px 0;
+}
+
+.entry summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.entry p {
+    margin: 8px 0 0;
+    color: var(--text-muted);
+}
+
+.empty {
+    color: var(--text-muted);
+}

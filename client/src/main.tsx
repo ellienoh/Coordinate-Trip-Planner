@@ -28,6 +28,7 @@ import InvitationsPage from './pages/trip/InvitationsPage'
 import AvailabilityPage from './pages/trip/AvailabilityPage'
 import UserSearchPage from './pages/social/UserSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
+import FaqPage from './pages/FaqPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 import OrgLayout from './layouts/OrgLayout'
@@ -47,6 +48,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="invitations" element={<InvitationsPage />} />
           <Route path="friends" index element={<FriendsPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="faq" element={<FaqPage />} />
           <Route path="search" element={<UserSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
         </Route>
