@@ -90,6 +90,9 @@ def list_my_organizations():
 def get_organization(org_id: int):
     organization = db.session.get(Organization, org_id)
 
+    if not organization:
+        return jsonify(error="Organization not found"), 404
+
     return jsonify(
         id=organization.id,
         title=organization.title,
@@ -97,6 +100,11 @@ def get_organization(org_id: int):
         owner_id=organization.owner_id,
         is_archived=organization.is_archived,
         org_type=organization.org_type,
+        owner={"id": organization.owner.id, "username": organization.owner.username},
+        organizers=[
+            {"id": o.id, "username": o.username} for o in organization.organizers
+        ],
+        members=[{"id": m.id, "username": m.username} for m in organization.members],
     ), 200
 
 

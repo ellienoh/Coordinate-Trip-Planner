@@ -30,6 +30,9 @@ import UserSearchPage from './pages/social/UserSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
+import OrgLayout from './layouts/OrgLayout'
+import OrgDetailsPage from './pages/organization/OrgDetailsPage'
+import OrgMembersPage from './pages/organization/OrgMembersPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -56,6 +59,13 @@ createRoot(document.getElementById('root')!).render(
             <Route path="itinerary/new" element={<NewActivityPage />} />
             <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
             <Route path="availability" element={<AvailabilityPage />} />
+          </Route>
+        </Route>
+
+        <Route element={<AppLayout />}>
+          <Route path="orgs/:org_id" element={<OrgLayout />}>
+            <Route index element={<OrgDetailsPage />} />
+            <Route path="members" element={<OrgMembersPage />} />
           </Route>
         </Route>
 

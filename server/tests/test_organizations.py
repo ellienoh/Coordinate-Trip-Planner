@@ -80,14 +80,21 @@ class TestListMyOrganizations:
 
 
 class TestGetOrganization:
-    def test_get_organization_success_owner(self, client, test_organization):
+    def test_get_organization_success_owner(
+        self, client, member_client, test_organization
+    ):
         """GET /api/organizations/<id> returns the organization details."""
+        member_client.post(f"/api/orgs/{test_organization}/join")
+
         res = client.get(f"/api/orgs/{test_organization}")
         assert res.status_code == 200
         data = res.get_json()
         assert data["id"] == test_organization
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
+        assert data["owner"]["username"] == "s7_owner"
+        assert data["organizers"] == []
+        assert [m["username"] for m in data["members"]] == ["s7_member"]
 
     def test_get_organization_success_member(self, member_client, test_organization):
         """GET /api/organizations/<id> returns the organization details for a member."""
@@ -98,6 +105,9 @@ class TestGetOrganization:
         assert data["id"] == test_organization
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
+        assert data["owner"]["username"] == "s7_owner"
+        assert data["organizers"] == []
+        assert [m["username"] for m in data["members"]] == ["s7_member"]
 
     def test_get_organization_logged_out(self, logged_out_client, test_organization):
         """GET /api/organizations/<id> returns 401 if user is not logged in."""

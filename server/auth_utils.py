@@ -93,9 +93,10 @@ def organizor_required(view):
         organization = db.session.get(Organization, org_id)
         if organization is None:
             return jsonify(error="Organization not found"), 404
-        if g.current_user not in organization.organizers:
-            return jsonify(error="Only organizers or owner have permission"), 403
-        if g.current_user.id != organization.owner_id:
+        if (
+            g.current_user not in organization.organizers
+            and g.current_user.id != organization.owner_id
+        ):
             return jsonify(error="Only organizers or owner have permission"), 403
         return view(*args, **kwargs)
 
