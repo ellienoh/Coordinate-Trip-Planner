@@ -7,9 +7,11 @@ from sqlalchemy import or_, select
 
 from auth_utils import login_required
 from extensions import db
-from models import Trip, TripInvitation, TripParticipant, User
+from models import Trip, TripInvitation, TripParticipant, TripSuggestion, User
 
 trips_bp = Blueprint("trips", __name__, url_prefix="/api/trips")
+
+_MAX_SUGGESTION_NOTE = 2000
 
 
 def trip_to_dict(trip: Trip) -> dict:
@@ -23,6 +25,37 @@ def trip_to_dict(trip: Trip) -> dict:
         "participants_can_edit": trip.participants_can_edit,
         "created_at": trip.created_at.isoformat(),
     }
+
+
+def _is_trip_participant(trip_id: int, user_id: int) -> bool:
+    return (
+        db.session.execute(
+            select(TripParticipant).where(
+                TripParticipant.trip_id == trip_id,
+                TripParticipant.user_id == user_id,
+            )
+        ).scalar()
+        is not None
+    )
+
+
+def _has_pending_invitation(trip_id: int, user_id: int) -> bool:
+    return (
+        db.session.execute(
+            select(TripInvitation).where(
+                TripInvitation.trip_id == trip_id,
+                TripInvitation.invitee_id == user_id,
+                TripInvitation.status == "pending",
+            )
+        ).scalar()
+        is not None
+    )
+
+
+def get_user_by_username(username: str) -> User | None:
+    return db.session.execute(
+        select(User).where(User.username == username)
+    ).scalar_one_or_none()
 
 
 @trips_bp.post("")
@@ -87,7 +120,6 @@ def create_trip():
 def list_my_trips():
     """Return the current user's trips, split into current and archived."""
     user_id = g.current_user.id
-    username = g.current_user.username
 
     def serialize(t):
         return dict(
@@ -105,7 +137,7 @@ def list_my_trips():
             .where(
                 or_(
                     Trip.owner_id == user_id,
-                    TripParticipant.username == username,
+                    TripParticipant.user_id == user_id,
                 ),
                 Trip.is_archived.is_(archived),
             )
@@ -120,23 +152,17 @@ def list_my_trips():
 @trips_bp.get("/<int:trip_id>")
 @login_required
 def get_trip(trip_id):
-    """Return a trip by its ID. Accessible to the owner and trip participants."""
+    """Return a trip by its ID. Owner, participants, and pending invitees may read."""
     trip = db.session.get(Trip, trip_id)
     if not trip:
         return jsonify(error="Trip not found"), 404
 
     if g.current_user.id != trip.owner_id:
-        is_participant = (
-            db.session.execute(
-                select(TripParticipant).where(
-                    TripParticipant.trip_id == trip_id,
-                    TripParticipant.username == g.current_user.username,
-                )
-            ).scalar()
-            is not None
-        )
+        is_participant = _is_trip_participant(trip_id, g.current_user.id)
         if not is_participant:
-            return jsonify(error="Permission denied"), 403
+            has_pending_invitation = _has_pending_invitation(trip_id, g.current_user.id)
+            if not has_pending_invitation:
+                return jsonify(error="Permission denied"), 403
 
     return jsonify(
         id=trip.id,
@@ -147,6 +173,7 @@ def get_trip(trip_id):
         participants_can_edit=trip.participants_can_edit,
         created_at=trip.created_at.isoformat(),
         owner_id=trip.owner_id,
+        owner_username=trip.owner.username,
         is_archived=trip.is_archived,
     ), 200
 
@@ -194,8 +221,7 @@ def update_trip(trip_id):
     if trip.start_date > trip.end_date:
         return jsonify(error="start_date cannot be after end_date"), 400
 
-    if budget is not None:
-        trip.budget = budget
+    trip.budget = budget
     trip.participants_can_edit = participants_can_edit
 
     db.session.commit()
@@ -268,39 +294,23 @@ def create_trip_invitation(trip_id):
     if invitee_username == g.current_user.username:
         return jsonify(error="You cannot invite yourself to a trip."), 400
 
-    if (
-        db.session.execute(
-            select(User).where(User.username == invitee_username)
-        ).scalar()
-        is None
-    ):
-        return jsonify(error="No Coordinate user with that username exists"), 404
+    invitee = get_user_by_username(invitee_username)
+    if invitee is None:
+        return (
+            jsonify(error="No user with that name exists"),
+            404,
+        )
 
-    if (
-        db.session.execute(
-            select(TripParticipant).where(
-                TripParticipant.trip_id == trip_id,
-                TripParticipant.username == invitee_username,
-            )
-        ).scalar()
-        is not None
-    ):
+    if _is_trip_participant(trip_id, invitee.id):
         return jsonify(error="This user is already a participant in this trip."), 409
 
-    existing = db.session.execute(
-        select(TripInvitation).where(
-            TripInvitation.trip_id == trip_id,
-            TripInvitation.invitee_username == invitee_username,
-            TripInvitation.status == "pending",
-        )
-    ).scalar()
-    if existing:
+    if _has_pending_invitation(trip_id, invitee.id):
         return (
             jsonify(error="A pending invitation for this user already exists"),
             409,
         )
 
-    invitation = TripInvitation(trip_id=trip_id, invitee_username=invitee_username)
+    invitation = TripInvitation(trip_id=trip_id, invitee_id=invitee.id)
     db.session.add(invitation)
     db.session.commit()
 
@@ -308,7 +318,7 @@ def create_trip_invitation(trip_id):
         jsonify(
             id=invitation.id,
             trip_id=invitation.trip_id,
-            invitee_username=invitation.invitee_username,
+            invitee_username=invitee.username,
             status=invitation.status,
         ),
         201,
@@ -332,10 +342,14 @@ def add_trip_participant(trip_id):
     if not username:
         return jsonify(error="username is required"), 400
 
+    user = get_user_by_username(username)
+    if user is None:
+        return jsonify(error="No user with that name exists"), 404
+
     existing = db.session.execute(
         select(TripParticipant).where(
             TripParticipant.trip_id == trip_id,
-            TripParticipant.username == username,
+            TripParticipant.user_id == user.id,
         )
     ).scalar()
     if existing:
@@ -344,7 +358,7 @@ def add_trip_participant(trip_id):
             409,
         )
 
-    participant = TripParticipant(trip_id=trip_id, username=username)
+    participant = TripParticipant(trip_id=trip_id, user_id=user.id)
     db.session.add(participant)
     db.session.commit()
 
@@ -352,7 +366,7 @@ def add_trip_participant(trip_id):
         jsonify(
             id=participant.id,
             trip_id=participant.trip_id,
-            username=participant.username,
+            username=user.username,
         ),
         201,
     )
@@ -361,23 +375,17 @@ def add_trip_participant(trip_id):
 @trips_bp.get("/<int:trip_id>/participants")
 @login_required
 def get_trip_participants(trip_id):
-    """Return all participants for a trip. Accessible to the owner and participants."""
+    """Return participants for a trip. Owner, participants, and invitees may read."""
     trip = db.session.get(Trip, trip_id)
     if trip is None:
         return jsonify(error="Trip not found"), 404
 
     if g.current_user.id != trip.owner_id:
-        is_participant = (
-            db.session.execute(
-                select(TripParticipant).where(
-                    TripParticipant.trip_id == trip_id,
-                    TripParticipant.username == g.current_user.username,
-                )
-            ).scalar()
-            is not None
-        )
+        is_participant = _is_trip_participant(trip_id, g.current_user.id)
         if not is_participant:
-            return jsonify(error="Permission denied"), 403
+            has_pending_invitation = _has_pending_invitation(trip_id, g.current_user.id)
+            if not has_pending_invitation:
+                return jsonify(error="Permission denied"), 403
 
     rows = (
         db.session.execute(
@@ -387,7 +395,7 @@ def get_trip_participants(trip_id):
         .all()
     )
 
-    return jsonify(participants=[{"username": r.username} for r in rows])
+    return jsonify(participants=[{"username": r.user.username} for r in rows])
 
 
 @trips_bp.delete("/<int:trip_id>/participants/<username>")
@@ -401,10 +409,14 @@ def remove_trip_participant(trip_id, username):
     if g.current_user.id != trip.owner_id:
         return jsonify(error="Permission denied"), 403
 
+    user = get_user_by_username(username)
+    if user is None:
+        return jsonify(error="Participant not found"), 404
+
     participant = db.session.execute(
         select(TripParticipant).where(
             TripParticipant.trip_id == trip_id,
-            TripParticipant.username == username,
+            TripParticipant.user_id == user.id,
         )
     ).scalar()
     if participant is None:
@@ -424,7 +436,7 @@ def list_pending_invitations():
         select(TripInvitation, Trip)
         .join(Trip, Trip.id == TripInvitation.trip_id)
         .where(
-            TripInvitation.invitee_username == g.current_user.username,
+            TripInvitation.invitee_id == g.current_user.id,
             TripInvitation.status == "pending",
         )
     ).all()
@@ -452,7 +464,7 @@ def respond_to_invitation(invitation_id):
     if inv is None:
         return jsonify(error="Invitation not found"), 404
 
-    if inv.invitee_username != g.current_user.username:
+    if inv.invitee_id != g.current_user.id:
         return jsonify(error="Permission denied"), 403
 
     if inv.status != "pending":
@@ -467,19 +479,101 @@ def respond_to_invitation(invitation_id):
     inv.status = new_status
 
     if new_status == "accepted":
-        already_participant = (
-            db.session.execute(
-                select(TripParticipant).where(
-                    TripParticipant.trip_id == inv.trip_id,
-                    TripParticipant.username == g.current_user.username,
-                )
-            ).scalar()
-            is not None
-        )
+        already_participant = _is_trip_participant(inv.trip_id, g.current_user.id)
         if not already_participant:
             db.session.add(
-                TripParticipant(trip_id=inv.trip_id, username=g.current_user.username)
+                TripParticipant(trip_id=inv.trip_id, user_id=g.current_user.id)
             )
 
     db.session.commit()
     return jsonify(status=inv.status)
+
+
+@trips_bp.post("/<int:trip_id>/suggestions")
+@login_required
+def submit_suggestion(trip_id):
+    """Submit a suggested change for a trip.
+
+    Allowed for non-owner participants and users with a pending invitation.
+    Never modifies the trip or its activities directly.
+    """
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id == trip.owner_id:
+        return jsonify(error="Trip owner cannot submit suggestions"), 403
+
+    is_participant = _is_trip_participant(trip_id, g.current_user.id)
+    has_pending_invitation = _has_pending_invitation(trip_id, g.current_user.id)
+
+    if not is_participant and not has_pending_invitation:
+        return jsonify(error="Permission denied"), 403
+
+    data = request.get_json(silent=True) or {}
+    note = data.get("note", "").strip()
+
+    if not note:
+        return jsonify(error="note cannot be empty"), 400
+    if len(note) > _MAX_SUGGESTION_NOTE:
+        return (
+            jsonify(error=f"note cannot exceed {_MAX_SUGGESTION_NOTE} characters"),
+            400,
+        )
+
+    suggestion = TripSuggestion(
+        trip_id=trip_id,
+        user_id=g.current_user.id,
+        note=note,
+    )
+    db.session.add(suggestion)
+    db.session.commit()
+
+    return (
+        jsonify(
+            id=suggestion.id,
+            trip_id=suggestion.trip_id,
+            submitter_username=suggestion.user.username,
+            note=suggestion.note,
+            status=suggestion.status,
+            created_at=suggestion.created_at.isoformat(),
+        ),
+        201,
+    )
+
+
+@trips_bp.get("/<int:trip_id>/suggestions")
+@login_required
+def get_suggestions(trip_id):
+    """Return pending suggestions for a trip. Only the trip owner may call this."""
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id != trip.owner_id:
+        return jsonify(error="Permission denied"), 403
+
+    rows = (
+        db.session.execute(
+            select(TripSuggestion)
+            .where(
+                TripSuggestion.trip_id == trip_id,
+                TripSuggestion.status == "pending",
+            )
+            .order_by(TripSuggestion.created_at)
+        )
+        .scalars()
+        .all()
+    )
+
+    return jsonify(
+        suggestions=[
+            {
+                "id": s.id,
+                "submitter_username": s.user.username,
+                "note": s.note,
+                "created_at": s.created_at.isoformat(),
+            }
+            for s in rows
+        ]
+    )

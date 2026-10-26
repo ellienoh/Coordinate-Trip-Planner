@@ -1,6 +1,12 @@
 """Organization model."""
 
+import sqlalchemy as sa
+
 from extensions import db
+
+ROLE_OWNER = "owner"
+ROLE_ORGANIZER = "organizer"
+ROLE_MEMBER = "member"
 
 
 class Organization(db.Model):
@@ -19,4 +25,60 @@ class Organization(db.Model):
     )
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
     org_type = db.Column(db.String(50), nullable=True)
-    owner = db.relationship("User", back_populates="owned_organizations")
+    owner = db.relationship(
+        "User",
+        secondary="organization_members",
+        primaryjoin="and_(Organization.id == organization_members.c.organization_id, "
+        "organization_members.c.role == 'owner')",
+        viewonly=True,
+        uselist=False,
+    )
+    all_members = db.relationship(
+        "User", secondary="organization_members", back_populates="memberships"
+    )
+    members = db.relationship(
+        "User",
+        secondary="organization_members",
+        primaryjoin="and_(Organization.id == organization_members.c.organization_id, "
+        "organization_members.c.role == 'member')",
+        viewonly=True,
+        order_by="User.username",
+    )
+    organizers = db.relationship(
+        "User",
+        secondary="organization_members",
+        primaryjoin="and_(Organization.id == organization_members.c.organization_id, "
+        "organization_members.c.role == 'organizer')",
+        viewonly=True,
+        order_by="User.username",
+    )
+
+
+member_association_table = db.Table(
+    "organization_members",
+    db.Column(
+        "user_id",
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "organization_id",
+        db.Integer,
+        db.ForeignKey("organizations.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "role", db.String(20), nullable=False, default="member", server_default="member"
+    ),
+    sa.CheckConstraint(
+        f"role IN ('{ROLE_MEMBER}', '{ROLE_ORGANIZER}', '{ROLE_OWNER}')",
+        name="check_role_valid",
+    ),
+    sa.Index(
+        "uq_one_owner_per_organization",
+        "organization_id",
+        unique=True,
+        postgresql_where=sa.text("role = 'owner'"),
+    ),
+)

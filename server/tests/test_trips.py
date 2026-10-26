@@ -384,22 +384,24 @@ class TestUpdateTrip:
         assert res.status_code == 400
         assert res.get_json()["error"] == "start_date cannot be after end_date"
 
-    def test_update_trip_missing_budget(self, client, test_trip):
-        """Trip with a missing budget returns success 201 with budget as None."""
+    def test_update_trip_removed_budget(self, client, test_trip):
+        """Trip with a removed budget returns success 201 with budget as None."""
         res = client.post(
             f"/api/trips/{test_trip}",
             json={
                 "title": "Test Trip",
                 "start_date": "2027-01-01",
                 "end_date": "2027-01-10",
+                "budget": None,
+                "participants_can_edit": True,
             },
         )
         assert res.status_code == 200
         data = res.get_json()
         assert data["budget"] is None
 
-    def test_update_trip_missing_participants_can_edit(self, client, test_trip):
-        """Trip with a missing participants_can_edit returns success 201 with False."""
+    def test_update_trip_toggled_participants_can_edit(self, client, test_trip):
+        """Trip with a toggled participants_can_edit returns success 201 with False."""
         res = client.post(
             f"/api/trips/{test_trip}",
             json={
@@ -407,6 +409,7 @@ class TestUpdateTrip:
                 "start_date": "2027-01-01",
                 "end_date": "2027-01-10",
                 "budget": "1000.00",
+                "participants_can_edit": False,
             },
         )
         assert res.status_code == 200

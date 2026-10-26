@@ -4,29 +4,36 @@ import { BrowserRouter, Routes, Route} from 'react-router'
 import './index.css'
 
 import HomePage from './pages/HomePage'
-import LoginPage from './pages/LoginPage'
-import SignUpPage from './pages/SignUpPage'
-import TripInvitePage from './pages/TripInvitePage'
+import LoginPage from './pages/auth/LoginPage'
+import SignUpPage from './pages/auth/SignUpPage'
+import TripInvitePage from './pages/trip/TripInvitePage'
 import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
-import NewTripPage from './pages/NewTripPage'
-import EditTripPage from './pages/EditTripPage'
-import TripMenuPage from './pages/TripMenuPage'
-import NewOrgPage from './pages/NewOrgPage'
-import EditOrgPage from './pages/EditOrgPage'
-import OrgMenuPage from './pages/OrgMenuPage'
-import FriendsPage from './pages/FriendsPage'
-import ProfilePage from './pages/ProfilePage'
+import NewTripPage from './pages/trip/NewTripPage'
+import EditTripPage from './pages/trip/EditTripPage'
+import TripMenuPage from './pages/trip/TripMenuPage'
+import NewOrgPage from './pages/organization/NewOrgPage'
+import EditOrgPage from './pages/organization/EditOrgPage'
+import OrgMenuPage from './pages/organization/OrgMenuPage'
+import FriendsPage from './pages/social/FriendsPage'
+import ProfilePage from './pages/profile/ProfilePage'
 
 import TripLayout from './layouts/TripLayout'
-import ItineraryTab from './pages/ItinViewPage'
-import TripDetailsTab from './pages/TripDetailsPage'
+import ItineraryTab from './pages/trip/itinerary/ItineraryPage'
+import TripDetailsTab from './pages/trip/TripDetailsPage'
 import LandingPage from './pages/LandingPage'
-import NewActivityPage from './pages/NewActivityPage'
-import EditActivityPage from './pages/EditActivityPage'
-import InvitationsPage from './pages/InvitationsPage'
-import UserSearchPage from './pages/UserSearchPage'
-import UserProfilePage from './pages/UserProfilePage'
+import NewActivityPage from './pages/trip/itinerary/NewActivityPage'
+import EditActivityPage from './pages/trip/itinerary/EditActivityPage'
+import InvitationsPage from './pages/trip/InvitationsPage'
+import AvailabilityPage from './pages/trip/AvailabilityPage'
+import UserSearchPage from './pages/social/UserSearchPage'
+import UserProfilePage from './pages/social/UserProfilePage'
+import FaqPage from './pages/FaqPage'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage'
+import OrgLayout from './layouts/OrgLayout'
+import OrgDetailsPage from './pages/organization/OrgDetailsPage'
+import OrgMembersPage from './pages/organization/OrgMembersPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -41,6 +48,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="invitations" element={<InvitationsPage />} />
           <Route path="friends" index element={<FriendsPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="faq" element={<FaqPage />} />
           <Route path="search" element={<UserSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
         </Route>
@@ -52,12 +60,22 @@ createRoot(document.getElementById('root')!).render(
             <Route path="itinerary" element={<ItineraryTab />} />
             <Route path="itinerary/new" element={<NewActivityPage />} />
             <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
+            <Route path="availability" element={<AvailabilityPage />} />
+          </Route>
+        </Route>
+
+        <Route element={<AppLayout />}>
+          <Route path="orgs/:org_id" element={<OrgLayout />}>
+            <Route index element={<OrgDetailsPage />} />
+            <Route path="members" element={<OrgMembersPage />} />
           </Route>
         </Route>
 
         <Route element={<AuthLayout />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignUpPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
         </Route>
 
         <Route path="trips/:trip_id/invite" element={<TripInvitePage />} />

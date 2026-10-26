@@ -129,10 +129,10 @@ def delete_account():
 
     # Rows on OTHER people's trips that point at this user by username text
     db.session.execute(
-        delete(TripParticipant).where(TripParticipant.username == username)
+        delete(TripParticipant).where(TripParticipant.user_id == user.id)
     )
     db.session.execute(
-        delete(TripInvitation).where(TripInvitation.invitee_username == username)
+        delete(TripInvitation).where(TripInvitation.invitee_id == user.id)
     )
     db.session.execute(
         delete(FriendRequest).where(

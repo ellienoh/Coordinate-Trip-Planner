@@ -5,7 +5,14 @@ from sqlalchemy import delete, select
 
 from app import create_app
 from extensions import db as _db
-from models import Activity, Trip, TripInvitation, TripParticipant, User
+from models import (
+    Activity,
+    Trip,
+    TripAvailability,
+    TripInvitation,
+    TripParticipant,
+    User,
+)
 
 _PARTICIPANT_USERNAME = "s7_participant"
 
@@ -13,6 +20,20 @@ OWNER = {
     "username": "s7_owner",
     "display_name": "S7 Owner",
     "email": "s7owner@coord.test",
+    "password": "TestPass123!",
+}
+
+MEMBER = {
+    "username": "s7_member",
+    "display_name": "S7 Member",
+    "email": "s7_member@coord.test",
+    "password": "TestPass123!",
+}
+
+ORGANIZER = {
+    "username": "s7_organizer",
+    "display_name": "S7 Organizer",
+    "email": "s7_organizer@coord.test",
     "password": "TestPass123!",
 }
 
@@ -25,19 +46,25 @@ def _delete_test_user(app, username):
         ).scalar()
         if user is None:
             return
+
         trip_ids = select(Trip.id).where(Trip.owner_id == user.id)
+
         _db.session.execute(
             delete(TripParticipant).where(TripParticipant.trip_id.in_(trip_ids))
         )
         _db.session.execute(
             delete(TripInvitation).where(TripInvitation.trip_id.in_(trip_ids))
         )
+
         # Also remove invitations where this user is the invitee
         _db.session.execute(
-            delete(TripInvitation).where(TripInvitation.invitee_username == username)
+            delete(TripInvitation).where(TripInvitation.invitee_id == user.id)
         )
         _db.session.execute(
-            delete(TripParticipant).where(TripParticipant.username == username)
+            delete(TripAvailability).where(TripAvailability.user_id == user.id)
+        )
+        _db.session.execute(
+            delete(TripParticipant).where(TripParticipant.user_id == user.id)
         )
         _db.session.execute(delete(Activity).where(Activity.trip_id.in_(trip_ids)))
         _db.session.execute(delete(Trip).where(Trip.owner_id == user.id))
@@ -112,6 +139,17 @@ def test_invitee_user(app):
 
 
 @pytest.fixture()
+def member_client(app):
+    """Member account, created with its own client so the owner stays logged in."""
+    username = "s7_member"
+    _delete_test_user(app, username)
+    c = app.test_client()
+    _signup_test_user(c, username, "s7member@coord.test", "S7 Member")
+    yield c
+    _delete_test_user(app, username)
+
+
+@pytest.fixture()
 def test_trip(client):
     """Create a trip as the logged-in owner. Cleanup happens in `owner`."""
     res = client.post(
@@ -120,6 +158,8 @@ def test_trip(client):
             "title": "Story7 Test Trip",
             "start_date": "2027-01-01",
             "end_date": "2027-01-10",
+            "budget": 1000.00,
+            "participants_can_edit": True,
         },
     )
     assert res.status_code == 201, res.get_json()
@@ -134,6 +174,8 @@ def test_organization(client):
         json={
             "title": "Story7 Test Organization",
             "about": "This is a test organization for Story7.",
+            "members": [{"username": "s7_member", "role": "member"}],
+            "organizers": [{"username": "s7_organizer", "role": "organizer"}],
         },
     )
     assert res.status_code == 201, res.get_json()
@@ -152,6 +194,22 @@ def invitee_client(app):
 
 
 @pytest.fixture()
+def invited_client(app, test_trip, client):
+    """A logged-in client who has a pending invitation to test_trip."""
+    username = "s8_invited"
+    _delete_test_user(app, username)
+    c = app.test_client()
+    _signup_test_user(c, username, "s8invited@coord.test", "S8 Invited")
+    res = client.post(
+        f"/api/trips/{test_trip}/invitations",
+        json={"username": username},
+    )
+    assert res.status_code == 201, res.get_json()
+    yield c, username
+    _delete_test_user(app, username)
+
+
+@pytest.fixture()
 def participant_client(app, test_trip, client):
     """A logged-in user who is a participant (not owner) on the test trip."""
     _delete_test_user(app, _PARTICIPANT_USERNAME)
@@ -162,16 +220,10 @@ def participant_client(app, test_trip, client):
         "s7participant@coord.test",
         "S7 Participant",
     )
-    client.post(
+    res = client.post(
         f"/api/trips/{test_trip}/participants",
         json={"username": _PARTICIPANT_USERNAME},
     )
+    assert res.status_code == 201, res.get_json()
     yield c
-    with app.app_context():
-        _db.session.execute(
-            delete(TripParticipant).where(
-                TripParticipant.username == _PARTICIPANT_USERNAME
-            )
-        )
-        _db.session.commit()
     _delete_test_user(app, _PARTICIPANT_USERNAME)

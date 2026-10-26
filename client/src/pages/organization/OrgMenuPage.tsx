@@ -1,0 +1,146 @@
+import {useEffect, useState} from "react";
+import {useNavigate} from "react-router";
+import { API_BASE } from "@/config";
+import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
+import type { Organization } from "@/types/Organization";
+
+export default function OrgMenuPage() {
+    const navigate = useNavigate();
+    const [currentTab, setCurrentTab] = useState<'active-orgs' | 'archived-orgs'>('active-orgs');
+    const [orgs, set_orgs] = useState<Organization[]>([]);
+    const [loading, set_loading] = useState(true);
+    const [error, set_error] = useState<string | null>(null);
+    const [will_delete, set_will_delete] = useState(false);
+    const [pending_id, set_pending_id] = useState(0);
+
+    useEffect(() => {
+        async function loadOrgs() {
+            try {
+                const res = await fetch(`${API_BASE}/api/orgs`, { credentials: "include" });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Could not load organizations.');
+                if (currentTab === 'active-orgs') {
+                    set_orgs(data.active);
+                } else {
+                    set_orgs(data.archived);
+                }
+            } catch (err) {
+                set_error(err instanceof Error ? err.message : 'Something went wrong.');
+            } finally {
+                set_loading(false);
+            }
+        }
+        loadOrgs();
+    }, [currentTab]);
+
+    async function handleToggleArchiveOrg(orgId: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/archive`, { method: 'POST', credentials: "include" });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not archive organization.');
+            if (data.success) {
+                set_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
+            } else {
+                set_error(data.error || 'Could not archive organization.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+
+    async function handleDeleteOrg(orgId: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}`, { method: 'DELETE', credentials: "include" });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not delete organization.');
+            if (data.success) {
+                set_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
+            } else {
+                set_error(data.error || 'Could not delete organization.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+    
+    return (
+
+        <div className="org-menu-page">
+            <h1 className="org-menu-title">Organizations</h1>
+            
+            {!error && !loading && (
+                <div className="org-menu-controls">
+                    <button className="create-new-org-button" onClick={() => navigate("/new-org")}>
+                        Create a new organization!
+                    </button>
+
+                    <div className="org-dropdowns">
+                        {/* TODO: add sorting in future
+                        <div className="org-sort-controls">
+                            <label htmlFor="sort-order-selector" className="sort-order-label">Sort By:</label>
+                            <select
+                                className="sort-order-selector"
+                                id="sort-order-selector"
+                                value={sortOrder}
+                                onChange={(e) => setSortOrder(e.target.value as 'start_date' | 'alphabetical')}
+                            >
+                                <option value="start_date">Start Date</option>
+                                <option value="alphabetical">Alphabetically</option>
+                            </select>
+                        </div> */}
+                        <div className="org-tab-controls">
+                            <label htmlFor="org-tab-selector" className="org-tab-label">View:</label>
+                            <select 
+                                className="org-tab-selector" 
+                                id="org-tab-selector"
+                                value={currentTab} 
+                                onChange={(e) => setCurrentTab(e.target.value as 'active-orgs' | 'archived-orgs')}
+                            >
+                                <option value="active-orgs">Active Orgs</option>
+                                <option value="archived-orgs">Archived Orgs</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {loading && <p className="org-menu-loading">Loading...</p>}
+            {error && <p className="org-menu-error">{error === "Authentication required" ? "Log in to view your organizations." : error}</p>}
+            {!loading && !error && orgs.length === 0 && <p className="org-menu-empty">
+                {currentTab === 'active-orgs' ? 'No active organizations.' : 'No archived organizations.'}
+            </p>}
+
+            <div className="org-list">
+                {orgs.map((item) => (
+                    <div key={item.id} className="org-item">
+                        <div className="org-item-details">
+                            <div className="org-title-container">
+                                <h2 className="org-title">{item.title}</h2>
+                                <h2 className="org-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+                            </div>
+                            <p className="org-about">{item.about}</p>
+                        </div>
+                        <div className="org-item-actions">
+                            <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}`); }}>
+                                View More
+                            </button>
+                            <button className="archive-button" onClick={() => {handleToggleArchiveOrg(item.id); }}>
+                                {item.is_archived ? 'Unarchive' : 'Archive'}
+                            </button>
+                            <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                ))}
+            </div>
+            <ConfirmDeleteModal
+                will_delete={will_delete}
+                object="organization"
+                saving={false}
+                on_no={() => set_will_delete(false)}
+                on_yes={() => {handleDeleteOrg(pending_id); set_will_delete(false);}}
+            />
+        </div>
+    );
+}

@@ -1,14 +1,17 @@
-"""Authentication routes: signup, login, logout, and current user."""
+"""Authentication routes: signup, login, logout, current user, and password reset."""
 
+import os
 import re
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, session
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db
 from models import User
+from utils.email_sender import send_email
+from utils.reset_token import make_reset_token, verify_reset_token
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -128,3 +131,83 @@ def me():
         session.clear()
         return jsonify(error="Not logged in."), 401
     return jsonify(user_to_dict(user)), 200
+
+
+_RESET_GENERIC = "If that email is registered, a reset link has been sent."
+
+
+@auth_bp.post("/forgot-password")
+def forgot_password():
+    """Send a password-reset email if the address matches an account.
+
+    Always returns the same response to prevent user enumeration.
+    """
+    data = request.get_json(silent=True) or {}
+    email = _clean(data.get("email")).lower()
+
+    if email:
+        user = db.session.execute(select(User).where(User.email == email)).scalar()
+        if user is not None:
+            token = make_reset_token(user)
+            frontend_base = os.environ.get("FRONTEND_BASE_URL", "http://localhost:5173")
+            reset_link = f"{frontend_base}/reset-password?token={token}"
+            body = (
+                f"Hi {user.display_name},\n\n"
+                "You requested a password reset"
+                " for your Coordinate account.\n\n"
+                "Click the link below to set a"
+                " new password (valid for 1 hour):\n"
+                f"{reset_link}\n\n"
+                "If you did not request this,"
+                " you can safely ignore this email.\n"
+            )
+            try:
+                send_email(
+                    to_address=user.email,
+                    subject="Reset your Coordinate password",
+                    body=body,
+                )
+            except Exception:
+                current_app.logger.exception(
+                    "Password-reset email could not be sent (user: %s)", user.username
+                )
+
+    return jsonify(message=_RESET_GENERIC), 200
+
+
+@auth_bp.post("/reset-password")
+def reset_password():
+    """Apply a password reset using a signed token.
+
+    Rejects invalid, expired, tampered, and previously-used tokens.
+    """
+    data = request.get_json(silent=True) or {}
+    token = data.get("token") if isinstance(data, dict) else None
+    password = data.get("password") if isinstance(data, dict) else None
+
+    if not isinstance(token, str) or not token:
+        return jsonify(error="Reset token is required."), 400
+    if not isinstance(password, str):
+        password = ""
+    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+        return (
+            jsonify(
+                error=f"Password must be {MIN_PASSWORD_LENGTH}-"
+                f"{MAX_PASSWORD_LENGTH} characters."
+            ),
+            400,
+        )
+
+    payload = verify_reset_token(token)
+    if payload is None:
+        return jsonify(error="This reset link is invalid or has expired."), 400
+
+    user = db.session.get(User, payload["id"])
+    if user is None or payload["h"] != user.pswd_hash[-12:]:
+        return jsonify(
+            error="This reset link is invalid or has already been used."
+        ), 400
+
+    user.pswd_hash = generate_password_hash(password)
+    db.session.commit()
+    return jsonify(message="Your password has been updated. You can now log in."), 200

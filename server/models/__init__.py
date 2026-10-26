@@ -5,8 +5,10 @@ from models.friend_request import FriendRequest
 from models.organization import Organization
 from models.profile_picture import ProfilePicture
 from models.trip import Trip
+from models.trip_availability import TripAvailability
 from models.trip_invitation import TripInvitation
 from models.trip_participant import TripParticipant
+from models.trip_suggestion import TripSuggestion
 from models.user import User
 from models.wishlist_item import WishlistItem
 
@@ -16,8 +18,10 @@ __all__ = [
     "Organization",
     "ProfilePicture",
     "Trip",
+    "TripAvailability",
     "TripInvitation",
     "TripParticipant",
+    "TripSuggestion",
     "User",
     "WishlistItem",
 ]
