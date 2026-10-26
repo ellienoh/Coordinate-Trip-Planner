@@ -131,16 +131,28 @@ export default function TripDetailsPage() {
         }
     }
 
-    async function handle_toggle_edit(username: string, can_edit: boolean) {
+    async function handle_toggle_edit(username: string, new_value: boolean) {
         const set_flag = (value: boolean) =>
             set_participants(prev => prev.map(p => p.username === username ? { ...p, can_edit: value } : p))
 
-        set_flag(can_edit)
+        set_flag(new_value)
         set_pending_toggles(prev => new Set(prev).add(username))
         try {
-            //PATCH method
+            const res = await fetch(
+                `${API_BASE}/api/trips/${trip_id}/participants/${encodeURIComponent(username)}`,
+                {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ can_edit:new_value }),
+                }
+            )
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}))
+                throw new Error(data.error || 'Failed to update permission.')
+            }
         } catch (e) {
-            set_flag(!can_edit)
+            set_flag(!new_value)
             set_error(e instanceof Error ? e.message : 'Failed to update permission.')
         } finally {
             set_pending_toggles(prev => {
