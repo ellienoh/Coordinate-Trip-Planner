@@ -3,7 +3,8 @@
 from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.orm import selectinload
 
 from auth_utils import login_required
 from extensions import db
@@ -102,6 +103,15 @@ def list_my_trips():
     """Return the current user's trips, split into current and archived."""
     user_id = g.current_user.id
 
+    is_member = (
+        select(TripParticipant.id)
+        .where(
+            TripParticipant.trip_id == Trip.id,
+            TripParticipant.user_id == user_id,
+        )
+        .exists()
+    )
+
     def serialize(t):
         return dict(
             id=t.id,
@@ -109,12 +119,18 @@ def list_my_trips():
             start_date=t.start_date.isoformat(),
             end_date=t.end_date.isoformat(),
             is_archived=t.is_archived,
+            is_owner=t.owner == user_id,
+            owner_username=t.owner.username,
         )
 
     def fetch(archived):
         rows = db.session.execute(
             select(Trip)
-            .where(Trip.owner_id == user_id, Trip.is_archived.is_(archived))
+            .where(
+                or_(Trip.owner_id == user_id, is_member),
+                Trip.is_archived.is_(archived),
+            )
+            .options(selectinload(Trip.owner))
             .order_by(Trip.start_date)
         ).scalars()
         return [serialize(t) for t in rows]
