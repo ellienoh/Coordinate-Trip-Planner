@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router'
 import { API_BASE } from '@/config'
+import ParticipantsList, { type Participant } from '@/components/ParticipantsList'
 
 type TripInfo = {
     id: number
@@ -11,10 +12,6 @@ type TripInfo = {
     participants_can_edit: boolean
     owner_id: number
     owner_username: string
-}
-
-type Participant = {
-    username: string
 }
 
 type CurrentUser = {
@@ -64,6 +61,9 @@ export default function TripDetailsPage() {
     const [suggest_submitting, set_suggest_submitting] = useState(false)
     const [suggest_error, set_suggest_error] = useState('')
     const [suggest_success, set_suggest_success] = useState(false)
+
+    // Edit toggle state
+    const [pending_toggles, set_pending_toggles] = useState<Set<string>>(new Set())
 
     useEffect(() => {
         Promise.all([
@@ -128,6 +128,26 @@ export default function TripDetailsPage() {
         } else {
             const data = await res.json()
             set_error(data.error || 'Failed to remove participant.')
+        }
+    }
+
+    async function handle_toggle_edit(username: string, can_edit: boolean) {
+        const set_flag = (value: boolean) =>
+            set_participants(prev => prev.map(p => p.username === username ? { ...p, can_edit: value } : p))
+
+        set_flag(can_edit)
+        set_pending_toggles(prev => new Set(prev).add(username))
+        try {
+            //PATCH method
+        } catch (e) {
+            set_flag(!can_edit)
+            set_error(e instanceof Error ? e.message : 'Failed to update permission.')
+        } finally {
+            set_pending_toggles(prev => {
+                const next = new Set(prev)
+                next.delete(username)
+                return next
+            })
         }
     }
 
@@ -359,28 +379,16 @@ export default function TripDetailsPage() {
 
             <h2>Participants</h2>
 
-            <ul className="participant-list">
-                {trip && (
-                    <li key="__owner__" className="participant-item">
-                        <span>{trip.owner_username}</span>
-                        <span className="participant-role-badge">Owner</span>
-                    </li>
-                )}
-                {participants.map(p => (
-                    <li key={p.username} className="participant-item">
-                        <span>{p.username}</span>
-                        {is_owner && (
-                            <button
-                                className="remove-participant-button"
-                                onClick={() => handle_remove(p.username)}
-                                aria-label={`Remove ${p.username} from trip`}
-                            >
-                                Remove
-                            </button>
-                        )}
-                    </li>
-                ))}
-            </ul>
+            {trip && (
+                <ParticipantsList
+                    owner_username={trip.owner_username}
+                    participants={participants}
+                    is_owner={is_owner}
+                    pending_usernames={pending_toggles}
+                    on_remove={handle_remove}
+                    on_toggle_edit={handle_toggle_edit}
+                />
+            )}
         </div>
     )
 }
