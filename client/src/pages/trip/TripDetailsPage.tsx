@@ -12,6 +12,8 @@ type TripInfo = {
     participants_can_edit: boolean
     owner_id: number
     owner_username: string
+    is_owner: boolean
+    can_edit: boolean
 }
 
 type CurrentUser = {
@@ -104,18 +106,18 @@ export default function TripDetailsPage() {
             .finally(() => set_loading(false))
     }, [trip_id])
 
-    const is_owner_derived =
-        trip !== null && current_user !== null && trip.owner_id === current_user.id
+    const is_owner = trip?.is_owner ?? false
+    const can_edit = trip?.can_edit ?? false
 
     useEffect(() => {
-        if (!is_owner_derived) return
+        if (!is_owner) return
         set_suggestions_loading(true)
         fetch(`${API_BASE}/api/trips/${trip_id}/suggestions`, { credentials: 'include' })
             .then(res => res.ok ? res.json() : Promise.reject())
             .then(data => set_suggestions((data as { suggestions: Suggestion[] }).suggestions))
             .catch(() => set_suggestions_error('Failed to load suggestions.'))
             .finally(() => set_suggestions_loading(false))
-    }, [is_owner_derived, trip_id])
+    }, [is_owner, trip_id])
 
     async function handle_remove(username: string) {
         if (!window.confirm(`Remove ${username} from this trip?`)) return
@@ -229,7 +231,6 @@ export default function TripDetailsPage() {
         }
     }
 
-    const is_owner = is_owner_derived
     const is_participant =
         current_user !== null && participants.some(p => p.username === current_user.username)
     const show_invitation_banner = pending_invitation_id !== null && !is_owner && !is_participant
@@ -270,7 +271,7 @@ export default function TripDetailsPage() {
             {trip && (
                 <div className="trip-info">
                     <h1>{trip.title}</h1>
-                    {is_owner && (
+                    {can_edit && (
                     <button className="edit-trip-button" onClick={() => navigate(`/trips/${trip.id}/edit-trip`)}>
                         Edit Trip
                     </button>
