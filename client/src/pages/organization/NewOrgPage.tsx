@@ -7,6 +7,8 @@ export default function NewOrgPage() {
     const [title, set_title] = useState('');
     const [about, set_about] = useState('');
     const [org_type, set_org_type] = useState('');
+    const [is_public, set_is_public] = useState(false);
+    const [member_limit, set_member_limit] = useState<number | null>(null);
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
 
@@ -105,6 +107,16 @@ export default function NewOrgPage() {
                                 <option value="School">School</option>
                                 <option value="Club">Club</option>
                             </select>
+                        </div>
+                        <div className="section">
+                            <label htmlFor="new-org-public-checkbox" className="input-label">Make public</label>
+                            <input
+                                id="new-org-public-checkbox"
+                                className="public-checkbox"
+                                type="checkbox"
+                                checked={is_public}
+                                onChange={(e) => set_is_public(e.target.checked)}
+                            />
                         </div>
 
                         {error && <p className="error section">{error}</p>}

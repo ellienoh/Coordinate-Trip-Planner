@@ -46,6 +46,12 @@ class User(db.Model):
         back_populates="members",
     )
 
+    org_join_requests = db.relationship(
+        "Organization",
+        secondary="organization_join_requests",
+        back_populates="join_requests",
+    )
+
     owned_trips = db.relationship(
         "Trip", back_populates="owner", cascade="all, delete-orphan"
     )

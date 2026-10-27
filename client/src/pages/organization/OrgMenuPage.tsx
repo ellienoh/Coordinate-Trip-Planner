@@ -16,7 +16,7 @@ export default function OrgMenuPage() {
     useEffect(() => {
         async function loadOrgs() {
             try {
-                const res = await fetch(`${API_BASE}/api/orgs`);
+                const res = await fetch(`${API_BASE}/api/orgs/my_orgs`);
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not load organizations.');
                 if (currentTab === 'active-orgs') {

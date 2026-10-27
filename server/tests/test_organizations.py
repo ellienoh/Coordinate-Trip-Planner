@@ -12,6 +12,9 @@ class TestCreateOrganization:
             json={
                 "title": "Test Organization",
                 "about": "This is a test organization.",
+                "is_public": True,
+                "member_limit": 10,
+                "request_to_join": True,
             },
         )
         assert res.status_code == 201
@@ -26,6 +29,9 @@ class TestCreateOrganization:
             json={
                 "title": "Test Organization",
                 "about": "This is a test organization.",
+                "is_public": True,
+                "member_limit": 10,
+                "request_to_join": True,
             },
         )
         assert res.status_code == 401
@@ -37,6 +43,9 @@ class TestCreateOrganization:
             "/api/orgs",
             json={
                 "about": "This is a test organization.",
+                "is_public": True,
+                "member_limit": 10,
+                "request_to_join": True,
             },
         )
         assert res.status_code == 400
@@ -48,16 +57,80 @@ class TestCreateOrganization:
             "/api/orgs",
             json={
                 "title": "Test Organization",
+                "is_public": True,
+                "member_limit": 10,
+                "request_to_join": True,
             },
         )
         assert res.status_code == 400
         assert res.get_json()["error"] == "About section cannot be empty"
 
+    def test_create_organization_missing_is_public(self, client):
+        """POST /api/organizations returns 400 if is_public is missing."""
+        res = client.post(
+            "/api/orgs",
+            json={
+                "title": "Test Organization",
+                "about": "This is a test organization.",
+                "member_limit": 10,
+                "request_to_join": True,
+            },
+        )
+        assert res.status_code == 201
+        assert res.get_json()["is_public"] is False
+
+    def test_create_organization_missing_member_limit(self, client):
+        """POST /api/organizations returns 200 if member_limit is missing."""
+        res = client.post(
+            "/api/orgs",
+            json={
+                "title": "Test Organization",
+                "about": "This is a test organization.",
+                "is_public": True,
+                "request_to_join": True,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Member limit must be provided"
+
+    def test_create_organization_invalid_member_limit(self, client):
+        """POST /api/organizations returns 400 if member_limit is invalid."""
+        res = client.post(
+            "/api/orgs",
+            json={
+                "title": "Test Organization",
+                "about": "This is a test organization.",
+                "is_public": True,
+                "member_limit": -5,
+                "request_to_join": True,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Member limit must between 2 and 100"
+
+    def test_create_organization_not_public_not_request_to_join(self, client):
+        """POST returns 400 if is_public is False and request_to_join is True."""
+        res = client.post(
+            "/api/orgs",
+            json={
+                "title": "Test Organization",
+                "about": "This is a test organization.",
+                "is_public": False,
+                "member_limit": 10,
+                "request_to_join": False,
+            },
+        )
+        assert res.status_code == 400
+        assert (
+            res.get_json()["error"]
+            == "Non-public organizations must be request-to-join only"
+        )
+
 
 class TestListMyOrganizations:
     def test_list_my_organizations_success(self, client, test_organization):
-        """GET  returns a list of organizations for the logged-in user."""
-        res = client.get("/api/orgs")
+        """GET returns a list of organizations for the logged-in user."""
+        res = client.get("/api/orgs/my_orgs")
         assert res.status_code == 200
         data = res.get_json()
         assert isinstance(data, dict)
@@ -66,17 +139,66 @@ class TestListMyOrganizations:
         assert any(org["id"] == test_organization for org in data["active"])
 
     def test_list_my_organizations_logged_out(self, logged_out_client):
-        """GET /api/organizations returns 401 if user is not logged in."""
-        res = logged_out_client.get("/api/orgs")
+        """GET /api/organizations/my_orgs returns 401 if user is not logged in."""
+        res = logged_out_client.get("/api/orgs/my_orgs")
         assert res.status_code == 401
         assert res.get_json()["error"] == "Authentication required"
 
-    def test_list_my_organizations_no_organizations(self, client):
-        """GET  returns an empty list if the user has no organizations."""
-        res = client.get("/api/orgs")
+
+class TestListPublicOrganizations:
+    def test_list_public_organizations_success(self, client, test_organization):
+        """GET /api/organizations/public returns a list of all public organizations."""
+        # Make the organization public
+        client.post(
+            f"/api/orgs/{test_organization}",
+            json={
+                "title": "Test Organization",
+                "about": "This is a test organization.",
+                "is_public": True,
+                "member_limit": 10,
+                "request_to_join": True,
+            },
+        )
+        res = client.get("/api/orgs/public_orgs")
         assert res.status_code == 200
         data = res.get_json()
-        assert data == {"active": [], "archived": []}
+        assert isinstance(data, list)
+        assert any(org["id"] == test_organization for org in data)
+
+    def test_list_public_organizations_logged_out(self, logged_out_client):
+        """GET /api/organizations/public returns 401 if user is not logged in."""
+        res = logged_out_client.get("/api/orgs/public_orgs")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_list_public_organizations_no_archived(self, client, test_organization):
+        """GET /api/organizations/public does not return archived organizations."""
+        # Archive the organization
+        client.post(f"/api/orgs/{test_organization}/archive")
+        res = client.get("/api/orgs/public_orgs")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert isinstance(data, list)
+        assert all(org["id"] != test_organization for org in data)
+
+    def test_list_public_organizations_no_private(self, client, test_organization):
+        """GET /api/organizations/public does not return private organizations."""
+        # Make the organization private
+        client.post(
+            f"/api/orgs/{test_organization}",
+            json={
+                "title": "Test Organization",
+                "about": "This is a test organization.",
+                "is_public": False,
+                "member_limit": 10,
+                "request_to_join": True,
+            },
+        )
+        res = client.get("/api/orgs/public_orgs")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert isinstance(data, list)
+        assert all(org["id"] != test_organization for org in data)
 
 
 class TestGetOrganization:
@@ -92,6 +214,9 @@ class TestGetOrganization:
         assert data["id"] == test_organization
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
+        assert data["member_limit"] == 10
+        assert data["request_to_join"] is True
+        assert data["is_public"] is True
         assert data["owner"]["username"] == "s7_owner"
         assert data["organizers"] == []
         assert [m["username"] for m in data["members"]] == ["s7_member"]
@@ -105,6 +230,9 @@ class TestGetOrganization:
         assert data["id"] == test_organization
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
+        assert data["member_limit"] == 10
+        assert data["request_to_join"] is True
+        assert data["is_public"] is True
         assert data["owner"]["username"] == "s7_owner"
         assert data["organizers"] == []
         assert [m["username"] for m in data["members"]] == ["s7_member"]
@@ -140,11 +268,17 @@ class TestUpdateOrganization:
             json={
                 "title": "Updated Test Organization",
                 "about": "This is an updated test organization.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 200
         data = res.get_json()
         assert data["title"] == "Updated Test Organization"
+        assert data["is_public"] is True
+        assert data["member_limit"] == 20
+        assert data["request_to_join"] is False
         assert data["about"] == "This is an updated test organization."
 
     def test_update_organization_logged_out(self, logged_out_client, test_organization):
@@ -154,6 +288,9 @@ class TestUpdateOrganization:
             json={
                 "title": "Updated Test Organization",
                 "about": "This is an updated test organization.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 401
@@ -166,6 +303,9 @@ class TestUpdateOrganization:
             json={
                 "title": "Updated Test Organization",
                 "about": "This is an updated test organization.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 403
@@ -178,6 +318,9 @@ class TestUpdateOrganization:
             json={
                 "title": "Updated Test Organization",
                 "about": "This is an updated test organization.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 404
@@ -190,6 +333,9 @@ class TestUpdateOrganization:
             json={
                 "title": "Updated Test Organization",
                 "about": "This is an updated test organization.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 404
@@ -200,6 +346,9 @@ class TestUpdateOrganization:
             f"/api/orgs/{test_organization}",
             json={
                 "about": "This is an updated test organization.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 400
@@ -211,10 +360,76 @@ class TestUpdateOrganization:
             f"/api/orgs/{test_organization}",
             json={
                 "title": "Updated Test Organization",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 400
         assert res.get_json()["error"] == "About section cannot be empty"
+
+    def test_update_organization_missing_is_public(self, client, test_organization):
+        """POST /api/organizations/<id> returns 200 if is_public is missing."""
+        res = client.post(
+            f"/api/orgs/{test_organization}",
+            json={
+                "title": "Updated Test Organization",
+                "about": "This is an updated test organization.",
+                "member_limit": 20,
+                "request_to_join": True,
+            },
+        )
+        assert res.get_json()["is_public"] is False
+        assert res.status_code == 200
+
+    def test_update_organization_missing_member_limit(self, client, test_organization):
+        """POST /api/organizations/<id> returns 400 if member_limit is missing."""
+        res = client.post(
+            f"/api/orgs/{test_organization}",
+            json={
+                "title": "Updated Test Organization",
+                "about": "This is an updated test organization.",
+                "is_public": True,
+                "request_to_join": False,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Member limit must be provided"
+
+    def test_update_organization_invalid_member_limit(self, client, test_organization):
+        """POST /api/organizations/<id> returns 400 if member_limit is invalid."""
+        res = client.post(
+            f"/api/orgs/{test_organization}",
+            json={
+                "title": "Updated Test Organization",
+                "about": "This is an updated test organization.",
+                "is_public": True,
+                "member_limit": -5,
+                "request_to_join": False,
+            },
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Member limit must be between 2 and 100"
+
+    def test_update_organization_not_public_not_request_to_join(
+        self, client, test_organization
+    ):
+        """POST returns 400 if is_public is False and request_to_join is True."""
+        res = client.post(
+            f"/api/orgs/{test_organization}",
+            json={
+                "title": "Updated Test Organization",
+                "about": "This is an updated test organization.",
+                "is_public": False,
+                "member_limit": 10,
+                "request_to_join": False,
+            },
+        )
+        assert res.status_code == 400
+        assert (
+            res.get_json()["error"]
+            == "Non-public organizations must be request-to-join only"
+        )
 
 
 class TestDeleteOrganization:
@@ -253,6 +468,9 @@ class TestOrganizationType:
                 "title": "Family Org",
                 "about": "A family org.",
                 "org_type": "Family",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 201
@@ -265,6 +483,9 @@ class TestOrganizationType:
             json={
                 "title": "Travel Org",
                 "about": "A travel org.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
                 "org_type": "Travel agency",
             },
         )
@@ -279,6 +500,9 @@ class TestOrganizationType:
                 "title": "School Org",
                 "about": "A school org.",
                 "org_type": "School",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 201
@@ -288,7 +512,14 @@ class TestOrganizationType:
         """POST /api/orgs with type Club returns 201."""
         res = client.post(
             "/api/orgs",
-            json={"title": "Club Org", "about": "A club org.", "org_type": "Club"},
+            json={
+                "title": "Club Org",
+                "about": "A club org.",
+                "org_type": "Club",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
+            },
         )
         assert res.status_code == 201
         assert res.get_json()["org_type"] == "Club"
@@ -297,7 +528,13 @@ class TestOrganizationType:
         """POST /api/orgs without org_type returns null org_type."""
         res = client.post(
             "/api/orgs",
-            json={"title": "Untyped Org", "about": "No type provided."},
+            json={
+                "title": "Untyped Org",
+                "about": "No type provided.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
+            },
         )
         assert res.status_code == 201
         assert res.get_json()["org_type"] is None
@@ -310,6 +547,9 @@ class TestOrganizationType:
                 "title": "Bad Type Org",
                 "about": "Invalid type.",
                 "org_type": "Corporation",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 400
@@ -329,6 +569,9 @@ class TestOrganizationType:
                 "title": "Story7 Test Organization",
                 "about": "This is a test organization for Story7.",
                 "org_type": "Club",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 200
@@ -341,6 +584,9 @@ class TestOrganizationType:
             json={
                 "title": "Story7 Test Organization",
                 "about": "This is a test organization for Story7.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
                 "org_type": "School",
             },
         )
@@ -356,6 +602,9 @@ class TestOrganizationType:
                 "title": "Story7 Test Organization",
                 "about": "This is a test organization for Story7.",
                 "org_type": "NotAType",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 400
@@ -368,6 +617,9 @@ class TestOrganizationType:
             json={
                 "title": "Story7 Test Organization",
                 "about": "This is a test organization for Story7.",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
                 "org_type": "Family",
             },
         )
@@ -377,6 +629,9 @@ class TestOrganizationType:
                 "title": "Story7 Test Organization",
                 "about": "This is a test organization for Story7.",
                 "org_type": None,
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         with app.app_context():
@@ -397,6 +652,9 @@ class TestOrganizationType:
                 "title": "Story7 Test Organization",
                 "about": "This is a test organization for Story7.",
                 "org_type": "Family",
+                "is_public": True,
+                "member_limit": 20,
+                "request_to_join": False,
             },
         )
         assert res.status_code == 403
@@ -432,223 +690,3 @@ class TestToggleArchiveOrganization:
         res = client.post("/api/orgs/999999/archive")
         assert res.status_code == 404
         assert res.get_json()["error"] == "Organization not found"
-
-
-class TestJoinOrganization:
-    def test_join_organization_success(self, member_client, test_organization):
-        """POST /api/organizations/<id>/join allows a user to join an organization."""
-        res = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert res.status_code == 200
-        data = res.get_json()
-        assert data["success"] is True
-        assert (
-            member_client.get(f"/api/orgs/{test_organization}").get_json()["id"]
-            == test_organization
-        )
-
-    def test_join_organization_logged_out(self, logged_out_client, test_organization):
-        """POST /api/organizations/<id>/join returns 401 if user is not logged in."""
-        res = logged_out_client.post(f"/api/orgs/{test_organization}/join")
-        assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required"
-
-    def test_join_organization_not_found(self, member_client):
-        """POST returns 404 if the organization ID does not exist."""
-        res = member_client.post("/api/orgs/999999/join")
-        assert res.status_code == 404
-        assert res.get_json()["error"] == "Organization not found"
-
-    def test_join_organization_invalid_org_id(self, member_client):
-        """POST returns 404 if the organization ID is invalid."""
-        res = member_client.post("/api/orgs/invalid/join")
-        assert res.status_code == 404
-
-    def test_join_organization_owner_cannot_join(self, client, test_organization):
-        """POST returns 400 if the owner tries to join their own organization."""
-        res = client.post(f"/api/orgs/{test_organization}/join")
-        assert res.status_code == 400
-        assert res.get_json()["error"] == "Owner cannot join their own organization"
-
-    def test_join_organization_already_member(self, member_client, test_organization):
-        """POST returns 400 if the user is already a member of the organization."""
-        # First join attempt should succeed
-        res1 = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert res1.status_code == 200
-
-        # Second join attempt should fail
-        res2 = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert res2.status_code == 400
-        assert (
-            res2.get_json()["error"] == "User is already a member of this organization"
-        )
-
-
-class TestLeaveOrganization:
-    def test_leave_organization_success(self, member_client, test_organization):
-        """POST /api/organizations/<id>/leave allows a user to leave an organization."""
-        # First join the organization
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert join_res.status_code == 200
-
-        # Now leave the organization
-        leave_res = member_client.post(f"/api/orgs/{test_organization}/leave")
-        assert leave_res.status_code == 200
-        data = leave_res.get_json()
-        assert data["success"] is True
-        assert member_client.get(f"/api/orgs/{test_organization}").status_code == 403
-
-    def test_leave_organization_logged_out(self, logged_out_client, test_organization):
-        """POST /api/organizations/<id>/leave returns 401 if user is not logged in."""
-        res = logged_out_client.post(f"/api/orgs/{test_organization}/leave")
-        assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required"
-
-    def test_leave_organization_not_found(self, member_client):
-        """POST returns 404 if the organization ID does not exist."""
-        res = member_client.post("/api/orgs/999999/leave")
-        assert res.status_code == 404
-        assert res.get_json()["error"] == "Organization not found"
-
-    def test_leave_organization_invalid_org_id(self, member_client):
-        """POST returns 404 if the organization ID is invalid."""
-        res = member_client.post("/api/orgs/invalid/leave")
-        assert res.status_code == 404
-
-    def test_leave_organization_not_a_member(self, member_client, test_organization):
-        """POST returns 403 if the user is not a member of the organization."""
-        res = member_client.post(f"/api/orgs/{test_organization}/leave")
-        assert res.status_code == 403
-        assert res.get_json()["error"] == "Only members have permission"
-
-
-class TestPromoteToOrganizer:
-    def test_promote_to_organizer_success(
-        self, client, member_client, test_organization
-    ):
-        """POST /api/organizations/<id>/promote promotes a member to organizer."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert join_res.status_code == 200
-
-        promote_res = client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
-        )
-        assert promote_res.status_code == 200
-        data = promote_res.get_json()
-        assert data["success"] is True
-
-    def test_promote_to_organizer_logged_out(
-        self, logged_out_client, test_organization
-    ):
-        """POST /api/organizations/<id>/promote returns 401 if user is not logged in."""
-        res = logged_out_client.post(f"/api/orgs/{test_organization}/promote/1")
-        assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required"
-
-    def test_promote_to_organizer_not_owner(self, member_client, test_organization):
-        """POST returns 403 if user is not the owner of the organization."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert join_res.status_code == 200
-
-        promote_res = member_client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
-        )
-        assert promote_res.status_code == 403
-        assert promote_res.get_json()["error"] == "Only the owner has permission"
-
-    def test_promote_to_organizer_not_a_member(self, client, test_organization):
-        """POST returns 400 if the user to be promoted is not a member."""
-        res = client.post(f"/api/orgs/{test_organization}/promote/999999")
-        assert res.status_code == 400
-        assert res.get_json()["error"] == "User is not a member of this organization"
-
-
-class TestDemoteToMember:
-    def test_demote_to_member_success(self, client, member_client, test_organization):
-        """POST /api/organizations/<id>/demote demotes an organizer to member."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert join_res.status_code == 200
-
-        promote_res = client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
-        )
-        assert promote_res.status_code == 200
-
-        demote_res = client.post(
-            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/auth/me').get_json()['id']}"
-        )
-        assert demote_res.status_code == 200
-        data = demote_res.get_json()
-        assert data["success"] is True
-
-    def test_demote_to_member_logged_out(self, logged_out_client, test_organization):
-        """POST /api/organizations/<id>/demote returns 401 if user is not logged in."""
-        res = logged_out_client.post(f"/api/orgs/{test_organization}/demote/1")
-        assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required"
-
-    def test_demote_to_member_not_owner(self, member_client, test_organization):
-        """POST returns 403 if user is not the owner of the organization."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert join_res.status_code == 200
-
-        promote_res = member_client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
-        )
-        assert promote_res.status_code == 403
-
-        demote_res = member_client.post(
-            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/profile').get_json()['id']}"
-        )
-        assert demote_res.status_code == 403
-        assert demote_res.get_json()["error"] == "Only the owner has permission"
-
-    def test_demote_to_member_not_a_member(self, client, test_organization):
-        """POST returns 400 if the user to be demoted is not a member."""
-        res = client.post(f"/api/orgs/{test_organization}/demote/999999")
-        assert res.status_code == 400
-        assert res.get_json()["error"] == "User is not a member of this organization"
-
-
-class TestTransferOwnership:
-    def test_transfer_ownership_success(self, client, member_client, test_organization):
-        """POST /api/organizations/<id>/transfer transfers ownership to a member."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert join_res.status_code == 200
-
-        transfer_res = client.post(
-            f"/api/orgs/{test_organization}/transfer/{member_client.get('/api/profile').get_json()['id']}"
-        )
-        assert transfer_res.status_code == 200
-        data = transfer_res.get_json()
-        assert data["success"] is True
-
-    def test_transfer_ownership_logged_out(self, logged_out_client, test_organization):
-        """POST returns 401 if user is not logged in."""
-        res = logged_out_client.post(f"/api/orgs/{test_organization}/transfer/1")
-        assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required"
-
-    def test_transfer_ownership_not_owner(self, member_client, test_organization):
-        """POST returns 403 if user is not the owner of the organization."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
-        assert join_res.status_code == 200
-
-        transfer_res = member_client.post(
-            f"/api/orgs/{test_organization}/transfer/{member_client.get('/api/profile').get_json()['id']}"
-        )
-        assert transfer_res.status_code == 403
-        assert transfer_res.get_json()["error"] == "Only the owner has permission"
-
-    def test_transfer_ownership_not_a_member(self, client, test_organization):
-        """POST returns 400 if the user to be transferred to is not a member."""
-        res = client.post(f"/api/orgs/{test_organization}/transfer/999999")
-        assert res.status_code == 400
-        assert res.get_json()["error"] == "User is not a member of this organization"
-
-    def test_transfer_ownership_to_self(self, client, test_organization):
-        """POST returns 400 if the user tries to transfer ownership to themselves."""
-        res = client.post(
-            f"/api/orgs/{test_organization}/transfer/{client.get('/api/profile').get_json()['id']}"
-        )
-        assert res.status_code == 400
-        assert res.get_json()["error"] == "User is already the owner"

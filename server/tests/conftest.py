@@ -174,6 +174,9 @@ def test_organization(client):
         json={
             "title": "Story7 Test Organization",
             "about": "This is a test organization for Story7.",
+            "is_public": True,
+            "member_limit": 10,
+            "request_to_join": True,
             "members": [{"username": "s7_member", "role": "member"}],
             "organizers": [{"username": "s7_organizer", "role": "organizer"}],
         },
