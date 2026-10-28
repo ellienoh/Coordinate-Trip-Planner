@@ -66,7 +66,7 @@ export default function OrgMenuPage() {
     return (
 
         <div className="org-menu-page">
-            <h1 className="org-menu-title">Organizations</h1>
+            <h1 className="org-menu-title">My Organizations</h1>
             
             {!error && !loading && (
                 <div className="org-menu-controls">

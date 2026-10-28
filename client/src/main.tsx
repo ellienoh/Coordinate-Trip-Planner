@@ -15,6 +15,7 @@ import TripMenuPage from './pages/trip/TripMenuPage'
 import NewOrgPage from './pages/organization/NewOrgPage'
 import EditOrgPage from './pages/organization/EditOrgPage'
 import OrgMenuPage from './pages/organization/OrgMenuPage'
+import PublicOrgsPage from './pages/organization/PublicOrgsPage'
 import FriendsPage from './pages/social/FriendsPage'
 import ProfilePage from './pages/profile/ProfilePage'
 
@@ -44,13 +45,14 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<AppLayout />}>
           <Route path="home" element={<HomePage />} />
           <Route path="trips" index element={<TripMenuPage />} />
-          <Route path="orgs" index element={<OrgMenuPage />} />
+          <Route path="my-orgs" index element={<OrgMenuPage />} />
           <Route path="invitations" element={<InvitationsPage />} />
           <Route path="friends" index element={<FriendsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="faq" element={<FaqPage />} />
           <Route path="search" element={<UserSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
+          <Route path="public-orgs" element={<PublicOrgsPage />} />
         </Route>
 
         <Route element={<AppLayout />}>

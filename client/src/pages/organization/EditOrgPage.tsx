@@ -51,8 +51,8 @@ export default function NewOrgPage() {
         set_submitting(true);
         set_error(null);
 
-        if (is_public == false) {
-            set_request_to_join(true); // If the organization is not public, request_to_join should be true
+        if (is_public == false || is_public == null) {
+            set_request_to_join(false);
         }
         
         try {
@@ -74,7 +74,7 @@ export default function NewOrgPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while editing the organization.');
 
-            navigate(`/orgs`);
+            navigate(`/my-orgs`);
 
         } catch (err: any) {
             set_error(err.message);

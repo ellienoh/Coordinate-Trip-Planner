@@ -38,7 +38,7 @@ export default function OrgLayout() {
 
 	return (
 		<div className={styles.layout}>
-			<Link to="/orgs" className={styles.back}>← Back to Trips</Link>
+			<Link to="/my-orgs" className={styles.back}>← Back to Trips</Link>
             {loading && <p>Loading organization...</p>}
             {error && <p>{error}</p>}
             {org_title && (

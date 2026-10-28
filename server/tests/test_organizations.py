@@ -21,6 +21,10 @@ class TestCreateOrganization:
         data = res.get_json()
         assert data["title"] == "Test Organization"
         assert data["about"] == "This is a test organization."
+        assert data["is_public"] is True
+        assert data["member_limit"] == 10
+        assert data["request_to_join"] is True
+        assert data["member_count"] == 1
 
     def test_create_organization_logged_out(self, logged_out_client):
         """POST /api/organizations returns 401 if user is not logged in."""
@@ -107,24 +111,6 @@ class TestCreateOrganization:
         )
         assert res.status_code == 400
         assert res.get_json()["error"] == "Member limit must between 2 and 100"
-
-    def test_create_organization_not_public_not_request_to_join(self, client):
-        """POST returns 400 if is_public is False and request_to_join is True."""
-        res = client.post(
-            "/api/orgs",
-            json={
-                "title": "Test Organization",
-                "about": "This is a test organization.",
-                "is_public": False,
-                "member_limit": 10,
-                "request_to_join": False,
-            },
-        )
-        assert res.status_code == 400
-        assert (
-            res.get_json()["error"]
-            == "Non-public organizations must be request-to-join only"
-        )
 
 
 class TestListMyOrganizations:
@@ -215,6 +201,7 @@ class TestGetOrganization:
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
         assert data["member_limit"] == 10
+        assert data["member_count"] == 2
         assert data["request_to_join"] is True
         assert data["is_public"] is True
         assert data["owner"]["username"] == "s7_owner"
@@ -231,6 +218,7 @@ class TestGetOrganization:
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
         assert data["member_limit"] == 10
+        assert data["member_count"] == 2
         assert data["request_to_join"] is True
         assert data["is_public"] is True
         assert data["owner"]["username"] == "s7_owner"
@@ -279,6 +267,7 @@ class TestUpdateOrganization:
         assert data["is_public"] is True
         assert data["member_limit"] == 20
         assert data["request_to_join"] is False
+        assert data["member_count"] == 1
         assert data["about"] == "This is an updated test organization."
 
     def test_update_organization_logged_out(self, logged_out_client, test_organization):
@@ -411,24 +400,26 @@ class TestUpdateOrganization:
         assert res.status_code == 400
         assert res.get_json()["error"] == "Member limit must be between 2 and 100"
 
-    def test_update_organization_not_public_not_request_to_join(
-        self, client, test_organization
+    def test_update_organization_member_limit_less_than_current_count(
+        self, client, test_organization, member_client, diff_client
     ):
-        """POST returns 400 if is_public is False and request_to_join is True."""
+        """POST returns 400 if member_limit is less than current member_count."""
+        member_client.post(f"/api/orgs/{test_organization}/join")
+        diff_client.post(f"/api/orgs/{test_organization}/join")
         res = client.post(
             f"/api/orgs/{test_organization}",
             json={
                 "title": "Updated Test Organization",
                 "about": "This is an updated test organization.",
-                "is_public": False,
-                "member_limit": 10,
+                "is_public": True,
+                "member_limit": 2,
                 "request_to_join": False,
             },
         )
         assert res.status_code == 400
         assert (
             res.get_json()["error"]
-            == "Non-public organizations must be request-to-join only"
+            == "Member limit cannot be less than current member count"
         )
 
 

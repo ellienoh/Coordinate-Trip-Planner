@@ -28,6 +28,7 @@ class Organization(db.Model):
     is_public = db.Column(db.Boolean, nullable=False, default=False)
     request_to_join = db.Column(db.Boolean, nullable=False, default=False)
     member_limit = db.Column(db.Integer, nullable=True)
+    member_count = db.Column(db.Integer, nullable=False, default=1)
     owner = db.relationship(
         "User",
         secondary="organization_members",

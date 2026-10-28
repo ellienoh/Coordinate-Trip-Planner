@@ -38,6 +38,7 @@ def create_organization():
     is_public = data.get("is_public", False)
     request_to_join = data.get("request_to_join", False)
     member_limit = data.get("member_limit")
+    member_count = data.get("member_count", 1)  # Default to 1 for the owner
 
     if not title:
         return jsonify(error="Title cannot be empty"), 400
@@ -49,19 +50,17 @@ def create_organization():
         return jsonify(error="Member limit must be provided"), 400
     if member_limit is not None and (member_limit <= 1 or member_limit > 100):
         return jsonify(error="Member limit must between 2 and 100"), 400
-    if not is_public and not request_to_join:
-        return jsonify(
-            error="Non-public organizations must be request-to-join only"
-        ), 400
 
     organization = Organization(
         title=title,
         about=about,
         owner_id=user_id,
+        is_archived=False,
         org_type=org_type,
         is_public=is_public,
         request_to_join=request_to_join,
         member_limit=member_limit,
+        member_count=member_count,
     )
     db.session.add(organization)
     db.session.flush()  # Flush to get the organization ID before committing
@@ -81,6 +80,7 @@ def create_organization():
         is_public=organization.is_public,
         request_to_join=organization.request_to_join,
         member_limit=organization.member_limit,
+        member_count=organization.member_count,
     ), 201
 
 
@@ -100,6 +100,7 @@ def list_my_organizations():
             is_public=t.is_public,
             request_to_join=t.request_to_join,
             member_limit=t.member_limit,
+            member_count=t.member_count,
             organizers=[{"id": o.id, "username": o.username} for o in t.organizers],
             members=[{"id": m.id, "username": m.username} for m in t.members],
             org_type=t.org_type,
@@ -132,6 +133,7 @@ def list_public_organizations():
                 "is_public": o.is_public,
                 "request_to_join": o.request_to_join,
                 "member_limit": o.member_limit,
+                "member_count": o.member_count,
             }
             for o in orgs
         ]
@@ -157,6 +159,7 @@ def get_organization(org_id: int):
         is_public=organization.is_public,
         request_to_join=organization.request_to_join,
         member_limit=organization.member_limit,
+        member_count=organization.member_count,
         owner={"id": organization.owner.id, "username": organization.owner.username},
         organizers=[
             {"id": o.id, "username": o.username} for o in organization.organizers
@@ -191,9 +194,9 @@ def update_organization(org_id):
         return jsonify(error="Member limit must be provided"), 400
     if member_limit is not None and (member_limit <= 1 or member_limit > 100):
         return jsonify(error="Member limit must be between 2 and 100"), 400
-    if not is_public and not request_to_join:
+    if member_limit is not None and member_limit < organization.member_count:
         return jsonify(
-            error="Non-public organizations must be request-to-join only"
+            error="Member limit cannot be less than current member count"
         ), 400
 
     if "org_type" in data:
@@ -220,6 +223,7 @@ def update_organization(org_id):
         member_limit=organization.member_limit,
         is_public=organization.is_public,
         request_to_join=organization.request_to_join,
+        member_count=organization.member_count,
         org_type=organization.org_type,
     ), 200
 
@@ -404,6 +408,9 @@ def join_organization(org_id):
     if not organization:
         return jsonify(error="Organization not found"), 404
 
+    if organization.member_count + 1 > organization.member_limit:
+        return jsonify(error="Cannot join organization. Member limit reached."), 400
+
     user_id = g.current_user.id
     if user_id == organization.owner_id:
         return jsonify(error="Owner cannot join their own organization"), 400
@@ -416,6 +423,8 @@ def join_organization(org_id):
             user_id=user_id, organization_id=organization.id, role="member"
         )
     )
+    db.session.commit()
+    organization.member_count += 1
     db.session.commit()
 
     return jsonify(success=True), 200
@@ -439,6 +448,8 @@ def leave_organization(org_id):
             & (member_association_table.c.organization_id == organization.id)
         )
     )
+    db.session.commit()
+    organization.member_count -= 1
     db.session.commit()
 
     return jsonify(success=True), 200
