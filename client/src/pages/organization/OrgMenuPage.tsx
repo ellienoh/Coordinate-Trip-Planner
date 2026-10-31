@@ -71,7 +71,7 @@ export default function OrgMenuPage() {
     return (
 
         <div className="org-menu-page">
-            <h1 className="org-menu-title">My Organizations</h1>
+            <h2 className="org-menu-title">Organizations I Own</h2>
             
             {!error && !loading && (
                 <div className="org-menu-controls">
@@ -120,8 +120,8 @@ export default function OrgMenuPage() {
                     <div key={item.id} className="org-item">
                         <div className="org-item-details">
                             <div className="org-title-container">
-                                <h2 className="org-title">{item.title}</h2>
-                                <h2 className="org-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+                                <h3 className="org-title">{item.title}</h3>
+                                <h3 className="org-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h3>
                             </div>
                             <p className="org-about">{item.about}</p>
                         </div>
@@ -155,7 +155,7 @@ export default function OrgMenuPage() {
                     <div key={item.id} className="org-item">
                         <div className="org-item-details">
                             <div className="org-title-container">
-                                <h2 className="org-title">{item.title}</h2>
+                                <h3 className="org-title">{item.title}</h3>
                             </div>
                             <p className="org-about">{item.about}</p>
                         </div>
