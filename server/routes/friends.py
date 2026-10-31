@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from extensions import db
 from models import User
 from models.friend_request import FriendRequest
+from utils.privacy import get_block_message
 
 friends_bp = Blueprint("friends", __name__, url_prefix="/api")
 
@@ -62,13 +63,15 @@ def send_friend_request():
     if requestee_username == me.username:
         return jsonify(error="Cannot send a friend request to yourself"), 400
 
-    if (
-        db.session.execute(
-            select(User).where(User.username == requestee_username)
-        ).scalar()
-        is None
-    ):
+    requestee = db.session.execute(
+        select(User).where(User.username == requestee_username)
+    ).scalar()
+    if requestee is None:
         return jsonify(error="No user with that username exists"), 404
+
+    block_message = get_block_message(me.id, requestee.id)
+    if block_message:
+        return jsonify(error=block_message), 403
 
     if _friendship_exists(me.username, requestee_username):
         return jsonify(error="Already friends with this user"), 409

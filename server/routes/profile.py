@@ -11,6 +11,7 @@ from auth_utils import login_required
 from extensions import db
 from models import FriendRequest, ProfilePicture, Trip, TripInvitation, TripParticipant
 from routes.auth import user_to_dict
+from utils.privacy import DM_OPTIONS
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/api/profile")
 
@@ -103,6 +104,15 @@ def update_profile():
         if not isinstance(data["is_public"], bool):
             return jsonify(error="is_public must be true or false."), 400
         user.is_public = data["is_public"]
+        changed = True
+
+    if "dm_privacy" in data:
+        if data["dm_privacy"] not in DM_OPTIONS:
+            return (
+                jsonify(error="dm_privacy must be one of: " + ", ".join(DM_OPTIONS)),
+                400,
+            )
+        user.dm_privacy = data["dm_privacy"]
         changed = True
 
     if not changed:
