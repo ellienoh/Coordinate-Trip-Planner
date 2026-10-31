@@ -164,6 +164,25 @@ def test_trip_invitation_works_again_after_unblock(client, diff_client, test_tri
     assert res.status_code == 201
 
 
+def _pending_invitations(c):
+    return c.get("/api/trips/invitations/pending").get_json()["invitations"]
+
+
+def test_blocking_cancels_invitation_you_received(client, diff_client, test_trip):
+    # The owner invites diff, then diff blocks the owner
+    client.post(f"/api/trips/{test_trip}/invitations", json={"username": DIFF})
+    assert len(_pending_invitations(diff_client)) == 1
+    _block(diff_client, OWNER)
+    assert _pending_invitations(diff_client) == []
+
+
+def test_blocking_cancels_invitation_you_sent(client, diff_client, test_trip):
+    # The owner invites diff, then the owner blocks diff
+    client.post(f"/api/trips/{test_trip}/invitations", json={"username": DIFF})
+    _block(client, DIFF)
+    assert _pending_invitations(diff_client) == []
+
+
 # ---------------------------------------------------------------------------
 # Direct-message privacy setting
 # ---------------------------------------------------------------------------

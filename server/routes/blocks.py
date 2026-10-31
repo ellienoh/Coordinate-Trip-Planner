@@ -5,7 +5,7 @@ from sqlalchemy import and_, delete, or_, select
 
 from auth_utils import login_required
 from extensions import db
-from models import FriendRequest, User, UserBlock
+from models import FriendRequest, Trip, TripInvitation, User, UserBlock
 from utils.privacy import can_send_message
 
 blocks_bp = Blueprint("blocks", __name__, url_prefix="/api")
@@ -59,7 +59,7 @@ def block_user():
 
     db.session.add(UserBlock(blocker_id=g.current_user.id, blocked_id=target.id))
 
-    # Blocking also ends any friendship or pending friend request
+    # Blocking ends any friendship or pending friend request
     me = g.current_user.username
     db.session.execute(
         delete(FriendRequest).where(
@@ -73,6 +73,25 @@ def block_user():
                     FriendRequest.requestee_username == me,
                 ),
             )
+        )
+    )
+
+    # It also cancels pending trip invitations between them, in both directions
+    my_trips = select(Trip.id).where(Trip.owner_id == g.current_user.id)
+    their_trips = select(Trip.id).where(Trip.owner_id == target.id)
+    db.session.execute(
+        delete(TripInvitation).where(
+            TripInvitation.status == "pending",
+            or_(
+                and_(
+                    TripInvitation.trip_id.in_(my_trips),
+                    TripInvitation.invitee_id == target.id,
+                ),
+                and_(
+                    TripInvitation.trip_id.in_(their_trips),
+                    TripInvitation.invitee_id == g.current_user.id,
+                ),
+            ),
         )
     )
     db.session.commit()
