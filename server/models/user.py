@@ -43,6 +43,9 @@ class User(db.Model):
     memberships = db.relationship(
         "Organization",
         secondary="organization_members",
+        primaryjoin="and_(User.id == organization_members.c.user_id, "
+        "organization_members.c.role != 'owner')",
+        viewonly=True,
         back_populates="members",
     )
 

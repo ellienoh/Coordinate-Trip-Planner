@@ -113,10 +113,10 @@ class TestCreateOrganization:
         assert res.get_json()["error"] == "Member limit must between 2 and 100"
 
 
-class TestListMyOrganizations:
-    def test_list_my_organizations_success(self, client, test_organization):
+class TestListOwnedOrganizations:
+    def test_list_owned_organizations_success(self, client, test_organization):
         """GET returns a list of organizations for the logged-in user."""
-        res = client.get("/api/orgs/my_orgs")
+        res = client.get("/api/orgs/owned_orgs")
         assert res.status_code == 200
         data = res.get_json()
         assert isinstance(data, dict)
@@ -124,9 +124,28 @@ class TestListMyOrganizations:
         assert "archived" in data
         assert any(org["id"] == test_organization for org in data["active"])
 
-    def test_list_my_organizations_logged_out(self, logged_out_client):
-        """GET /api/organizations/my_orgs returns 401 if user is not logged in."""
-        res = logged_out_client.get("/api/orgs/my_orgs")
+    def test_list_owned_organizations_logged_out(self, logged_out_client):
+        """GET /api/organizations/owned_orgs returns 401 if user is not logged in."""
+        res = logged_out_client.get("/api/orgs/owned_orgs")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+
+class TestListMemberOrganizations:
+    def test_list_member_organizations_success(self, member_client, test_organization):
+        """GET returns a list of organizations for the logged-in user."""
+        member_client.post(f"/api/orgs/{test_organization}/join")
+        res = member_client.get("/api/orgs/member_orgs")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert isinstance(data, dict)
+        assert "active" in data
+        assert "archived" in data
+        assert any(org["id"] == test_organization for org in data["active"])
+
+    def test_list_member_organizations_logged_out(self, logged_out_client):
+        """GET /api/organizations/member_orgs returns 401 if user is not logged in."""
+        res = logged_out_client.get("/api/orgs/member_orgs")
         assert res.status_code == 401
         assert res.get_json()["error"] == "Authentication required"
 

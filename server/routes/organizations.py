@@ -84,9 +84,9 @@ def create_organization():
     ), 201
 
 
-@organizations_bp.get("/my_orgs")
+@organizations_bp.get("/owned_orgs")
 @login_required
-def list_my_organizations():
+def list_owned_organizations():
     """List all organizations for the logged-in user."""
     user = g.current_user
 
@@ -107,7 +107,37 @@ def list_my_organizations():
         )
 
     orgs = {o.id: o for o in user.owned_organizations}
-    orgs.update({o.id: o for o in user.memberships})
+    ordered_orgs = sorted(orgs.values(), key=lambda o: o.title.lower())
+
+    return jsonify(
+        active=[serialize(o) for o in ordered_orgs if not o.is_archived],
+        archived=[serialize(o) for o in ordered_orgs if o.is_archived],
+    ), 200
+
+
+@organizations_bp.get("/member_orgs")
+@login_required
+def list_member_organizations():
+    """List all organizations where the logged-in user is a member."""
+    user = g.current_user
+
+    def serialize(t):
+        return dict(
+            id=t.id,
+            title=t.title,
+            about=t.about,
+            owner_id=t.owner_id,
+            is_archived=t.is_archived,
+            is_public=t.is_public,
+            request_to_join=t.request_to_join,
+            member_limit=t.member_limit,
+            member_count=t.member_count,
+            organizers=[{"id": o.id, "username": o.username} for o in t.organizers],
+            members=[{"id": m.id, "username": m.username} for m in t.members],
+            org_type=t.org_type,
+        )
+
+    orgs = {o.id: o for o in user.memberships}
     ordered_orgs = sorted(orgs.values(), key=lambda o: o.title.lower())
 
     return jsonify(

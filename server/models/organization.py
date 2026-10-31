@@ -107,9 +107,4 @@ organization_join_requests_table = db.Table(
         db.ForeignKey("organizations.id", ondelete="CASCADE"),
         primary_key=True,
     ),
-    sa.UniqueConstraint(
-        "user_id",
-        "organization_id",
-        name="uq_user_organization_join_request",
-    ),
 )

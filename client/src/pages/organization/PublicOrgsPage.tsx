@@ -1,16 +1,18 @@
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
 import { API_BASE } from "@/config";
-import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
 import type { Organization } from "@/types/Organization";
+import ViewPublicOrgModal from "@/components/ViewPublicOrgModal";
 
 export default function PublicOrgsPage() {
     const navigate = useNavigate();
-    const [orgs, set_orgs] = useState<Organization[]>([]);
+    const [public_orgs, set_public_orgs] = useState<Organization[]>([]);
+    const [owned_orgs, set_owned_orgs] = useState<Organization[]>([]);
+    const [member_orgs, set_member_orgs] = useState<Organization[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
-    const [will_delete, set_will_delete] = useState(false);
-    const [pending_id, set_pending_id] = useState(0);
+    const [show_org, set_show_org] = useState(false);
+    const [selected_org, set_selected_org] = useState<Organization | null>(null);
 
     useEffect(() => {
         async function loadOrgs() {
@@ -18,7 +20,15 @@ export default function PublicOrgsPage() {
                 const res = await fetch(`${API_BASE}/api/orgs/public_orgs`);
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not load organizations.');
-                set_orgs(data);
+                set_public_orgs(data);
+                const owned_res = await fetch(`${API_BASE}/api/orgs/owned_orgs`);
+                const owned_data = await owned_res.json();
+                if (!owned_res.ok) throw new Error(owned_data.error || 'Could not load your organizations.');
+                set_owned_orgs(owned_data.active);
+                const member_res = await fetch(`${API_BASE}/api/orgs/member_orgs`);
+                const member_data = await member_res.json();
+                if (!member_res.ok) throw new Error(member_data.error || 'Could not load your member organizations.');
+                set_member_orgs(member_data.active);
             } catch (err) {
                 set_error(err instanceof Error ? err.message : 'Something went wrong.');
             } finally {
@@ -27,7 +37,27 @@ export default function PublicOrgsPage() {
         }
         loadOrgs();
     }, []);
-    
+
+    async function handleJoinOrg(org_id: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/join`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+            if (!res.ok) {
+                throw new Error('Could not join organization.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+        finally {
+            set_show_org(false);
+            navigate(`/orgs/public-orgs`);
+        }
+    }
+
     return (
 
         <div className="org-menu-page">
@@ -35,12 +65,12 @@ export default function PublicOrgsPage() {
 
             {loading && <p className="org-menu-loading">Loading...</p>}
             {error && <p className="org-menu-error">{error === "Authentication required" ? "Log in to view your organizations." : error}</p>}
-            {!loading && !error && orgs.length === 0 && <p className="org-menu-empty">
+            {!loading && !error && public_orgs.length === 0 && <p className="org-menu-empty">
                 No public organizations. Weird, right?!
             </p>}
 
             <div className="org-list">
-                {orgs.map((item) => (
+                {public_orgs.map((item) => (
                     <div key={item.id} className="org-item">
                         <div className="org-item-details">
                             <div className="org-title-container">
@@ -49,13 +79,28 @@ export default function PublicOrgsPage() {
                             <p className="org-about">{item.about}</p>
                         </div>
                         <div className="org-item-actions">
-                            <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}`); }}>
-                                View More
+                            <button 
+                                className="view-org-details-button" 
+                                onClick={() => {set_selected_org(item); set_show_org(true); }}
+                            >
+                                View
                             </button>
                         </div>
                     </div>
                 ))}
             </div>
+            <ViewPublicOrgModal
+                on_exit={() => set_show_org(false)}
+                on_join={() => handleJoinOrg(selected_org?.id || 0)}
+                saving={false}
+                org_name={selected_org?.title || null}
+                org_about={selected_org?.about || null}
+                member_limit={selected_org?.member_limit || null}
+                member_count={selected_org?.member_count || null}
+                already_member={member_orgs.some((org) => org.id === selected_org?.id)}
+                already_owner={owned_orgs.some((org) => org.id === selected_org?.id)}
+                show_org={show_org}
+            />
         </div>
     );
 }
