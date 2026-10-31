@@ -16,6 +16,8 @@ export default function UserProfilePage() {
     const { username } = useParams();
     const [profile, set_profile] = useState<PublicProfile | null>(null);
     const [error, set_error] = useState("");
+    const [is_blocked, set_is_blocked] = useState(false);
+    const [block_error, set_block_error] = useState("");
 
     useEffect(() => {
         set_profile(null);
@@ -30,6 +32,33 @@ export default function UserProfilePage() {
             })
             .catch(err => set_error(err.message));
     }, [username]);
+
+    useEffect(() => {
+        fetch(`${API_BASE}/api/blocks`, { credentials: "include" })
+            .then(res => res.json())
+            .then(data => {
+                const names = (data.blocked ?? []).map((u: { username: string }) => u.username);
+                set_is_blocked(names.includes(username ?? ""));
+            })
+            .catch(() => {});
+    }, [username]);
+
+    async function toggle_block() {
+        set_block_error("");
+        const name = encodeURIComponent(username ?? "");
+        const res = await fetch(is_blocked ? `${API_BASE}/api/blocks/${name}` : `${API_BASE}/api/blocks`, {
+            method: is_blocked ? "DELETE" : "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: is_blocked ? undefined : JSON.stringify({ username }),
+        });
+        if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            set_block_error(data.error || "Something went wrong.");
+            return;
+        }
+        set_is_blocked(!is_blocked);
+    }
 
     if (error) return <p>{error}</p>;
     if (!profile) return <p>Loading…</p>;
@@ -47,6 +76,10 @@ export default function UserProfilePage() {
                 ) : (
                     <p>This profile is private.</p>
                 )}
+                <button type="button" onClick={toggle_block}>
+                    {is_blocked ? "Unblock" : "Block"}
+                </button>
+                {block_error && <p>{block_error}</p>}
                 <Link to="/search">Back to search</Link>
             </div>
         </div>
