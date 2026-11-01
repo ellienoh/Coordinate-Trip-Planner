@@ -12,6 +12,7 @@ export default function WishlistSection() {
     const [destination, set_destination] = useState("");
     const [error, set_error] = useState("");
     const [loading, set_loading] = useState(true);
+    const [countries, set_countries] = useState<string[]>([]);
     const [busy, set_busy] = useState(false);
 
     // Load the wish-list once when the section appears
@@ -26,10 +27,18 @@ export default function WishlistSection() {
             .finally(() => set_loading(false));
     }, []);
 
+    // Load the list of countries used for the suggestions
+    useEffect(() => {
+        fetch(`${API_BASE}/api/wishlist/countries`, { credentials: "include" })
+            .then(res => res.json())
+            .then(data => set_countries(data.countries ?? []))
+            .catch(() => {});
+    }, []);
+
     async function handleAdd(e: React.SubmitEvent<HTMLFormElement>) {
         e.preventDefault();
         if (!destination.trim()) {
-            set_error("Please type a destination.");
+            set_error("Please choose a country.");
             return;
         }
 
@@ -102,13 +111,19 @@ export default function WishlistSection() {
             <form className={styles.add_form} onSubmit={handleAdd}>
                 <input
                     type="text"
-                    placeholder="Add a destination"
+                    placeholder="Add a country"
                     value={destination}
                     onChange={e => set_destination(e.target.value)}
-                    maxLength={500}
+                    list="wishlist-countries"
+                    autoComplete="off"
                     disabled={busy}
-                    aria-label="Add a destination"
+                    aria-label="Add a country"
                 />
+                <datalist id="wishlist-countries">
+                    {countries.map(country => (
+                        <option key={country} value={country} />
+                    ))}
+                </datalist>
                 <button type="submit" disabled={busy}>Add</button>
             </form>
 
