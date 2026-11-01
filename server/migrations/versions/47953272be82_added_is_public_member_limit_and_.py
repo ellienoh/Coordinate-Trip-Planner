@@ -27,8 +27,8 @@ def upgrade():
     sa.UniqueConstraint('user_id', 'organization_id', name='uq_user_organization_join_request')
     )
     with op.batch_alter_table('organizations', schema=None) as batch_op:
-        batch_op.add_column(sa.Column('is_public', sa.Boolean(), nullable=False))
-        batch_op.add_column(sa.Column('request_to_join', sa.Boolean(), nullable=False))
+        batch_op.add_column(sa.Column('is_public', sa.Boolean(), nullable=False, server_default=sa.true()))
+        batch_op.add_column(sa.Column('request_to_join', sa.Boolean(), nullable=False, server_default=sa.false()))
         batch_op.add_column(sa.Column('member_limit', sa.Integer(), nullable=True))
 
     # ### end Alembic commands ###
