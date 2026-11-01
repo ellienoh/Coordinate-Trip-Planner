@@ -72,3 +72,12 @@ Prompt: what should I test in the app flow to make sure everythings working
 
 Date: 10-25-2026
 Prompt: should I leave the trip population for another pr?
+
+Date: 10-31-2026
+Prompt: Why is this db downgrade not working?
+
+Date: 10-31-2026
+Prompt: What lines do I need to look at to update with the new schema
+
+Date: 10-31-2026
+Prompt: give me time parsing utils
