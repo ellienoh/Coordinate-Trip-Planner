@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router'
 import { API_BASE } from '@/config'
+import ParticipantsList, { type Participant } from '@/components/ParticipantsList'
 
 type TripInfo = {
     id: number
@@ -11,10 +12,8 @@ type TripInfo = {
     participants_can_edit: boolean
     owner_id: number
     owner_username: string
-}
-
-type Participant = {
-    username: string
+    is_owner: boolean
+    can_edit: boolean
 }
 
 type CurrentUser = {
@@ -65,6 +64,9 @@ export default function TripDetailsPage() {
     const [suggest_error, set_suggest_error] = useState('')
     const [suggest_success, set_suggest_success] = useState(false)
 
+    // Edit toggle state
+    const [pending_toggles, set_pending_toggles] = useState<Set<string>>(new Set())
+
     useEffect(() => {
         Promise.all([
             fetch(`${API_BASE}/api/trips/${trip_id}`, { credentials: 'include' }),
@@ -104,18 +106,18 @@ export default function TripDetailsPage() {
             .finally(() => set_loading(false))
     }, [trip_id])
 
-    const is_owner_derived =
-        trip !== null && current_user !== null && trip.owner_id === current_user.id
+    const is_owner = trip?.is_owner ?? false
+    const can_edit = trip?.can_edit ?? false
 
     useEffect(() => {
-        if (!is_owner_derived) return
+        if (!is_owner) return
         set_suggestions_loading(true)
         fetch(`${API_BASE}/api/trips/${trip_id}/suggestions`, { credentials: 'include' })
             .then(res => res.ok ? res.json() : Promise.reject())
             .then(data => set_suggestions((data as { suggestions: Suggestion[] }).suggestions))
             .catch(() => set_suggestions_error('Failed to load suggestions.'))
             .finally(() => set_suggestions_loading(false))
-    }, [is_owner_derived, trip_id])
+    }, [is_owner, trip_id])
 
     async function handle_remove(username: string) {
         if (!window.confirm(`Remove ${username} from this trip?`)) return
@@ -128,6 +130,38 @@ export default function TripDetailsPage() {
         } else {
             const data = await res.json()
             set_error(data.error || 'Failed to remove participant.')
+        }
+    }
+
+    async function handle_toggle_edit(username: string, new_value: boolean) {
+        const set_flag = (value: boolean) =>
+            set_participants(prev => prev.map(p => p.username === username ? { ...p, can_edit: value } : p))
+
+        set_flag(new_value)
+        set_pending_toggles(prev => new Set(prev).add(username))
+        try {
+            const res = await fetch(
+                `${API_BASE}/api/trips/${trip_id}/participants/${encodeURIComponent(username)}`,
+                {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ can_edit:new_value }),
+                }
+            )
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}))
+                throw new Error(data.error || 'Failed to update permission.')
+            }
+        } catch (e) {
+            set_flag(!new_value)
+            set_error(e instanceof Error ? e.message : 'Failed to update permission.')
+        } finally {
+            set_pending_toggles(prev => {
+                const next = new Set(prev)
+                next.delete(username)
+                return next
+            })
         }
     }
 
@@ -197,7 +231,6 @@ export default function TripDetailsPage() {
         }
     }
 
-    const is_owner = is_owner_derived
     const is_participant =
         current_user !== null && participants.some(p => p.username === current_user.username)
     const show_invitation_banner = pending_invitation_id !== null && !is_owner && !is_participant
@@ -238,7 +271,7 @@ export default function TripDetailsPage() {
             {trip && (
                 <div className="trip-info">
                     <h1>{trip.title}</h1>
-                    {is_owner && (
+                    {can_edit && (
                     <button className="edit-trip-button" onClick={() => navigate(`/trips/${trip.id}/edit-trip`)}>
                         Edit Trip
                     </button>
@@ -359,28 +392,16 @@ export default function TripDetailsPage() {
 
             <h2>Participants</h2>
 
-            <ul className="participant-list">
-                {trip && (
-                    <li key="__owner__" className="participant-item">
-                        <span>{trip.owner_username}</span>
-                        <span className="participant-role-badge">Owner</span>
-                    </li>
-                )}
-                {participants.map(p => (
-                    <li key={p.username} className="participant-item">
-                        <span>{p.username}</span>
-                        {is_owner && (
-                            <button
-                                className="remove-participant-button"
-                                onClick={() => handle_remove(p.username)}
-                                aria-label={`Remove ${p.username} from trip`}
-                            >
-                                Remove
-                            </button>
-                        )}
-                    </li>
-                ))}
-            </ul>
+            {trip && (
+                <ParticipantsList
+                    owner_username={trip.owner_username}
+                    participants={participants}
+                    is_owner={is_owner}
+                    pending_usernames={pending_toggles}
+                    on_remove={handle_remove}
+                    on_toggle_edit={handle_toggle_edit}
+                />
+            )}
         </div>
     )
 }
