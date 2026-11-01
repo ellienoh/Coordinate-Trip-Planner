@@ -8,6 +8,7 @@ from sqlalchemy import select
 from auth_utils import login_required
 from extensions import db
 from models import Activity, Trip, TripInvitation, TripParticipant
+from utils.activity_order import insertion_position
 from utils.conflicts import find_conflicts, find_trip_conflicts
 from utils.time_utils import parse_optional_time, validate_times
 
@@ -148,6 +149,7 @@ def create_activity(trip_id):
         date=date,
         start_time=start_time,
         end_time=end_time,
+        position=insertion_position(trip_id, date, start_time, end_time),
         location=location,
         note=note or None,
     )
@@ -222,6 +224,8 @@ def update_activity(trip_id, activity_id):
             )
         activity.title = title
 
+    original_date = activity.date
+
     if "date" in data:
         _v = data["date"]
         try:
@@ -230,6 +234,15 @@ def update_activity(trip_id, activity_id):
             ).date()
         except ValueError:
             return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
+
+    if activity.date != original_date:
+        activity.position = insertion_position(
+            trip_id,
+            activity.date,
+            activity.start_time,
+            activity.end_time,
+            exclude_id=activity.id,
+        )
 
     try:
         if "start_time" in data:
@@ -274,6 +287,57 @@ def update_activity(trip_id, activity_id):
     db.session.commit()
 
     return jsonify(activity_to_dict(activity)), 200
+
+
+@activity_bp.put("/activities/order")
+@login_required
+def reorder_activities(trip_id):
+    """Replace the custom order of one day's activities."""
+    trip, error = load_owned_trip(trip_id)
+    if error:
+        return error
+
+    data = request.get_json(silent=True) or {}
+
+    _v = data.get("date")
+    try:
+        date = datetime.strptime(
+            _v.strip() if isinstance(_v, str) else "", "%Y-%m-%d"
+        ).date()
+    except ValueError:
+        return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
+
+    ids = data.get("activity_ids")
+    if not isinstance(ids, list) or not all(
+        isinstance(i, int) and not isinstance(i, bool) for i in ids
+    ):
+        return jsonify(error="activity_ids must be a list of integers"), 400
+    if len(ids) != len(set(ids)):
+        return jsonify(error="activity_ids must not contain duplicates"), 400
+
+    day = (
+        db.session.execute(
+            select(Activity).where(
+                Activity.trip_id == trip_id,
+                Activity.date == date,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    by_id = {a.id: a for a in day}
+
+    if set(ids) != set(by_id):
+        return (
+            jsonify(error="Activity list is out of date. Reload and try again."),
+            409,
+        )
+
+    for index, activity_id in enumerate(ids):
+        by_id[activity_id].position = index
+    db.session.commit()
+
+    return jsonify(activities=[activity_to_dict(by_id[i]) for i in ids]), 200
 
 
 @activity_bp.delete("/activities/<int:activity_id>")
