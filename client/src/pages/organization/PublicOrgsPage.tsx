@@ -9,6 +9,7 @@ export default function PublicOrgsPage() {
     const [public_orgs, set_public_orgs] = useState<Organization[]>([]);
     const [owned_orgs, set_owned_orgs] = useState<Organization[]>([]);
     const [member_orgs, set_member_orgs] = useState<Organization[]>([]);
+    const [join_requests, set_join_requests] = useState<Organization[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
     const [show_org, set_show_org] = useState(false);
@@ -29,6 +30,10 @@ export default function PublicOrgsPage() {
                 const member_data = await member_res.json();
                 if (!member_res.ok) throw new Error(member_data.error || 'Could not load your member organizations.');
                 set_member_orgs(member_data.active);
+                const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`);
+                const request_data = await request_res.json();
+                if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
+                set_join_requests(request_data.join_requests);
             } catch (err) {
                 set_error(err instanceof Error ? err.message : 'Something went wrong.');
             } finally {
@@ -54,7 +59,63 @@ export default function PublicOrgsPage() {
         }
         finally {
             set_show_org(false);
-            navigate(`/orgs/public-orgs`);
+            navigate(`/orgs/${org_id}`);
+        }
+    }
+
+    async function handleRequestToJoin(org_id: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/request_to_join`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+            if (!res.ok) {
+                throw new Error('Could not request to join organization.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+        finally {
+            set_show_org(false);
+        }
+        // refresh join requests
+        try {
+            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`);
+            const request_data = await request_res.json();
+            if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
+            set_join_requests(request_data.join_requests);
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+
+    async function handleCancelJoinRequest(org_id: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/cancel_request`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+            if (!res.ok) {
+                throw new Error('Could not cancel request to join organization.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+        finally {
+            set_show_org(false);
+        }
+        // refresh join requests
+        try {
+            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`);
+            const request_data = await request_res.json();
+            if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
+            set_join_requests(request_data.join_requests);
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
         }
     }
 
@@ -92,6 +153,8 @@ export default function PublicOrgsPage() {
             <ViewPublicOrgModal
                 on_exit={() => set_show_org(false)}
                 on_join={() => handleJoinOrg(selected_org?.id || 0)}
+                on_request_to_join={() => handleRequestToJoin(selected_org?.id || 0)}
+                on_cancel_request={() => handleCancelJoinRequest(selected_org?.id || 0)}
                 saving={false}
                 org_name={selected_org?.title || null}
                 org_about={selected_org?.about || null}
@@ -99,6 +162,8 @@ export default function PublicOrgsPage() {
                 member_count={selected_org?.member_count || null}
                 already_member={member_orgs.some((org) => org.id === selected_org?.id)}
                 already_owner={owned_orgs.some((org) => org.id === selected_org?.id)}
+                is_request_to_join={selected_org?.request_to_join || false}
+                requesting_to_join={join_requests.some((org) => org.id === selected_org?.id)}
                 show_org={show_org}
             />
         </div>

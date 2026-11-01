@@ -113,15 +113,15 @@ class TestCancelRequestToJoinOrganization:
         )
 
 
-class TestListJoinRequests:
-    def test_list_join_requests_success_owner(self, client, test_organization):
+class TestListOrgJoinRequests:
+    def test_list_org_join_requests_success_owner(self, client, test_organization):
         """GET returns a list of join requests."""
         res = client.get(f"/api/orgs/{test_organization}/join_requests")
         assert res.status_code == 200
         data = res.get_json()
         assert isinstance(data, dict)
 
-    def test_list_join_requests_success_organizer(
+    def test_list_org_join_requests_success_organizer(
         self, client, diff_client, test_organization
     ):
         """GET returns a list of join requests for an organizer."""
@@ -136,27 +136,44 @@ class TestListJoinRequests:
         data = res.get_json()
         assert isinstance(data, dict)
 
-    def test_list_join_requests_logged_out(self, logged_out_client, test_organization):
+    def test_list_org_join_requests_logged_out(
+        self, logged_out_client, test_organization
+    ):
         """GET_requests returns 401 if not logged in."""
         res = logged_out_client.get(f"/api/orgs/{test_organization}/join_requests")
         assert res.status_code == 401
         assert res.get_json()["error"] == "Authentication required"
 
-    def test_list_join_requests_not_organizer(self, diff_client, test_organization):
+    def test_list_org_join_requests_not_organizer(self, diff_client, test_organization):
         """GET returns 403 if not an organizer."""
         res = diff_client.get(f"/api/orgs/{test_organization}/join_requests")
         assert res.status_code == 403
         assert res.get_json()["error"] == "Only organizers or owner have permission"
 
-    def test_list_join_requests_not_found(self, client):
+    def test_list_org_join_requests_not_found(self, client):
         """GET returns 404 if the organization does not exist."""
         res = client.get("/api/orgs/999999/join_requests")
         assert res.status_code == 404
         assert res.get_json()["error"] == "Organization not found"
 
 
-class TestApproveJoinRequest:
-    def test_approve_join_request_success(self, client, diff_client, test_organization):
+class TestListMyJoinRequests:
+    def test_list_my_join_requests_success(self, diff_client):
+        """GET returns a list of the user's join requests."""
+        res = diff_client.get("/api/orgs/my_join_requests")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert isinstance(data, dict)
+
+    def test_list_my_join_requests_logged_out(self, logged_out_client):
+        """GET returns 401 if user is not logged in."""
+        res = logged_out_client.get("/api/orgs/my_join_requests")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+
+class TestAcceptJoinRequest:
+    def test_accept_join_request_success(self, client, diff_client, test_organization):
         """POST approves a user's request to join an organization."""
         # First, the user sends a join request
         res1 = diff_client.post(f"/api/orgs/{test_organization}/request_to_join")
@@ -164,54 +181,52 @@ class TestApproveJoinRequest:
 
         # Now, the owner approves the join request
         user_id = diff_client.get("/api/auth/me").get_json()["id"]
-        res2 = client.post(f"/api/orgs/{test_organization}/approve_request/{user_id}")
+        res2 = client.post(f"/api/orgs/{test_organization}/accept_request/{user_id}")
         assert res2.status_code == 200
         data = res2.get_json()
         assert data["success"] is True
 
-    def test_approve_join_request_logged_out(
-        self, logged_out_client, test_organization
-    ):
+    def test_accept_join_request_logged_out(self, logged_out_client, test_organization):
         """POST returns 401 if user is not logged in."""
-        res = logged_out_client.post(f"/api/orgs/{test_organization}/approve_request/1")
+        res = logged_out_client.post(f"/api/orgs/{test_organization}/accept_request/1")
         assert res.status_code == 401
         assert res.get_json()["error"] == "Authentication required"
 
-    def test_approve_join_request_not_found(self, client):
+    def test_accept_join_request_not_found(self, client):
         """POST returns 404 if the organization does not exist."""
-        res = client.post("/api/orgs/999999/approve_request/1")
+        res = client.post("/api/orgs/999999/accept_request/1")
         assert res.status_code == 404
         assert res.get_json()["error"] == "Organization not found"
 
-    def test_approve_join_request_not_organizer(self, diff_client, test_organization):
+    def test_accept_join_request_not_organizer(self, diff_client, test_organization):
         """POST returns 403 if user is not an organizer."""
         user_id = diff_client.get("/api/auth/me").get_json()["id"]
         res = diff_client.post(
-            f"/api/orgs/{test_organization}/approve_request/{user_id}"
+            f"/api/orgs/{test_organization}/accept_request/{user_id}"
         )
         assert res.status_code == 403
         assert res.get_json()["error"] == "Only organizers or owner have permission"
 
-    def test_approve_join_request_no_request(
+    def test_accept_join_request_no_request(
         self, client, diff_client, test_organization
     ):
         """POST returns 400 if the user has not sent a join request."""
         user_id = diff_client.get("/api/auth/me").get_json()["id"]
-        res = client.post(f"/api/orgs/{test_organization}/approve_request/{user_id}")
+        res = client.post(f"/api/orgs/{test_organization}/accept_request/{user_id}")
         assert res.status_code == 400
         assert (
             res.get_json()["error"]
             == "User has not requested to join this organization"
         )
 
-    def test_approve_join_request_user_not_found(self, client, test_organization):
-        """POST returns 404 if the user to approve does not exist."""
+    def test_accept_join_request_user_not_found(self, client, test_organization):
+        """POST returns 404 if the user to accept does not exist."""
         user_id = 999999  # Assuming this user ID does not exist
-        res = client.post(f"/api/orgs/{test_organization}/approve_request/{user_id}")
+        res = client.post(f"/api/orgs/{test_organization}/accept_request/{user_id}")
         assert res.status_code == 404
         assert res.get_json()["error"] == "User not found"
 
-    def test_approve_join_request_already_member(
+    def test_accept_join_request_already_member(
         self, client, member_client, test_organization
     ):
         """POST returns 400 if the user is already a member of the organization."""
@@ -219,11 +234,33 @@ class TestApproveJoinRequest:
         res1 = member_client.post(f"/api/orgs/{test_organization}/join")
         assert res1.status_code == 200
 
-        # Attempt to approve again should fail
-        res3 = client.post(f"/api/orgs/{test_organization}/approve_request/{user_id}")
+        # Attempt to accept again should fail
+        res3 = client.post(f"/api/orgs/{test_organization}/accept_request/{user_id}")
         assert res3.status_code == 400
         assert (
             res3.get_json()["error"] == "User is already a member of this organization"
+        )
+
+    def test_accept_join_request_member_limit_reached(
+        self, client, member_client, diff_client, test_organization
+    ):
+        """POST returns 400 if the organization has reached its member limit."""
+        # First, fill the organization to its member limit
+        res1 = member_client.post(f"/api/orgs/{test_organization}/request_to_join")
+        assert res1.status_code == 200
+        user_id = member_client.get("/api/auth/me").get_json()["id"]
+        res2 = client.post(f"/api/orgs/{test_organization}/accept_request/{user_id}")
+        assert res2.status_code == 200
+
+        # Now, another user tries to join
+        res3 = diff_client.post(f"/api/orgs/{test_organization}/request_to_join")
+        assert res3.status_code == 200
+        res4 = client.post(
+            f"/api/orgs/{test_organization}/accept_request/{diff_client.get('/api/auth/me').get_json()['id']}"
+        )
+        assert res4.status_code == 400
+        assert (
+            res4.get_json()["error"] == "Cannot accept request. Member limit reached."
         )
 
 
@@ -327,6 +364,19 @@ class TestJoinOrganization:
         assert res2.status_code == 400
         assert (
             res2.get_json()["error"] == "User is already a member of this organization"
+        )
+
+    def test_join_organization_member_limit_reached(
+        self, member_client, diff_client, test_organization
+    ):
+        """POST returns 400 if the organization has reached its member limit."""
+        res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert res.status_code == 200
+
+        res = diff_client.post(f"/api/orgs/{test_organization}/join")
+        assert res.status_code == 400
+        assert (
+            res.get_json()["error"] == "Cannot join organization. Member limit reached."
         )
 
 

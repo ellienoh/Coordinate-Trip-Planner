@@ -35,6 +35,7 @@ import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 import OrgLayout from './layouts/OrgLayout'
 import OrgDetailsPage from './pages/organization/OrgDetailsPage'
 import OrgMembersPage from './pages/organization/OrgMembersPage'
+import OrgInvitesPage from './pages/organization/OrgInvitesPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -70,6 +71,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="orgs/:org_id" element={<OrgLayout />}>
             <Route index element={<OrgDetailsPage />} />
             <Route path="members" element={<OrgMembersPage />} />
+            <Route path="join-requests" element={<OrgInvitesPage />} />
           </Route>
         </Route>
 

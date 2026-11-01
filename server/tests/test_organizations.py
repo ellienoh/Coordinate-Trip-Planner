@@ -219,7 +219,7 @@ class TestGetOrganization:
         assert data["id"] == test_organization
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
-        assert data["member_limit"] == 10
+        assert data["member_limit"] == 2
         assert data["member_count"] == 2
         assert data["request_to_join"] is True
         assert data["is_public"] is True
@@ -236,13 +236,19 @@ class TestGetOrganization:
         assert data["id"] == test_organization
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
-        assert data["member_limit"] == 10
+        assert data["member_limit"] == 2
         assert data["member_count"] == 2
         assert data["request_to_join"] is True
         assert data["is_public"] is True
         assert data["owner"]["username"] == "s7_owner"
         assert data["organizers"] == []
         assert [m["username"] for m in data["members"]] == ["s7_member"]
+
+    def test_get_organization_not_found(self, client):
+        """GET returns 404 if the organization ID does not exist."""
+        res = client.get("/api/orgs/999999")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Organization not found"
 
     def test_get_organization_logged_out(self, logged_out_client, test_organization):
         """GET /api/organizations/<id> returns 401 if user is not logged in."""
@@ -283,6 +289,7 @@ class TestUpdateOrganization:
         assert res.status_code == 200
         data = res.get_json()
         assert data["title"] == "Updated Test Organization"
+        assert data["about"] == "This is an updated test organization."
         assert data["is_public"] is True
         assert data["member_limit"] == 20
         assert data["request_to_join"] is False
@@ -423,6 +430,17 @@ class TestUpdateOrganization:
         self, client, test_organization, member_client, diff_client
     ):
         """POST returns 400 if member_limit is less than current member_count."""
+        res1 = client.post(
+            f"/api/orgs/{test_organization}",
+            json={
+                "title": "Story7 Test Organization",
+                "about": "This is a test organization for Story7.",
+                "is_public": True,
+                "member_limit": 3,
+                "request_to_join": False,
+            },
+        )
+        assert res1.status_code == 200
         member_client.post(f"/api/orgs/{test_organization}/join")
         diff_client.post(f"/api/orgs/{test_organization}/join")
         res = client.post(

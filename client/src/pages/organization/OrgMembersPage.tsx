@@ -44,7 +44,7 @@ export default function OrgMembersPage() {
             }
         }
         fetchMembers();
-    }, []);
+    }, [org_id]);
 
     // This will reset when exiting from the members tab, as this is temporary
     async function handlePromoteToOrganizer(memberId: number) {

@@ -7,7 +7,10 @@ export default function OrgLayout() {
     const navigate = useNavigate();
     const [org_title, set_org_title] = useState<string | null>(null);
     const [org_about, set_org_about] = useState<string | null>(null);
+    const [is_public, set_is_public] = useState(false);
+    const [is_request_to_join, set_is_request_to_join] = useState(false);
     const [is_owner, set_is_owner] = useState(false);
+    const [is_organizer, set_is_organizer] = useState(false);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
     const org_id = window.location.pathname.split('/')[2];
@@ -25,7 +28,15 @@ export default function OrgLayout() {
                 if (!user_res.ok) throw new Error(user_data.error || 'Could not load current user.');
                 set_org_title(data.title);
                 set_org_about(data.about);
+                set_is_public(data.is_public);
+                set_is_request_to_join(data.request_to_join);
                 set_is_owner(data.owner_id === user_data.id);
+                // organizer if the organizers attribute from org includes the current user
+                set_is_organizer(data.organizers.some((org: any) => org.id === user_data.id));
+                console.log("is_organizer:", data.organizers.some((org: any) => org.id === user_data.id));
+                console.log("user_id:", user_data.id);
+                console.log("organizers:", data.organizers);
+                console.log("is_request_to_join:", data.request_to_join);
             } catch (err) {
                 set_error('Could not load organization.');
                 console.error(err);
@@ -52,10 +63,10 @@ export default function OrgLayout() {
                     <p>{org_about}</p>
                 </div>
             )}
-            {/* TODO: change the nav tabs later */}
 			<nav className={styles.tabs}>
                 <NavLink to="." end>Details</NavLink>
 				<NavLink to="./members" end>Members</NavLink>
+                {(is_owner || is_organizer) && is_request_to_join && is_public && <NavLink to="./join-requests" end>Join Requests</NavLink>}
 			</nav>
 
 			<Outlet />

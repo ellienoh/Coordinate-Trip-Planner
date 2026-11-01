@@ -7,4 +7,5 @@ export interface Organization {
     member_count: number | null;
     is_public: boolean;
     is_archived: boolean;
+    request_to_join: boolean;
 }
