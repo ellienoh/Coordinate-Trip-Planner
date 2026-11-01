@@ -1,0 +1,19 @@
+.row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.drag_handle {
+    cursor: grab;
+    touch-action: none;
+    background: none;
+    border: none;
+    font-size: 1.25rem;
+    padding: 0.25rem;
+    opacity: 0.6;
+}
+
+.drag_handle:active {
+    cursor: grabbing;
+}
