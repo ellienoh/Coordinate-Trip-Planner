@@ -1,7 +1,7 @@
 """add activity position, make times nullable
 
 Revision ID: 2455de419fd5
-Revises: 1e4738723243
+Revises: 97a1b2c3d4e5
 Create Date: 2026-10-31 21:28:08.681864
 
 """
@@ -11,7 +11,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision = '2455de419fd5'
-down_revision = 'eb850b1e73f3'
+down_revision = '97a1b2c3d4e5'
 branch_labels = None
 depends_on = None
 

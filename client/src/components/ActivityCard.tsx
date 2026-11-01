@@ -63,7 +63,6 @@ export default function ActivityCard({ activity, on_edit, on_delete, drag_handle
         <p className={styles.meta}>
           <span>{activity.location}</span>
           {when && <span>{when}</span>}
-          {import.meta.env.DEV && <span className={styles.debug}>pos {activity.position}</span>}
         </p>
 
         <ActivityNote trip_id={activity.trip_id} activity_id={activity.id} initial_note={activity.note} />
