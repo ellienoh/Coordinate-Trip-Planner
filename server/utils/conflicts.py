@@ -21,15 +21,19 @@ def find_conflicts(
     activities: Iterable[Activity],
     exclude_id: int | None = None,
 ) -> list[Activity]:
-    """Return activities on the same date whose times overlap the given range.
+    """Return activities that overlap the given time range.
 
-    exclude_id skips the activity being edited so it doesn't conflict with itself.
+    Untimed or partially timed activities never conflict.
     """
+    if start_time is None or end_time is None:
+        return []
     return [
         a
         for a in activities
         if a.id != exclude_id
         and a.date == activity_date
+        and a.start_time is not None
+        and a.end_time is not None
         and times_overlap(start_time, end_time, a.start_time, a.end_time)
     ]
 

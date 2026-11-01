@@ -72,3 +72,60 @@ Prompt: what should I test in the app flow to make sure everythings working
 
 Date: 10-25-2026
 Prompt: should I leave the trip population for another pr?
+
+Date: 10-31-2026
+Prompt: Why is this db downgrade not working?
+
+Date: 10-31-2026
+Prompt: What lines do I need to look at to update with the new schema
+
+Date: 10-31-2026
+Prompt: give me time parsing utils
+
+Date: 11-01-2026
+Prompt: Show me the insertion_position helper for placing new activities by time within a day, and how to call it from the create and update activity routes
+
+Date: 11-01-2026
+Prompt: Should I show each activity’s position on the activity card temporarily for testing the ordering?
+
+Date: 11-01-2026
+Prompt: Why am I getting “column users.dm_privacy does not exist” after rebasing onto main and changing my migration’s down_revision?
+
+Date: 11-01-2026
+Prompt: Review my activity routes after adding insertion_position to create and update. What’s wrong with the date-change repositioning and the GET ordering?
+
+Date: 11-01-2026
+Prompt: Why do all my activity cards show position 0?
+
+Date: 11-01-2026
+Prompt: Is position tracked across the whole trip or per day, and what happens if an activity is moved to a different day?
+
+Date: 11-01-2026
+Prompt: What do I still need to finish on the backend for the custom activity order story before building the drag-and-drop UI?
+
+Date: 11-01-2026
+Prompt: What should the reorder endpoint for saving one day’s activity order look like?
+
+Date: 11-01-2026
+Prompt: How do I build the drag-and-drop UI for reordering activities within a day using dnd-kit?
+
+Date: 11-01-2026
+Prompt: Should the frontend API call functions go in a folder outside of server and client?
+
+Date: 11-01-2026
+Prompt: Where does the useMemo call go in the itinerary page, and what does useMemo do?
+
+Date: 11-01-2026
+Prompt: Review my ItineraryPage after adding day grouping and handle_reorder. What do I need to change to use DayActivityList?
+
+Date: 11-01-2026
+Prompt: Why is Vite showing “http proxy error: /api/auth/login ECONNREFUSED”?
+
+Date: 11-01-2026
+Prompt: Restyle the activity cards to be smaller and not square, with the drag handle inside the card
+
+Date: 11-01-2026
+Prompt: To avoid migration problems after rebasing, should I downgrade before changing my migration’s down_revision?
+
+Date: 11-01-2026
+Prompt: What do I need to be looking to test for

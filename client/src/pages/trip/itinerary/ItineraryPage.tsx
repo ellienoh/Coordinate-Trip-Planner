@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { formatDate } from "@/utils/TimeFormatter";
 import { useNavigate, useParams } from "react-router";
-import ActivityCard from "@/components/ActivityCard";
+import DayActivityList from "@/components/DayActivityList";
 import type { Activity } from "@/types/Activity";
 import { API_BASE } from "@/config";
+import { reorder_activities } from "@/api/activities";
 
 export default function ItineraryPage() {
     const navigate = useNavigate();
@@ -13,6 +15,36 @@ export default function ItineraryPage() {
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState("");
     const [delete_error, set_delete_error] = useState("");
+
+    const days = useMemo(() => {
+        const groups = new Map<string, Activity[]>();
+        for (const a of activities) {
+            if (!groups.has(a.date)) groups.set(a.date, []);
+            groups.get(a.date)!.push(a);
+        }
+        return [...groups.entries()];
+        }, [activities]);
+
+    const handle_reorder = async (date: string, ordered_ids: number[]) => {
+        const previous = activities;
+
+        // Update the UI right away
+        set_activities(prev => {
+            const by_id = new Map(prev.map(a => [a.id, a]));
+            const reordered = ordered_ids.map((id, i) => ({ ...by_id.get(id)!, position: i }));
+            const others = prev.filter(a => a.date !== date);
+            return [...others, ...reordered].sort(
+            (a, b) => a.date.localeCompare(b.date) || a.position - b.position,
+            );
+        });
+
+        try {
+            await reorder_activities(Number(trip_id), date, ordered_ids);
+        } catch {
+            set_activities(previous);   // roll back
+            // optionally: refetch activities here (a 409 means the list changed elsewhere)
+        }
+    };
 
     useEffect(() => {
         let cancelled = false;
@@ -83,6 +115,8 @@ export default function ItineraryPage() {
         }
     };
 
+    const handle_edit = (id: number) => navigate(`/trips/${trip_id}/itinerary/${id}/edit`);
+
     return (
         <main>
             <h1>{trip_name}</h1>
@@ -92,16 +126,19 @@ export default function ItineraryPage() {
             {activities.length === 0 ? (
                 <p className="empty-message">No activities!</p>
             ) : (
-                <section className="activity-list">
-                    {activities.map(a => (
-                        <ActivityCard
-                            key={a.id}
-                            activity={a}
-                            on_edit={is_owner ? () => navigate(`/trips/${trip_id}/itinerary/${a.id}/edit`) : undefined}
+                days.map(([date, day_activities]) => (
+                    <section key={date} className="activity-list">
+                        <h2>{formatDate(date)}</h2>
+                        <DayActivityList
+                            date={date}
+                            activities={day_activities}
+                            can_reorder={is_owner}
+                            on_reorder={handle_reorder}
+                            on_edit={is_owner ? handle_edit : undefined}
                             on_delete={is_owner ? handleDelete : undefined}
                         />
-                    ))}
-                </section>
+                    </section>
+                ))
             )}
         </main>
     );

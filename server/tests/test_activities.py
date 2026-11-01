@@ -236,8 +236,19 @@ class TestCreateActivity:
         )
         assert res.status_code == 400
 
-    def test_create_missing_start_time(self, client, test_trip):
-        """Missing start_time returns 400."""
+    def test_create_without_times(self, client, test_trip):
+        """An activity with no times is created."""
+        res = client.post(
+            f"/api/trips/{test_trip}/activities",
+            json={"title": "Walk", "date": "2027-01-03", "location": "Park"},
+        )
+        assert res.status_code == 201
+        body = res.get_json()
+        assert body["start_time"] is None
+        assert body["end_time"] is None
+
+    def test_create_without_start_time(self, client, test_trip):
+        """An activity with only an end time (a deadline) is created."""
         res = client.post(
             f"/api/trips/{test_trip}/activities",
             json={
@@ -247,10 +258,13 @@ class TestCreateActivity:
                 "location": "Park",
             },
         )
-        assert res.status_code == 400
+        assert res.status_code == 201
+        body = res.get_json()
+        assert body["start_time"] is None
+        assert body["end_time"] == "10:00"
 
-    def test_create_missing_end_time(self, client, test_trip):
-        """Missing end_time returns 400."""
+    def test_create_without_end_time(self, client, test_trip):
+        """An activity with only a start time is created"""
         res = client.post(
             f"/api/trips/{test_trip}/activities",
             json={
@@ -258,6 +272,38 @@ class TestCreateActivity:
                 "date": "2027-01-03",
                 "start_time": "09:00",
                 "location": "Park",
+            },
+        )
+        assert res.status_code == 201
+        body = res.get_json()
+        assert body["end_time"] is None
+        assert body["start_time"] == "09:00"
+
+    def test_create_empty_string_times_treated_as_missing(self, client, test_trip):
+        """Empty-string times (what an empty <input type="time"> sends) mean no time."""
+        res = client.post(
+            f"/api/trips/{test_trip}/activities",
+            json={
+                "title": "Walk",
+                "date": "2027-01-03",
+                "location": "Park",
+                "start_time": "",
+                "end_time": "",
+            },
+        )
+        assert res.status_code == 201
+        assert res.get_json()["start_time"] is None
+
+    def test_create_end_before_start_rejected(self, client, test_trip):
+        """When both times are given, end must be after start."""
+        res = client.post(
+            f"/api/trips/{test_trip}/activities",
+            json={
+                "title": "Walk",
+                "date": "2027-01-03",
+                "location": "Park",
+                "start_time": "11:00",
+                "end_time": "10:00",
             },
         )
         assert res.status_code == 400
@@ -475,6 +521,25 @@ class TestUpdateActivity:
         data = res.get_json()
         assert data["start_time"] == "10:00"
         assert data["end_time"] == "14:00"
+
+    def test_update_clear_start_time(self, client, test_activity):
+        """PATCH where clearing start time returns 200."""
+        res = client.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"start_time": None, "end_time": "14:00"},
+        )
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["start_time"] is None
+        assert data["end_time"] == "14:00"
+
+    def test_update_end_before_existing_start_rejected(self, client, test_activity):
+        """PATCH where updated end thats before start returns 400 (start is 09:00)"""
+        res = client.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"end_time": "08:00"},
+        )
+        assert res.status_code == 400
 
     def test_update_location(self, client, test_activity):
         """PATCH with a new location returns 200."""
