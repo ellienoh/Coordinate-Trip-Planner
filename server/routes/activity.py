@@ -170,7 +170,7 @@ def get_activities(trip_id):
         db.session.execute(
             select(Activity)
             .where(Activity.trip_id == trip_id)
-            .order_by(Activity.date, Activity.start_time)
+            .order_by(Activity.date, Activity.position)
         )
         .scalars()
         .all()
