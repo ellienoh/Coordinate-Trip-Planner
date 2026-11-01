@@ -126,3 +126,6 @@ Prompt: Restyle the activity cards to be smaller and not square, with the drag h
 
 Date: 11-01-2026
 Prompt: To avoid migration problems after rebasing, should I downgrade before changing my migration’s down_revision?
+
+Date: 11-01-2026
+Prompt: What do I need to be looking to test for
