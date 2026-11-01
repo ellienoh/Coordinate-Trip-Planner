@@ -1,7 +1,7 @@
 """Added is_public, member_limit, and request_to_join
 
 Revision ID: 47953272be82
-Revises: 1e4738723243
+Revises: eb850b1e73f3
 Create Date: 2026-10-26 18:26:18.633862
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '47953272be82'
-down_revision = '1e4738723243'
+down_revision = 'eb850b1e73f3'
 branch_labels = None
 depends_on = None
 
