@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Activity } from "../types/Activity";
 import styles from "./ActivityCard.module.css";
-import { formatTimeRange } from "../utils/TimeFormatter";
+import { formatTimeRange, formatDate } from "../utils/TimeFormatter";
 import ActivityNote from "./ActivityNote";
 
 interface Props {
@@ -36,7 +36,11 @@ export default function ActivityCard({ activity, on_edit, on_delete}: Props) {
             <span className={styles.conflict_badge}>⚠ Overlaps another activity</span>
         )}
         <p>@{activity.location}</p>
-        <p>{formatTimeRange(activity.start_time, activity.end_time)}</p>
+        <p>
+          {formatDate(activity.date)}
+          {(activity.start_time || activity.end_time) &&
+            ` · ${formatTimeRange(activity.start_time, activity.end_time)}`}
+        </p>
         <ActivityNote trip_id={activity.trip_id} activity_id={activity.id} initial_note={activity.note} />
       </div>
       {(on_edit || on_delete) && (
