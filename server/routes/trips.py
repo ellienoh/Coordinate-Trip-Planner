@@ -15,6 +15,7 @@ from permissions import (
     has_pending_invitation,
     is_trip_participant,
 )
+from utils.privacy import get_block_message
 
 trips_bp = Blueprint("trips", __name__, url_prefix="/api/trips")
 
@@ -284,6 +285,9 @@ def create_trip_invitation(trip_id):
             jsonify(error="No user with that name exists"),
             404,
         )
+    block_message = get_block_message(g.current_user.id, invitee.id)
+    if block_message:
+        return jsonify(error=block_message), 403
     if has_pending_invitation(trip_id, invitee.id):
         return (
             jsonify(error="A pending invitation for this user already exists"),

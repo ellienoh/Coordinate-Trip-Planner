@@ -10,6 +10,10 @@ class User(db.Model):
     __table_args__ = (
         sa.CheckConstraint("username ~ '^[a-z0-9_]{3,50}$'"),
         sa.CheckConstraint("email = lower(email)"),
+        sa.CheckConstraint(
+            "dm_privacy IN ('anyone', 'mutual_friends', 'friends', 'nobody')",
+            name="ck_users_dm_privacy",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -21,6 +25,10 @@ class User(db.Model):
     profile_picture_url = db.Column(db.String(500), nullable=True)
     is_public = db.Column(
         db.Boolean, nullable=False, default=True, server_default=sa.true()
+    )
+    # Who may send this user direct messages
+    dm_privacy = db.Column(
+        db.String(20), nullable=False, default="anyone", server_default="anyone"
     )
 
     owned_organizations = db.relationship(
