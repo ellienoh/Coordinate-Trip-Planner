@@ -3,5 +3,9 @@ export interface Organization {
     title: string;
     about: string;
     owner_id: number;
+    member_limit: number | null;
+    member_count: number | null;
+    is_public: boolean;
     is_archived: boolean;
+    request_to_join: boolean;
 }

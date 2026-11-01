@@ -7,6 +7,9 @@ export default function NewOrgPage() {
     const [title, set_title] = useState('');
     const [about, set_about] = useState('');
     const [org_type, set_org_type] = useState('');
+    const [is_public, set_is_public] = useState(false);
+    const [member_limit, set_member_limit] = useState<number | null>(null);
+    const [request_to_join, set_request_to_join] = useState(false);
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
 
@@ -30,6 +33,10 @@ export default function NewOrgPage() {
         e.preventDefault();
         set_submitting(true);
         set_error(null);
+
+        if (is_public == false || is_public == null) {
+            set_request_to_join(false);
+        }
         
         try {
             // Send POST request to create a new trip
@@ -40,6 +47,9 @@ export default function NewOrgPage() {
                     title,
                     about: about,
                     org_type: org_type || null,
+                    is_public: is_public,
+                    member_limit: member_limit,
+                    request_to_join: request_to_join,
                 }),
             });
 
@@ -47,7 +57,7 @@ export default function NewOrgPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while creating the organization.');
 
-            navigate(`/orgs`);
+            navigate(`/my-orgs`);
 
         } catch (err: any) {
             set_error(err.message);
@@ -105,6 +115,44 @@ export default function NewOrgPage() {
                                 <option value="School">School</option>
                                 <option value="Club">Club</option>
                             </select>
+                        </div>
+                        <div className="section">
+                            <label htmlFor="new-org-member-limit-input" className="input-label">Member Limit</label>
+                            <input
+                                id="new-org-member-limit-input"
+                                className="member-limit-input"
+                                type="number"
+                                placeholder="Enter member limit"
+                                value={member_limit !== null ? member_limit : ''}
+                                onChange={(e) => set_member_limit(e.target.value ? parseInt(e.target.value) : null)}
+                                min={2}
+                                max={100}
+                                required
+                            />
+                        </div>
+                        <div className="section">
+                            <label htmlFor="new-org-public-checkbox" className="input-label">Make public</label>
+                            <input
+                                id="new-org-public-checkbox"
+                                className="public-checkbox"
+                                type="checkbox"
+                                checked={is_public}
+                                onChange={(e) => set_is_public(e.target.checked)}
+                            />
+                            {is_public && (
+                                <div className="request-to-join-section">
+                                    <label htmlFor="new-org-request-to-join-dropdown" className="input-label">Require request to join</label>
+                                    <select
+                                        id="new-org-request-to-join-dropdown"
+                                        className="request-to-join-dropdown"
+                                        value={request_to_join ? "yes" : "no"}
+                                        onChange={(e) => set_request_to_join(e.target.value === "yes")}
+                                    >
+                                        <option value="no">No</option>
+                                        <option value="yes">Yes</option>
+                                    </select>
+                                </div>
+                            )}
                         </div>
 
                         {error && <p className="error section">{error}</p>}

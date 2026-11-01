@@ -3,9 +3,20 @@
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import insert
 
-from auth_utils import login_required, membership_required, owner_required
+from auth_utils import (
+    login_required,
+    membership_required,
+    organizer_required,
+    owner_required,
+)
 from extensions import db
-from models.organization import ROLE_OWNER, Organization, member_association_table
+from models import User
+from models.organization import (
+    ROLE_OWNER,
+    Organization,
+    member_association_table,
+    organization_join_requests_table,
+)
 
 organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")
 
@@ -24,6 +35,10 @@ def create_organization():
     about = data.get("about", "").strip()
     org_type_raw = data.get("org_type")
     org_type = org_type_raw.strip() if isinstance(org_type_raw, str) else None
+    is_public = data.get("is_public", False)
+    request_to_join = data.get("request_to_join", False)
+    member_limit = data.get("member_limit")
+    member_count = data.get("member_count", 1)  # Default to 1 for the owner
 
     if not title:
         return jsonify(error="Title cannot be empty"), 400
@@ -31,12 +46,21 @@ def create_organization():
         return jsonify(error="About section cannot be empty"), 400
     if org_type is not None and org_type not in VALID_ORG_TYPES:
         return jsonify(error=_INVALID_TYPE_MSG), 400
+    if not member_limit:
+        return jsonify(error="Member limit must be provided"), 400
+    if member_limit is not None and (member_limit <= 1 or member_limit > 100):
+        return jsonify(error="Member limit must between 2 and 100"), 400
 
     organization = Organization(
         title=title,
         about=about,
         owner_id=user_id,
+        is_archived=False,
         org_type=org_type,
+        is_public=is_public,
+        request_to_join=request_to_join,
+        member_limit=member_limit,
+        member_count=member_count,
     )
     db.session.add(organization)
     db.session.flush()  # Flush to get the organization ID before committing
@@ -53,12 +77,16 @@ def create_organization():
         owner_id=organization.owner_id,
         is_archived=organization.is_archived,
         org_type=organization.org_type,
+        is_public=organization.is_public,
+        request_to_join=organization.request_to_join,
+        member_limit=organization.member_limit,
+        member_count=organization.member_count,
     ), 201
 
 
-@organizations_bp.get("")
+@organizations_bp.get("/owned_orgs")
 @login_required
-def list_my_organizations():
+def list_owned_organizations():
     """List all organizations for the logged-in user."""
     user = g.current_user
 
@@ -69,13 +97,19 @@ def list_my_organizations():
             about=t.about,
             owner_id=t.owner_id,
             is_archived=t.is_archived,
+            is_public=t.is_public,
+            request_to_join=t.request_to_join,
+            member_limit=t.member_limit,
+            member_count=t.member_count,
             organizers=[{"id": o.id, "username": o.username} for o in t.organizers],
             members=[{"id": m.id, "username": m.username} for m in t.members],
+            join_requests=[
+                {"id": r.id, "username": r.username} for r in t.join_requests
+            ],
             org_type=t.org_type,
         )
 
     orgs = {o.id: o for o in user.owned_organizations}
-    orgs.update({o.id: o for o in user.memberships})
     ordered_orgs = sorted(orgs.values(), key=lambda o: o.title.lower())
 
     return jsonify(
@@ -84,14 +118,70 @@ def list_my_organizations():
     ), 200
 
 
+@organizations_bp.get("/member_orgs")
+@login_required
+def list_member_organizations():
+    """List all organizations where the logged-in user is a member."""
+    user = g.current_user
+
+    def serialize(t):
+        return dict(
+            id=t.id,
+            title=t.title,
+            about=t.about,
+            owner_id=t.owner_id,
+            is_archived=t.is_archived,
+            is_public=t.is_public,
+            request_to_join=t.request_to_join,
+            member_limit=t.member_limit,
+            member_count=t.member_count,
+            organizers=[{"id": o.id, "username": o.username} for o in t.organizers],
+            members=[{"id": m.id, "username": m.username} for m in t.members],
+            join_requests=[
+                {"id": r.id, "username": r.username} for r in t.join_requests
+            ],
+            org_type=t.org_type,
+        )
+
+    orgs = {o.id: o for o in user.memberships}
+    ordered_orgs = sorted(orgs.values(), key=lambda o: o.title.lower())
+
+    return jsonify(
+        active=[serialize(o) for o in ordered_orgs if not o.is_archived],
+        archived=[serialize(o) for o in ordered_orgs if o.is_archived],
+    ), 200
+
+
+@organizations_bp.get("/public_orgs")
+@login_required
+def list_public_organizations():
+    """List all public organizations."""
+    orgs = Organization.query.filter_by(is_public=True, is_archived=False).all()
+    return jsonify(
+        [
+            {
+                "id": o.id,
+                "title": o.title,
+                "about": o.about,
+                "owner_id": o.owner_id,
+                "is_archived": o.is_archived,
+                "org_type": o.org_type,
+                "is_public": o.is_public,
+                "request_to_join": o.request_to_join,
+                "member_limit": o.member_limit,
+                "member_count": o.member_count,
+            }
+            for o in orgs
+        ]
+    ), 200
+
+
 @organizations_bp.get("/<int:org_id>")
 @login_required
 @membership_required
 def get_organization(org_id: int):
+    """Get details of a specific organization."""
     organization = db.session.get(Organization, org_id)
-
-    if not organization:
-        return jsonify(error="Organization not found"), 404
 
     return jsonify(
         id=organization.id,
@@ -100,11 +190,18 @@ def get_organization(org_id: int):
         owner_id=organization.owner_id,
         is_archived=organization.is_archived,
         org_type=organization.org_type,
+        is_public=organization.is_public,
+        request_to_join=organization.request_to_join,
+        member_limit=organization.member_limit,
+        member_count=organization.member_count,
         owner={"id": organization.owner.id, "username": organization.owner.username},
         organizers=[
             {"id": o.id, "username": o.username} for o in organization.organizers
         ],
         members=[{"id": m.id, "username": m.username} for m in organization.members],
+        join_requests=[
+            {"id": r.id, "username": r.username} for r in organization.join_requests
+        ],
     ), 200
 
 
@@ -112,21 +209,28 @@ def get_organization(org_id: int):
 @login_required
 @owner_required
 def update_organization(org_id):
+    """Update an existing organization."""
     organization = db.session.get(Organization, org_id)
-    if not organization:
-        return jsonify(error="Organization not found"), 404
-
-    if g.current_user.id != organization.owner_id:
-        return jsonify(error="Permission denied"), 403
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
     about = data.get("about", "").strip()
+    member_limit = data.get("member_limit")
+    is_public = data.get("is_public", False)
+    request_to_join = data.get("request_to_join", False)
 
     if not title:
         return jsonify(error="Title cannot be empty"), 400
     if not about:
         return jsonify(error="About section cannot be empty"), 400
+    if not member_limit:
+        return jsonify(error="Member limit must be provided"), 400
+    if member_limit is not None and (member_limit <= 1 or member_limit > 100):
+        return jsonify(error="Member limit must be between 2 and 100"), 400
+    if member_limit is not None and member_limit < organization.member_count:
+        return jsonify(
+            error="Member limit cannot be less than current member count"
+        ), 400
 
     if "org_type" in data:
         org_type_raw = data["org_type"]
@@ -137,6 +241,17 @@ def update_organization(org_id):
 
     organization.title = title
     organization.about = about
+    organization.member_limit = member_limit
+    organization.is_public = is_public
+    organization.request_to_join = request_to_join
+
+    if not organization.request_to_join or not organization.is_public:
+        # Remove all pending join requests if request_to_join is set to False
+        db.session.execute(
+            organization_join_requests_table.delete().where(
+                organization_join_requests_table.c.organization_id == organization.id
+            )
+        )
 
     db.session.commit()
 
@@ -146,6 +261,10 @@ def update_organization(org_id):
         about=organization.about,
         owner_id=organization.owner_id,
         is_archived=organization.is_archived,
+        member_limit=organization.member_limit,
+        is_public=organization.is_public,
+        request_to_join=organization.request_to_join,
+        member_count=organization.member_count,
         org_type=organization.org_type,
     ), 200
 
@@ -154,12 +273,8 @@ def update_organization(org_id):
 @login_required
 @owner_required
 def delete_organization(org_id):
+    """Delete an organization."""
     organization = db.session.get(Organization, org_id)
-    if not organization:
-        return jsonify(error="Organization not found"), 404
-
-    if g.current_user.id != organization.owner_id:
-        return jsonify(error="Permission denied"), 403
 
     db.session.delete(organization)
     db.session.commit()
@@ -171,14 +286,165 @@ def delete_organization(org_id):
 @login_required
 @owner_required
 def toggle_archive_organization(org_id):
+    """Toggle the archived status of an organization."""
+    organization = db.session.get(Organization, org_id)
+
+    organization.is_archived = not organization.is_archived
+    db.session.commit()
+
+    return jsonify(success=True), 200
+
+
+@organizations_bp.post("/<int:org_id>/request_to_join")
+@login_required
+def request_to_join_organization(org_id):
+    """Request to join an organization."""
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found"), 404
 
-    if g.current_user.id != organization.owner_id:
-        return jsonify(error="Permission denied"), 403
+    if organization.owner_id == g.current_user.id:
+        return jsonify(error="Owner cannot request to join their own organization"), 400
 
-    organization.is_archived = not organization.is_archived
+    association = db.session.execute(
+        member_association_table.select().where(
+            (member_association_table.c.user_id == g.current_user.id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+    ).first()
+
+    if association:
+        return jsonify(error="User is already a member of this organization"), 400
+
+    if g.current_user in organization.join_requests:
+        return jsonify(
+            error="User has already requested to join this organization"
+        ), 400
+
+    db.session.execute(
+        insert(organization_join_requests_table).values(
+            user_id=g.current_user.id, organization_id=organization.id
+        )
+    )
+    db.session.commit()
+
+    return jsonify(success=True), 200
+
+
+@organizations_bp.post("/<int:org_id>/cancel_request")
+@login_required
+def cancel_request_to_join_organization(org_id):
+    """Cancel a request to join an organization."""
+    organization = db.session.get(Organization, org_id)
+    if not organization:
+        return jsonify(error="Organization not found"), 404
+
+    if g.current_user not in organization.join_requests:
+        return jsonify(error="User has not requested to join this organization"), 400
+
+    db.session.execute(
+        organization_join_requests_table.delete().where(
+            (organization_join_requests_table.c.user_id == g.current_user.id)
+            & (organization_join_requests_table.c.organization_id == organization.id)
+        )
+    )
+    db.session.commit()
+
+    return jsonify(success=True), 200
+
+
+@organizations_bp.get("/<int:org_id>/join_requests")
+@login_required
+@organizer_required
+def list_org_join_requests(org_id):
+    """List all join requests for a specific organization."""
+    organization = db.session.get(Organization, org_id)
+
+    return jsonify(
+        join_requests=[
+            {"id": user.id, "username": user.username}
+            for user in organization.join_requests
+        ]
+    ), 200
+
+
+@organizations_bp.get("/my_join_requests")
+@login_required
+def list_my_join_requests():
+    """List all organizations the logged-in user has requested to join."""
+    return jsonify(
+        join_requests=[
+            {"id": org.id, "title": org.title}
+            for org in g.current_user.org_join_requests
+        ]
+    ), 200
+
+
+@organizations_bp.post("/<int:org_id>/accept_request/<int:user_id>")
+@login_required
+@organizer_required
+def accept_join_request(org_id, user_id):
+    """Accept a user's request to join an organization."""
+    organization = db.session.get(Organization, org_id)
+
+    user = db.session.get(User, user_id)
+    if not user:
+        return jsonify(error="User not found"), 404
+
+    association = db.session.execute(
+        member_association_table.select().where(
+            (member_association_table.c.user_id == user.id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+    ).first()
+
+    if association:
+        return jsonify(error="User is already a member of this organization"), 400
+
+    if user not in organization.join_requests:
+        return jsonify(error="User has not requested to join this organization"), 400
+
+    if organization.member_count >= organization.member_limit:
+        return jsonify(error="Cannot accept request. Member limit reached."), 400
+
+    db.session.execute(
+        insert(member_association_table).values(
+            user_id=user.id, organization_id=organization.id, role="member"
+        )
+    )
+    db.session.execute(
+        organization_join_requests_table.delete().where(
+            (organization_join_requests_table.c.user_id == user.id)
+            & (organization_join_requests_table.c.organization_id == organization.id)
+        )
+    )
+    db.session.commit()
+    organization.member_count += 1
+    db.session.commit()
+
+    return jsonify(success=True), 200
+
+
+@organizations_bp.post("/<int:org_id>/reject_request/<int:user_id>")
+@login_required
+@organizer_required
+def reject_join_request(org_id, user_id):
+    """Reject a user's request to join an organization."""
+    organization = db.session.get(Organization, org_id)
+
+    user = db.session.get(User, user_id)
+    if not user:
+        return jsonify(error="User not found"), 404
+
+    if user not in organization.join_requests:
+        return jsonify(error="User has not requested to join this organization"), 400
+
+    db.session.execute(
+        organization_join_requests_table.delete().where(
+            (organization_join_requests_table.c.user_id == user.id)
+            & (organization_join_requests_table.c.organization_id == organization.id)
+        )
+    )
     db.session.commit()
 
     return jsonify(success=True), 200
@@ -187,6 +453,7 @@ def toggle_archive_organization(org_id):
 @organizations_bp.post("/<int:org_id>/join")
 @login_required
 def join_organization(org_id):
+    """Join an organization directly if it's public and doesn't require approval."""
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found"), 404
@@ -198,11 +465,16 @@ def join_organization(org_id):
     if g.current_user in organization.all_members:
         return jsonify(error="User is already a member of this organization"), 400
 
+    if organization.member_count >= organization.member_limit:
+        return jsonify(error="Cannot join organization. Member limit reached."), 400
+
     db.session.execute(
         insert(member_association_table).values(
             user_id=user_id, organization_id=organization.id, role="member"
         )
     )
+    db.session.commit()
+    organization.member_count += 1
     db.session.commit()
 
     return jsonify(success=True), 200
@@ -212,9 +484,8 @@ def join_organization(org_id):
 @login_required
 @membership_required
 def leave_organization(org_id):
+    """Leave an organization."""
     organization = db.session.get(Organization, org_id)
-    if not organization:
-        return jsonify(error="Organization not found"), 404
 
     user_id = g.current_user.id
     if user_id == organization.owner_id:
@@ -227,6 +498,8 @@ def leave_organization(org_id):
         )
     )
     db.session.commit()
+    organization.member_count -= 1
+    db.session.commit()
 
     return jsonify(success=True), 200
 
@@ -235,12 +508,11 @@ def leave_organization(org_id):
 @login_required
 @owner_required
 def promote_to_organizer(org_id, user_id):
+    """Promote a member to an organizer."""
     organization = db.session.get(Organization, org_id)
-    if not organization:
-        return jsonify(error="Organization not found"), 404
 
     if user_id == organization.owner_id:
-        return jsonify(error="Cannot promote owner to organizer"), 400
+        return jsonify(error="Owner cannot promote themselves"), 400
 
     association = db.session.execute(
         member_association_table.select().where(
@@ -272,12 +544,11 @@ def promote_to_organizer(org_id, user_id):
 @login_required
 @owner_required
 def demote_to_member(org_id, user_id):
+    """Demote an organizer to a member."""
     organization = db.session.get(Organization, org_id)
-    if not organization:
-        return jsonify(error="Organization not found"), 404
 
     if user_id == organization.owner_id:
-        return jsonify(error="Cannot demote owner"), 400
+        return jsonify(error="Owner cannot demote themselves"), 400
 
     association = db.session.execute(
         member_association_table.select().where(
@@ -309,9 +580,8 @@ def demote_to_member(org_id, user_id):
 @login_required
 @owner_required
 def transfer_ownership(org_id, user_id):
+    """Transfer ownership of an organization to another member."""
     organization = db.session.get(Organization, org_id)
-    if not organization:
-        return jsonify(error="Organization not found"), 404
 
     association = db.session.execute(
         member_association_table.select().where(
