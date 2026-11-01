@@ -6,10 +6,10 @@ from sqlalchemy import func, select
 from auth_utils import login_required
 from extensions import db
 from models import WishlistItem
+from utils.countries import COUNTRIES, find_country
 
 wishlist_bp = Blueprint("wishlist", __name__, url_prefix="/api/wishlist")
 
-MAX_DESTINATION_LENGTH = 500
 MAX_ITEMS_PER_USER = 50
 
 
@@ -38,21 +38,23 @@ def list_wishlist():
     return jsonify(items=[item_to_dict(item) for item in items]), 200
 
 
+@wishlist_bp.get("/countries")
+@login_required
+def list_countries():
+    """Return the countries a user can choose from."""
+    return jsonify(countries=list(COUNTRIES)), 200
+
+
 @wishlist_bp.post("")
 @login_required
 def add_wishlist_item():
-    """Add a destination to the logged-in user's wish-list."""
+    """Add a country to the logged-in user's wish-list."""
     data = request.get_json(silent=True)
     raw = data.get("destination") if isinstance(data, dict) else None
-    destination = " ".join(raw.split()) if isinstance(raw, str) else ""
+    destination = find_country(raw) if isinstance(raw, str) else None
 
-    if not 1 <= len(destination) <= MAX_DESTINATION_LENGTH:
-        return (
-            jsonify(
-                error=f"Destination must be 1-{MAX_DESTINATION_LENGTH} characters."
-            ),
-            400,
-        )
+    if destination is None:
+        return jsonify(error="Please choose a country from the list."), 400
 
     user_id = g.current_user.id
     count = db.session.execute(
