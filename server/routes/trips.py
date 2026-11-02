@@ -11,6 +11,7 @@ from extensions import db
 from models import Trip, TripInvitation, TripParticipant, TripSuggestion, User
 from permissions import (
     can_edit_trip,
+    can_manage_trip,
     can_view_trip,
     has_pending_invitation,
     is_trip_participant,
@@ -27,6 +28,7 @@ def trip_to_dict(trip: Trip) -> dict:
     return {
         "id": trip.id,
         "title": trip.title,
+        "destination": trip.destination,
         "start_date": trip.start_date.isoformat(),
         "end_date": trip.end_date.isoformat(),
         "budget": str(trip.budget) if trip.budget is not None else None,
@@ -49,6 +51,9 @@ def create_trip():
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
+    destination = data.get("destination")
+    if isinstance(destination, str):
+        destination = destination.strip() or None
     start_date_str = data.get("start_date", "").strip()
     end_date_str = data.get("end_date", "").strip()
     budget = data.get("budget")
@@ -72,6 +77,7 @@ def create_trip():
 
     trip = Trip(
         title=title,
+        destination=destination,
         start_date=start_date,
         end_date=end_date,
         budget=budget,
@@ -86,6 +92,7 @@ def create_trip():
         jsonify(
             id=trip.id,
             title=trip.title,
+            destination=trip.destination,
             start_date=trip.start_date.isoformat(),
             end_date=trip.end_date.isoformat(),
             budget=str(trip.budget) if trip.budget is not None else None,
@@ -117,6 +124,7 @@ def list_my_trips():
         return dict(
             id=t.id,
             title=t.title,
+            destination=t.destination,
             start_date=t.start_date.isoformat(),
             end_date=t.end_date.isoformat(),
             is_archived=t.is_archived,
@@ -153,6 +161,7 @@ def get_trip(trip_id):
     return jsonify(
         id=trip.id,
         title=trip.title,
+        destination=trip.destination,
         start_date=trip.start_date.isoformat(),
         end_date=trip.end_date.isoformat(),
         budget=str(trip.budget) if trip.budget is not None else None,
@@ -179,6 +188,9 @@ def update_trip(trip_id):
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
+    destination = data.get("destination")
+    if isinstance(destination, str):
+        destination = destination.strip() or None
     start_date_str = data.get("start_date", "").strip()
     end_date_str = data.get("end_date", "").strip()
     budget = data.get("budget")
@@ -194,6 +206,8 @@ def update_trip(trip_id):
         budget = None
 
     trip.title = title
+    if "destination" in data:
+        trip.destination = destination
 
     if start_date_str:
         try:
@@ -218,6 +232,7 @@ def update_trip(trip_id):
         jsonify(
             id=trip.id,
             title=trip.title,
+            destination=trip.destination,
             start_date=trip.start_date.isoformat(),
             end_date=trip.end_date.isoformat(),
             budget=str(trip.budget) if trip.budget is not None else None,
@@ -236,7 +251,7 @@ def delete_trip(trip_id):
     if not trip:
         return jsonify(error="Trip not found"), 404
 
-    if g.current_user.id != trip.owner_id:
+    if not can_manage_trip(g.current_user.id, trip):
         return jsonify(error="Permission denied"), 403
 
     db.session.delete(trip)
@@ -253,7 +268,7 @@ def toggle_archive_trip(trip_id):
     if not trip:
         return jsonify(error="Trip not found"), 404
 
-    if g.current_user.id != trip.owner_id:
+    if not can_manage_trip(g.current_user.id, trip):
         return jsonify(error="Permission denied"), 403
 
     trip.is_archived = not trip.is_archived

@@ -64,7 +64,9 @@ export default function OrgLayout() {
                 </div>
             )}
 			<nav className={styles.tabs}>
-                <NavLink to="." end>Details</NavLink>
+                {/* TODO: add to organization details in future user stories */}
+                {/* <NavLink to="." end>Details</NavLink> */}
+                <NavLink to="./trips" end>Trips</NavLink>
 				<NavLink to="./members" end>Members</NavLink>
                 {(is_owner || is_organizer) && is_request_to_join && is_public && <NavLink to="./join-requests" end>Join Requests</NavLink>}
 			</nav>

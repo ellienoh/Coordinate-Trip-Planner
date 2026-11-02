@@ -1,6 +1,7 @@
 export interface Trip {
   id: number;
   title: string;
+  destination: string | null;
   start_date: string;
   end_date: string;
   budget: string | null;

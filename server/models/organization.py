@@ -62,6 +62,11 @@ class Organization(db.Model):
         back_populates="org_join_requests",
         order_by="User.username",
     )
+    trips_shared = db.relationship(
+        "Trip",
+        secondary="organization_trips_shared",
+        back_populates="organizations_shared_with",
+    )
 
 
 member_association_table = db.Table(
@@ -105,6 +110,22 @@ organization_join_requests_table = db.Table(
         "organization_id",
         db.Integer,
         db.ForeignKey("organizations.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
+organization_trips_shared_table = db.Table(
+    "organization_trips_shared",
+    db.Column(
+        "organization_id",
+        db.Integer,
+        db.ForeignKey("organizations.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "trip_id",
+        db.Integer,
+        db.ForeignKey("trips.id", ondelete="CASCADE"),
         primary_key=True,
     ),
 )

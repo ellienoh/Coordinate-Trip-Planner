@@ -12,6 +12,7 @@ class Trip(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
+    destination = db.Column(db.String(500), nullable=True)
     start_date = db.Column(db.Date, nullable=False)
     end_date = db.Column(db.Date, nullable=False)
     budget = db.Column(db.Numeric(10, 2), nullable=True)
@@ -29,3 +30,8 @@ class Trip(db.Model):
     )
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
     owner = db.relationship("User", back_populates="owned_trips")
+    organizations_shared_with = db.relationship(
+        "Organization",
+        secondary="organization_trips_shared",
+        back_populates="trips_shared",
+    )

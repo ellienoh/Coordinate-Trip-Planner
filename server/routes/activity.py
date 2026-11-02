@@ -8,6 +8,7 @@ from sqlalchemy import select
 from auth_utils import login_required
 from extensions import db
 from models import Activity, Trip, TripInvitation, TripParticipant
+from permissions import can_manage_trip
 from utils.activity_order import insertion_position
 from utils.conflicts import find_conflicts, find_trip_conflicts
 from utils.time_utils import parse_optional_time, validate_times
@@ -23,7 +24,7 @@ def load_owned_trip(trip_id: int):
     trip = db.session.get(Trip, trip_id)
     if trip is None:
         return None, (jsonify(error="Trip not found"), 404)
-    if trip.owner_id != g.current_user.id:
+    if not can_manage_trip(g.current_user.id, trip):
         return None, (jsonify(error="Permission denied"), 403)
     return trip, None
 

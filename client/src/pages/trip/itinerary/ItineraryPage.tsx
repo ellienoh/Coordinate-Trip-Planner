@@ -10,7 +10,7 @@ export default function ItineraryPage() {
     const navigate = useNavigate();
     const { trip_id } = useParams();
     const [trip_name, set_trip_name] = useState("");
-    const [is_owner, set_is_owner] = useState(false);
+    const [can_edit, set_can_edit] = useState(false);
     const [activities, set_activities] = useState<Activity[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState("");
@@ -53,10 +53,9 @@ export default function ItineraryPage() {
             set_loading(true);
             set_error("");
             try {
-                const [trip_res, acts_res, me_res] = await Promise.all([
+                const [trip_res, acts_res] = await Promise.all([
                     fetch(`${API_BASE}/api/trips/${trip_id}`, { credentials: "include" }),
                     fetch(`${API_BASE}/api/trips/${trip_id}/activities`, { credentials: "include" }),
-                    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" }),
                 ]);
 
                 if (trip_res.status === 401 || acts_res.status === 401) {
@@ -71,12 +70,10 @@ export default function ItineraryPage() {
 
                 const trip = await trip_res.json();
                 const data: { activities: Activity[] } = await acts_res.json();
-                const me = me_res.ok ? await me_res.json() : null;
-
                 if (!cancelled) {
                     set_trip_name(trip.title);
                     set_activities(data.activities);
-                    set_is_owner(me !== null && trip.owner_id === me.id);
+                    set_can_edit(trip.can_edit === true);
                 }
             } catch (err) {
                 if (!cancelled) set_error(err instanceof Error ? err.message : "Something went wrong.");
@@ -120,7 +117,7 @@ export default function ItineraryPage() {
     return (
         <main>
             <h1>{trip_name}</h1>
-            <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>
+            {can_edit && <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>}
             {delete_error && <p className="error">{delete_error}</p>}
 
             {activities.length === 0 ? (
@@ -132,10 +129,10 @@ export default function ItineraryPage() {
                         <DayActivityList
                             date={date}
                             activities={day_activities}
-                            can_reorder={is_owner}
+                            can_reorder={can_edit}
                             on_reorder={handle_reorder}
-                            on_edit={is_owner ? handle_edit : undefined}
-                            on_delete={is_owner ? handleDelete : undefined}
+                            on_edit={can_edit ? handle_edit : undefined}
+                            on_delete={can_edit ? handleDelete : undefined}
                         />
                     </section>
                 ))
