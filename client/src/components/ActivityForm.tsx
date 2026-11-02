@@ -59,7 +59,7 @@ export default function ActivityForm({
           <input 
             id="activity-start-input" 
             type="time"
-            value={values.start_time} 
+            value={values.start_time ?? ""} 
             onChange={e => update("start_time", e.target.value)}
             />
         </div>
@@ -68,8 +68,8 @@ export default function ActivityForm({
           <input 
             id="activity-end-input" 
             type="time" 
-            min={values.start_time}
-            value={values.end_time} 
+            min={values.start_time ?? undefined}
+            value={values.end_time ?? ""}
             onChange={e => update("end_time", e.target.value)} 
             />
         </div>

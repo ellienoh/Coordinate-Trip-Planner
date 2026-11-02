@@ -130,5 +130,14 @@ Prompt: To avoid migration problems after rebasing, should I downgrade before ch
 Date: 11-01-2026
 Prompt: What do I need to be looking to test for
 
+Date: 11-01-2026
+Prompt: What libraries can I use for map integration?
+
+Date: 11-01-2026
+Prompt: give me test data and the basic html for the activity map
+
+Date: 11-01-2026
+Prompt: How do I stop this warning from building? is the map import too big?
+
 Date: 11-03-2026
 Prompt: give me a check_migrations file

@@ -1,10 +1,17 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, lazy, Suspense } from "react";
 import { formatDate } from "@/utils/TimeFormatter";
 import { useNavigate, useParams } from "react-router";
 import DayActivityList from "@/components/DayActivityList";
 import type { Activity } from "@/types/Activity";
 import { API_BASE } from "@/config";
 import { reorder_activities } from "@/api/activities";
+// import ActivityMap from "@/components/ActivityMap";
+import { MAP_TEST_ACTIVITIES } from "@/dev/mapTestActivities";
+import { } from "react";
+
+const ActivityMap = lazy(() => import("@/components/ActivityMap"));
+
+const USE_MAP_TEST_DATA = true; // flip to false (and delete the import) once geocoding is in
 
 export default function ItineraryPage() {
     const navigate = useNavigate();
@@ -123,6 +130,10 @@ export default function ItineraryPage() {
             <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>
             {delete_error && <p className="error">{delete_error}</p>}
 
+            <Suspense fallback={<p>Loading map…</p>}>
+            <ActivityMap activities={USE_MAP_TEST_DATA ? MAP_TEST_ACTIVITIES : activities} />
+            </Suspense>
+            
             {activities.length === 0 ? (
                 <p className="empty-message">No activities!</p>
             ) : (
