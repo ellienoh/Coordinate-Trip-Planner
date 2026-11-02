@@ -62,3 +62,11 @@ class TestLambdaHandlers:
 
         assert callable(find_conflicts)
         assert callable(find_trip_conflicts)
+
+    def test_permissions_importable(self):
+        """permissions must be importable — packaged in the Lambda ZIP."""
+        from permissions import can_edit_trip, can_view_trip, is_trip_participant
+
+        assert callable(can_view_trip)
+        assert callable(can_edit_trip)
+        assert callable(is_trip_participant)
