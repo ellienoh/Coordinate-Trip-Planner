@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { API_BASE } from "@/config";
 import Avatar from "@/components/Avatar";
 import styles from "./UserSearchPage.module.css";
@@ -11,6 +11,7 @@ interface SearchResult {
 }
 
 export default function UserSearchPage() {
+    const navigate = useNavigate();
     const [query, set_query] = useState("");
     const [results, set_results] = useState<SearchResult[]>([]);
     const [searched, set_searched] = useState(false);
@@ -72,7 +73,7 @@ export default function UserSearchPage() {
 
             <ul className={styles.results}>
                 {results.map(user => (
-                    <li key={user.username}>
+                    <li key={user.username} className={styles.result_row}>
                         <Link to={`/users/${user.username}`} className={styles.result}>
                             <Avatar
                                 name={user.username}
@@ -85,6 +86,13 @@ export default function UserSearchPage() {
                                 <span className={styles.handle}>@{user.username}</span>
                             </span>
                         </Link>
+                        <button
+                            type="button"
+                            className="invite-button"
+                            onClick={() => navigate(`/friends?username=${encodeURIComponent(user.username)}`)}
+                        >
+                            Add Friend
+                        </button>
                     </li>
                 ))}
             </ul>

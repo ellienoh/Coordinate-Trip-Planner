@@ -6,4 +6,5 @@ export interface Profile {
     profile_picture_url: string | null;
     is_public: boolean;
     dm_privacy: string;
+    friends_list_visibility: string;
 }

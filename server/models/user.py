@@ -14,6 +14,10 @@ class User(db.Model):
             "dm_privacy IN ('anyone', 'mutual_friends', 'friends', 'nobody')",
             name="ck_users_dm_privacy",
         ),
+        sa.CheckConstraint(
+            "friends_list_visibility IN ('everyone', 'friends', 'nobody')",
+            name="ck_users_friends_list_visibility",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -29,6 +33,10 @@ class User(db.Model):
     # Who may send this user direct messages
     dm_privacy = db.Column(
         db.String(20), nullable=False, default="anyone", server_default="anyone"
+    )
+    # Who may view this user's friends list
+    friends_list_visibility = db.Column(
+        db.String(20), nullable=False, default="everyone", server_default="everyone"
     )
 
     owned_organizations = db.relationship(

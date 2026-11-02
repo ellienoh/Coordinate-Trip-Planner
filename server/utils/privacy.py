@@ -8,6 +8,9 @@ from models import FriendRequest, UserBlock
 # The choices for "who can send me direct messages"
 DM_OPTIONS = ("anyone", "mutual_friends", "friends", "nobody")
 
+# The choices for "who can see my friends list"
+FRIENDS_LIST_VISIBILITY_OPTIONS = ("everyone", "friends", "nobody")
+
 BLOCKED_BY_THEM_MESSAGE = "You have been blocked by this user."
 YOU_BLOCKED_MESSAGE = "You have blocked this user. Unblock them to interact."
 
