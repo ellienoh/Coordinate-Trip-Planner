@@ -40,6 +40,7 @@ export default function NavigationBar() {
       <div className="nav-links">
         <NavLink to="home" end>Home</NavLink>
         <NavLink to="faq" end>FAQ</NavLink>
+        <NavLink to="report-bug" end>Report a Bug</NavLink>
         <NavLink to="trips">Trips</NavLink>
         <NavLink to="/friends" end>
           Friends
