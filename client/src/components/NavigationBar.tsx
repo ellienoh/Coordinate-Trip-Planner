@@ -48,7 +48,8 @@ export default function NavigationBar() {
           )}
         </NavLink>
         <NavLink to="/search">Find Users</NavLink>
-        <NavLink to="/orgs">Organizations</NavLink>
+        <NavLink to="/public-orgs">Discover Organizations</NavLink>
+        <NavLink to="/my-orgs">My Organizations</NavLink>
         <NavLink to="/invitations">Invitations</NavLink>
       </div>
 

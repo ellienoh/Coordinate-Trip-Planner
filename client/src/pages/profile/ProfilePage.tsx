@@ -6,6 +6,7 @@ import ProfileEditForm from "@/components/ProfileEditForm";
 import Avatar from "@/components/Avatar";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
 import WishlistSection from "@/components/WishlistSection";
+import PrivacySection from "@/components/PrivacySection";
 
 export default function ProfilePage() {
     const [profile, set_profile] = useState<Profile | null>(null);
@@ -55,6 +56,7 @@ export default function ProfilePage() {
                 </div>
                 <p>{profile.is_public ? "Public profile" : "Private profile"}</p>
                 <WishlistSection />
+                <PrivacySection initial_value={profile.dm_privacy} />
                 <button className="submit-button" onClick={() => set_editing(true)}>
                     Edit Profile
                 </button>

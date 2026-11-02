@@ -61,7 +61,7 @@ export default function ActivityForm({
             type="time"
             value={values.start_time} 
             onChange={e => update("start_time", e.target.value)}
-            required />
+            />
         </div>
         <div className="row-element">
           <label htmlFor="activity-end-input" className="input-label">End</label>
@@ -71,7 +71,7 @@ export default function ActivityForm({
             min={values.start_time}
             value={values.end_time} 
             onChange={e => update("end_time", e.target.value)} 
-            required />
+            />
         </div>
       </div>
 

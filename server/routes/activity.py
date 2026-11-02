@@ -8,7 +8,9 @@ from sqlalchemy import select
 from auth_utils import login_required
 from extensions import db
 from models import Activity, Trip, TripInvitation, TripParticipant
+from utils.activity_order import insertion_position
 from utils.conflicts import find_conflicts, find_trip_conflicts
+from utils.time_utils import parse_optional_time, validate_times
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
 MAX_TITLE_LENGTH = 200
@@ -66,9 +68,12 @@ def activity_to_dict(activity: Activity) -> dict:
         "trip_id": activity.trip_id,
         "title": activity.title,
         "date": activity.date.isoformat(),
-        "start_time": activity.start_time.strftime("%H:%M"),
-        "end_time": activity.end_time.strftime("%H:%M"),
+        "start_time": activity.start_time.strftime("%H:%M")
+        if activity.start_time
+        else None,
+        "end_time": activity.end_time.strftime("%H:%M") if activity.end_time else None,
         "location": activity.location,
+        "position": activity.position,
         "created_at": activity.created_at.isoformat(),
         "note": activity.note,
     }
@@ -88,10 +93,6 @@ def create_activity(trip_id):
     title = (_v if isinstance(_v, str) else "").strip()
     _v = data.get("date")
     date_str = (_v if isinstance(_v, str) else "").strip()
-    _v = data.get("start_time")
-    start_time_str = (_v if isinstance(_v, str) else "").strip()
-    _v = data.get("end_time")
-    end_time_str = (_v if isinstance(_v, str) else "").strip()
     _v = data.get("location")
     location = (_v if isinstance(_v, str) else "").strip()
     _v = data.get("note")
@@ -101,10 +102,6 @@ def create_activity(trip_id):
         return jsonify(error="title is required"), 400
     if not date_str:
         return jsonify(error="date is required"), 400
-    if not start_time_str:
-        return jsonify(error="start_time is required"), 400
-    if not end_time_str:
-        return jsonify(error="end_time is required"), 400
     if not location:
         return jsonify(error="location is required"), 400
     if len(title) > MAX_TITLE_LENGTH:
@@ -129,27 +126,22 @@ def create_activity(trip_id):
         return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
 
     try:
-        start_time = datetime.strptime(start_time_str, "%H:%M").time()
-    except ValueError:
-        return jsonify(error="Invalid start_time format. Use HH:MM."), 400
+        start_time = parse_optional_time(data.get("start_time"), "start_time")
+        end_time = parse_optional_time(data.get("end_time"), "end_time")
+        validate_times(start_time, end_time)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
 
-    try:
-        end_time = datetime.strptime(end_time_str, "%H:%M").time()
-    except ValueError:
-        return jsonify(error="Invalid end_time format. Use HH:MM."), 400
-
-    if start_time >= end_time:
-        return jsonify(error="start_time must be before end_time"), 400
-
-    conflicts = find_trip_conflicts(trip_id, date, start_time, end_time)
-    if conflicts and not data.get("allow_conflicts"):
-        return (
-            jsonify(
-                error="Activity conflicts with existing activities",
-                conflicts=[activity_to_dict(a) for a in conflicts],
-            ),
-            409,
-        )
+    if start_time is not None and end_time is not None:
+        conflicts = find_trip_conflicts(trip_id, date, start_time, end_time)
+        if conflicts and not data.get("allow_conflicts"):
+            return (
+                jsonify(
+                    error="Activity conflicts with existing activities",
+                    conflicts=[activity_to_dict(a) for a in conflicts],
+                ),
+                409,
+            )
 
     activity = Activity(
         trip_id=trip_id,
@@ -157,6 +149,7 @@ def create_activity(trip_id):
         date=date,
         start_time=start_time,
         end_time=end_time,
+        position=insertion_position(trip_id, date, start_time, end_time),
         location=location,
         note=note or None,
     )
@@ -177,15 +170,19 @@ def get_activities(trip_id):
         db.session.execute(
             select(Activity)
             .where(Activity.trip_id == trip_id)
-            .order_by(Activity.date, Activity.start_time)
+            .order_by(Activity.date, Activity.position)
         )
         .scalars()
         .all()
     )
+    timed = [
+        a for a in activities if a.start_time is not None and a.end_time is not None
+    ]
+
     result = []
     for a in activities:
         item = activity_to_dict(a)
-        item["has_conflict"] = bool(
+        item["has_conflict"] = a in timed and bool(
             find_conflicts(
                 a.date, a.start_time, a.end_time, activities, exclude_id=a.id
             )
@@ -227,6 +224,8 @@ def update_activity(trip_id, activity_id):
             )
         activity.title = title
 
+    original_date = activity.date
+
     if "date" in data:
         _v = data["date"]
         try:
@@ -236,23 +235,23 @@ def update_activity(trip_id, activity_id):
         except ValueError:
             return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
 
-    if "start_time" in data:
-        _v = data["start_time"]
-        try:
-            activity.start_time = datetime.strptime(
-                _v.strip() if isinstance(_v, str) else "", "%H:%M"
-            ).time()
-        except ValueError:
-            return jsonify(error="Invalid start_time format. Use HH:MM."), 400
+    if activity.date != original_date:
+        activity.position = insertion_position(
+            trip_id,
+            activity.date,
+            activity.start_time,
+            activity.end_time,
+            exclude_id=activity.id,
+        )
 
-    if "end_time" in data:
-        _v = data["end_time"]
-        try:
-            activity.end_time = datetime.strptime(
-                _v.strip() if isinstance(_v, str) else "", "%H:%M"
-            ).time()
-        except ValueError:
-            return jsonify(error="Invalid end_time format. Use HH:MM."), 400
+    try:
+        if "start_time" in data:
+            activity.start_time = parse_optional_time(data["start_time"], "start_time")
+        if "end_time" in data:
+            activity.end_time = parse_optional_time(data["end_time"], "end_time")
+        validate_times(activity.start_time, activity.end_time)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
 
     if "location" in data:
         _v = data["location"]
@@ -268,28 +267,77 @@ def update_activity(trip_id, activity_id):
             )
         activity.location = location
 
-    if activity.start_time >= activity.end_time:
-        return jsonify(error="start_time must be before end_time"), 400
-
-    conflicts = find_trip_conflicts(
-        trip_id,
-        activity.date,
-        activity.start_time,
-        activity.end_time,
-        exclude_id=activity.id,
-    )
-    if conflicts and not data.get("allow_conflicts"):
-        return (
-            jsonify(
-                error="Activity conflicts with existing activities",
-                conflicts=[activity_to_dict(a) for a in conflicts],
-            ),
-            409,
+    if activity.start_time is not None and activity.end_time is not None:
+        conflicts = find_trip_conflicts(
+            trip_id,
+            activity.date,
+            activity.start_time,
+            activity.end_time,
+            exclude_id=activity.id,
         )
+        if conflicts and not data.get("allow_conflicts"):
+            return (
+                jsonify(
+                    error="Activity conflicts with existing activities",
+                    conflicts=[activity_to_dict(a) for a in conflicts],
+                ),
+                409,
+            )
 
     db.session.commit()
 
     return jsonify(activity_to_dict(activity)), 200
+
+
+@activity_bp.put("/activities/order")
+@login_required
+def reorder_activities(trip_id):
+    """Replace the custom order of one day's activities."""
+    trip, error = load_owned_trip(trip_id)
+    if error:
+        return error
+
+    data = request.get_json(silent=True) or {}
+
+    _v = data.get("date")
+    try:
+        date = datetime.strptime(
+            _v.strip() if isinstance(_v, str) else "", "%Y-%m-%d"
+        ).date()
+    except ValueError:
+        return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
+
+    ids = data.get("activity_ids")
+    if not isinstance(ids, list) or not all(
+        isinstance(i, int) and not isinstance(i, bool) for i in ids
+    ):
+        return jsonify(error="activity_ids must be a list of integers"), 400
+    if len(ids) != len(set(ids)):
+        return jsonify(error="activity_ids must not contain duplicates"), 400
+
+    day = (
+        db.session.execute(
+            select(Activity).where(
+                Activity.trip_id == trip_id,
+                Activity.date == date,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    by_id = {a.id: a for a in day}
+
+    if set(ids) != set(by_id):
+        return (
+            jsonify(error="Activity list is out of date. Reload and try again."),
+            409,
+        )
+
+    for index, activity_id in enumerate(ids):
+        by_id[activity_id].position = index
+    db.session.commit()
+
+    return jsonify(activities=[activity_to_dict(by_id[i]) for i in ids]), 200
 
 
 @activity_bp.delete("/activities/<int:activity_id>")

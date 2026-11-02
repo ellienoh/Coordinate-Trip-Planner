@@ -76,7 +76,7 @@ def owner_required(view):
     return wrapped
 
 
-def organizor_required(view):
+def organizer_required(view):
     """Reject the request with 403 unless the user is an organizer."""
 
     @wraps(view)

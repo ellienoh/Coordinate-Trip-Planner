@@ -25,6 +25,10 @@ class Organization(db.Model):
     )
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
     org_type = db.Column(db.String(50), nullable=True)
+    is_public = db.Column(db.Boolean, nullable=False, default=False)
+    request_to_join = db.Column(db.Boolean, nullable=False, default=False)
+    member_limit = db.Column(db.Integer, nullable=True)
+    member_count = db.Column(db.Integer, nullable=False, default=1)
     owner = db.relationship(
         "User",
         secondary="organization_members",
@@ -50,6 +54,12 @@ class Organization(db.Model):
         primaryjoin="and_(Organization.id == organization_members.c.organization_id, "
         "organization_members.c.role == 'organizer')",
         viewonly=True,
+        order_by="User.username",
+    )
+    join_requests = db.relationship(
+        "User",
+        secondary="organization_join_requests",
+        back_populates="org_join_requests",
         order_by="User.username",
     )
 
@@ -80,5 +90,21 @@ member_association_table = db.Table(
         "organization_id",
         unique=True,
         postgresql_where=sa.text("role = 'owner'"),
+    ),
+)
+
+organization_join_requests_table = db.Table(
+    "organization_join_requests",
+    db.Column(
+        "user_id",
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "organization_id",
+        db.Integer,
+        db.ForeignKey("organizations.id", ondelete="CASCADE"),
+        primary_key=True,
     ),
 )

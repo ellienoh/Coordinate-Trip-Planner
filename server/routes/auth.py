@@ -36,6 +36,7 @@ def user_to_dict(user: User) -> dict:
         "biography": user.biography,
         "profile_picture_url": user.profile_picture_url,
         "is_public": user.is_public,
+        "dm_privacy": user.dm_privacy,
     }
 
 

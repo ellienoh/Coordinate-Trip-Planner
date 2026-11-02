@@ -2,27 +2,34 @@ import {useEffect, useState} from "react";
 import {useNavigate} from "react-router";
 import { API_BASE } from "@/config";
 import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
+import LeaveOrgModal from "@/components/LeaveOrgModal";
 import type { Organization } from "@/types/Organization";
 
 export default function OrgMenuPage() {
     const navigate = useNavigate();
     const [currentTab, setCurrentTab] = useState<'active-orgs' | 'archived-orgs'>('active-orgs');
-    const [orgs, set_orgs] = useState<Organization[]>([]);
+    const [owned_orgs, set_owned_orgs] = useState<Organization[]>([]);
+    const [member_orgs, set_member_orgs] = useState<Organization[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
     const [will_delete, set_will_delete] = useState(false);
+    const [will_leave, set_will_leave] = useState(false);
     const [pending_id, set_pending_id] = useState(0);
 
     useEffect(() => {
         async function loadOrgs() {
             try {
-                const res = await fetch(`${API_BASE}/api/orgs`, { credentials: "include" });
+                const res = await fetch(`${API_BASE}/api/orgs/owned_orgs`);
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Could not load organizations.');
+                if (!res.ok) throw new Error(data.error || 'Could not load owned organizations.');
+                const res2 = await fetch(`${API_BASE}/api/orgs/member_orgs`);
+                const data2 = await res2.json();
+                if (!res2.ok) throw new Error(data2.error || 'Could not load member organizations.');
+                set_member_orgs(data2.active);
                 if (currentTab === 'active-orgs') {
-                    set_orgs(data.active);
+                    set_owned_orgs(data.active);
                 } else {
-                    set_orgs(data.archived);
+                    set_owned_orgs(data.archived);
                 }
             } catch (err) {
                 set_error(err instanceof Error ? err.message : 'Something went wrong.');
@@ -39,7 +46,7 @@ export default function OrgMenuPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not archive organization.');
             if (data.success) {
-                set_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
+                set_owned_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
             } else {
                 set_error(data.error || 'Could not archive organization.');
             }
@@ -54,7 +61,7 @@ export default function OrgMenuPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not delete organization.');
             if (data.success) {
-                set_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
+                set_owned_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
             } else {
                 set_error(data.error || 'Could not delete organization.');
             }
@@ -62,11 +69,27 @@ export default function OrgMenuPage() {
             set_error(err instanceof Error ? err.message : 'Something went wrong.');
         }
     }
+
+    async function handleLeaveOrg(orgId: number) {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/leave`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not leave organization.');
+            if (data.success) {
+                set_member_orgs(prevOrgs => prevOrgs.filter(org => org.id !== orgId));
+            } else {
+                set_error(data.error || 'Could not leave organization.');
+            }
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+
     
     return (
 
         <div className="org-menu-page">
-            <h1 className="org-menu-title">Organizations</h1>
+            <h2 className="org-menu-title">Organizations I Own</h2>
             
             {!error && !loading && (
                 <div className="org-menu-controls">
@@ -106,17 +129,17 @@ export default function OrgMenuPage() {
 
             {loading && <p className="org-menu-loading">Loading...</p>}
             {error && <p className="org-menu-error">{error === "Authentication required" ? "Log in to view your organizations." : error}</p>}
-            {!loading && !error && orgs.length === 0 && <p className="org-menu-empty">
+            {!loading && !error && owned_orgs.length === 0 && <p className="org-menu-empty">
                 {currentTab === 'active-orgs' ? 'No active organizations.' : 'No archived organizations.'}
             </p>}
 
             <div className="org-list">
-                {orgs.map((item) => (
+                {owned_orgs.map((item) => (
                     <div key={item.id} className="org-item">
                         <div className="org-item-details">
                             <div className="org-title-container">
-                                <h2 className="org-title">{item.title}</h2>
-                                <h2 className="org-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+                                <h3 className="org-title">{item.title}</h3>
+                                <h3 className="org-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h3>
                             </div>
                             <p className="org-about">{item.about}</p>
                         </div>
@@ -134,12 +157,51 @@ export default function OrgMenuPage() {
                     </div>
                 ))}
             </div>
+
+            <br />
+
+            <h2>Memberships</h2>
+
+            {loading && <p className="org-menu-loading">Loading...</p>}
+            {error && <p className="org-menu-error">{error === "Authentication required" ? "Log in to view your organizations." : error}</p>}
+            {!loading && !error && member_orgs.length === 0 && <p className="org-menu-empty">
+                You are not a member of any organizations.
+            </p>}
+            
+            <div className="org-list">
+                {member_orgs.map((item) => (
+                    <div key={item.id} className="org-item">
+                        <div className="org-item-details">
+                            <div className="org-title-container">
+                                <h3 className="org-title">{item.title}</h3>
+                            </div>
+                            <p className="org-about">{item.about}</p>
+                        </div>
+                        <div className="org-item-actions">
+                            <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}`); }}>
+                                View More
+                            </button>
+                            <button className="leave-button" onClick={() => {set_pending_id(item.id); set_will_leave(true); }}>
+                                Leave Organization
+                            </button>
+                        </div>
+                    </div>
+                ))}
+            </div>
+
             <ConfirmDeleteModal
                 will_delete={will_delete}
                 object="organization"
                 saving={false}
                 on_no={() => set_will_delete(false)}
                 on_yes={() => {handleDeleteOrg(pending_id); set_will_delete(false);}}
+            />
+
+            <LeaveOrgModal
+                will_leave={will_leave}
+                saving={false}
+                on_no={() => set_will_leave(false)}
+                on_yes={() => {handleLeaveOrg(pending_id); set_will_leave(false);}}
             />
         </div>
     );

@@ -10,6 +10,10 @@ class User(db.Model):
     __table_args__ = (
         sa.CheckConstraint("username ~ '^[a-z0-9_]{3,50}$'"),
         sa.CheckConstraint("email = lower(email)"),
+        sa.CheckConstraint(
+            "dm_privacy IN ('anyone', 'mutual_friends', 'friends', 'nobody')",
+            name="ck_users_dm_privacy",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -21,6 +25,10 @@ class User(db.Model):
     profile_picture_url = db.Column(db.String(500), nullable=True)
     is_public = db.Column(
         db.Boolean, nullable=False, default=True, server_default=sa.true()
+    )
+    # Who may send this user direct messages
+    dm_privacy = db.Column(
+        db.String(20), nullable=False, default="anyone", server_default="anyone"
     )
 
     owned_organizations = db.relationship(
@@ -35,7 +43,16 @@ class User(db.Model):
     memberships = db.relationship(
         "Organization",
         secondary="organization_members",
+        primaryjoin="and_(User.id == organization_members.c.user_id, "
+        "organization_members.c.role != 'owner')",
+        viewonly=True,
         back_populates="members",
+    )
+
+    org_join_requests = db.relationship(
+        "Organization",
+        secondary="organization_join_requests",
+        back_populates="join_requests",
     )
 
     owned_trips = db.relationship(

@@ -5,4 +5,5 @@ export interface Profile {
     biography: string | null;
     profile_picture_url: string | null;
     is_public: boolean;
+    dm_privacy: string;
 }
