@@ -70,3 +70,22 @@ class TestLambdaHandlers:
         assert callable(can_view_trip)
         assert callable(can_edit_trip)
         assert callable(is_trip_participant)
+
+    def test_check_migration_safety_is_callable(self):
+        """check_migration_safety exposes a callable handler."""
+        import migrate_handler
+
+        assert callable(migrate_handler.check_migration_safety)
+
+    def test_check_migration_safety_on_migrated_db(self):
+        """On a post-1e4738723243 DB, check_migration_safety returns already_migrated.
+
+        The local dev DB is at 2455de419fd5 — trip_participants.username was
+        replaced by user_id in 1e4738723243. The function must detect this and
+        return a clear status rather than crashing with UndefinedColumn.
+        """
+        import migrate_handler
+
+        result = migrate_handler.check_migration_safety({}, None)
+        assert result["status"] == "already_migrated"
+        assert "1e4738723243" in result["message"]

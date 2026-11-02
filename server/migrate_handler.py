@@ -54,6 +54,89 @@ def check_version(event, context):
     }
 
 
+def check_migration_safety(event, context):
+    """Read-only pre-migration safety check for the bf005c373fb4 → 2455de419fd5 upgrade.
+
+    Counts rows that 1e4738723243 would DELETE (usernames with no matching user),
+    and returns the UNIQUE constraint names on trip_participants so the drop_constraint
+    call can be verified before running.
+
+    Read-only: SELECT and information_schema queries only.
+    Never calls upgrade(), stamp(), downgrade(), or any Alembic write operation.
+    Safe to invoke at any time without risk of schema changes.
+    """
+    from extensions import db
+
+    app = create_app()
+    with app.app_context():
+        # Check whether the pre-migration schema is still in place.
+        # If trip_participants.username is gone, migration 1e4738723243 already ran
+        # and this check is no longer applicable.
+        username_col_exists = db.session.execute(
+            text(
+                "SELECT COUNT(*) FROM information_schema.columns"
+                " WHERE table_name = 'trip_participants'"
+                "   AND column_name = 'username'"
+            )
+        ).scalar()
+
+        if not username_col_exists:
+            return {
+                "status": "already_migrated",
+                "message": (
+                    "trip_participants.username does not exist — "
+                    "migration 1e4738723243 has already been applied."
+                ),
+            }
+
+        # Orphan counts — rows 1e4738723243 would permanently delete.
+        # Returns counts only; no usernames or other personal data are exposed.
+        orphan_participants = db.session.execute(
+            text(
+                "SELECT COUNT(*) FROM trip_participants tp"
+                " WHERE NOT EXISTS ("
+                "   SELECT 1 FROM users u WHERE u.username = tp.username"
+                " )"
+            )
+        ).scalar()
+
+        orphan_invitations = db.session.execute(
+            text(
+                "SELECT COUNT(*) FROM trip_invitations ti"
+                " WHERE NOT EXISTS ("
+                "   SELECT 1 FROM users u WHERE u.username = ti.invitee_username"
+                " )"
+            )
+        ).scalar()
+
+        # Unique constraint names on trip_participants.
+        # 1e4738723243 drops trip_participants_trip_id_username_key — verify it exists.
+        constraints = db.session.execute(
+            text(
+                "SELECT constraint_name FROM information_schema.table_constraints"
+                " WHERE table_name = 'trip_participants'"
+                "   AND constraint_type = 'UNIQUE'"
+                " ORDER BY constraint_name"
+            )
+        ).fetchall()
+
+    expected_constraint = "trip_participants_trip_id_username_key"
+    constraint_names = [r[0] for r in constraints]
+
+    return {
+        "status": "ok",
+        "orphan_trip_participants": orphan_participants,
+        "orphan_trip_invitations": orphan_invitations,
+        "trip_participants_unique_constraints": constraint_names,
+        "expected_constraint_present": expected_constraint in constraint_names,
+        "safe_to_migrate": (
+            orphan_participants == 0
+            and orphan_invitations == 0
+            and expected_constraint in constraint_names
+        ),
+    }
+
+
 def check_post_migration(event, context):
     """Verify revision and activities.note column in one read-only call.
 
