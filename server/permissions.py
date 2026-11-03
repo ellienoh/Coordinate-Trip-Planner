@@ -23,6 +23,31 @@ def is_trip_participant(trip_id: int, user_id: int) -> bool:
     )
 
 
+def is_org_member(organization_id: int, user_id: int) -> bool:
+    return (
+        db.session.execute(
+            select(member_association_table.c.user_id).where(
+                member_association_table.c.organization_id == organization_id,
+                member_association_table.c.user_id == user_id,
+            )
+        ).first()
+        is not None
+    )
+
+
+def is_org_organizer_owner(organization_id: int, user_id: int) -> bool:
+    return (
+        db.session.execute(
+            select(member_association_table.c.user_id).where(
+                member_association_table.c.organization_id == organization_id,
+                member_association_table.c.user_id == user_id,
+                member_association_table.c.role.in_(("owner", "organizer")),
+            )
+        ).first()
+        is not None
+    )
+
+
 def has_pending_invitation(trip_id: int, user_id: int) -> bool:
     return (
         db.session.execute(
@@ -38,25 +63,16 @@ def has_pending_invitation(trip_id: int, user_id: int) -> bool:
 
 def can_view_trip(user_id: int, trip: Trip) -> bool:
     """Owner, participants, pending invitees, and organization members can view."""
+    organization_id = db.session.execute(
+        select(organization_trips_shared_table.c.organization_id).where(
+            organization_trips_shared_table.c.trip_id == trip.id
+        )
+    ).scalar_one_or_none()
     return (
         user_id == trip.owner_id
         or is_trip_participant(trip.id, user_id)
         or has_pending_invitation(trip.id, user_id)
-        or is_organization_trip(trip)
-        and db.session.execute(
-            select(member_association_table.c.user_id)
-            .join(
-                organization_trips_shared_table,
-                organization_trips_shared_table.c.organization_id
-                == member_association_table.c.organization_id,
-            )
-            .where(
-                organization_trips_shared_table.c.trip_id == trip.id,
-                member_association_table.c.user_id == user_id,
-            )
-        ).first()
-        is not None
-        or has_pending_invitation(trip.id, user_id)
+        or (is_organization_trip(trip) and is_org_member(organization_id, user_id))
     )
 
 
@@ -83,19 +99,12 @@ def can_manage_trip(user_id: int, trip: Trip) -> bool:
     ).scalar_one_or_none()
     if organization_id is None:
         return user_id == trip.owner_id
-    return (
-        db.session.execute(
-            select(member_association_table.c.user_id).where(
-                member_association_table.c.organization_id == organization_id,
-                member_association_table.c.user_id == user_id,
-                member_association_table.c.role.in_(("owner", "organizer")),
-            )
-        ).first()
-        is not None
-    )
+    return is_org_organizer_owner(organization_id, user_id)
 
 
 def can_edit_trip(user_id: int, trip: Trip) -> bool:
+    if trip.is_archived:
+        return False
     if is_organization_trip(trip):
         return can_manage_trip(user_id, trip)
     if user_id == trip.owner_id:

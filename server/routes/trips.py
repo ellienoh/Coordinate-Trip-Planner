@@ -123,6 +123,9 @@ def list_my_trips():
             is_archived=t.is_archived,
             is_owner=t.owner == user_id,
             owner_username=t.owner.username,
+            organizations_shared_with=[
+                org.title for org in t.organizations_shared_with
+            ],
         )
 
     def fetch(archived):
@@ -164,6 +167,7 @@ def get_trip(trip_id):
         is_archived=trip.is_archived,
         is_owner=g.current_user.id == trip.owner_id,
         can_edit=can_edit_trip(g.current_user.id, trip),
+        organizations_shared_with=[org.title for org in trip.organizations_shared_with],
     ), 200
 
 

@@ -25,6 +25,7 @@ export default function TripMenuPage() {
                 } else {
                     set_trips(data.archived);
                 }
+                set_trips(trips.filter(trip => trip.organizations_shared_with.length === 0));
             } catch (err) {
                 set_error(err instanceof Error ? err.message : 'Something went wrong.');
             } finally {
@@ -77,7 +78,7 @@ export default function TripMenuPage() {
         }
         return a[sortOrder].localeCompare(b[sortOrder]);
     });
-    
+
     return (
 
         <div className="trip-menu-page">
@@ -125,7 +126,7 @@ export default function TripMenuPage() {
             </p>}
 
             <div className="trip-list">
-                {sortedTrips.map((item) => (
+                {sortedTrips.map((item) => 
                     <div key={item.id} className="trip-item">
                         <div className="trip-item-details">
                             <div className="trip-title-container">
@@ -148,7 +149,7 @@ export default function TripMenuPage() {
                             </button>
                         </div>
                     </div>
-                ))}
+                )}
             </div>
             <ConfirmDeleteModal
                 will_delete={will_delete}

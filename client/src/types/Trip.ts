@@ -9,4 +9,5 @@ export interface Trip {
   created_at: string;
   owner_id: number;
   is_archived: boolean;
+  organizations_shared_with: string[];
 }
