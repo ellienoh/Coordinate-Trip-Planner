@@ -129,3 +129,6 @@ Prompt: To avoid migration problems after rebasing, should I downgrade before ch
 
 Date: 11-01-2026
 Prompt: What do I need to be looking to test for
+
+Date: 11-03-2026
+Prompt: give me a check_migrations file
