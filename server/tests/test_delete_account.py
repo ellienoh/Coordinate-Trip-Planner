@@ -159,3 +159,20 @@ def test_delete_removes_username_links_on_other_trips(app, client, diff_client, 
         ).first()
         # The other user's trip must be untouched
         assert db.session.get(Trip, other_trip) is not None
+
+
+def test_delete_lowers_org_member_count(client, member_client, open_organization):
+    """When a member deletes their account, the org member count goes down."""
+    assert member_client.post(f"/api/orgs/{open_organization}/join").status_code == 200
+    res = client.get(f"/api/orgs/{open_organization}")
+    assert res.get_json()["member_count"] == 2
+
+    assert _delete(member_client).status_code == 200
+    data = client.get(f"/api/orgs/{open_organization}").get_json()
+    assert data["members"] == []
+    assert data["member_count"] == 1
+
+
+def test_delete_owner_account_with_org(client, open_organization):
+    """Deleting an account that owns an organization still works."""
+    assert _delete(client).status_code == 200
