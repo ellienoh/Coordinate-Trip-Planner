@@ -4,12 +4,20 @@ import time
 from urllib.parse import urlparse
 
 from flask import Blueprint, g, jsonify, request, session
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from werkzeug.security import check_password_hash
 
 from auth_utils import login_required
 from extensions import db
-from models import FriendRequest, ProfilePicture, Trip, TripInvitation, TripParticipant
+from models import (
+    FriendRequest,
+    Organization,
+    ProfilePicture,
+    Trip,
+    TripInvitation,
+    TripParticipant,
+)
+from models.organization import member_association_table
 from routes.auth import user_to_dict
 from utils.privacy import DM_OPTIONS, FRIENDS_LIST_VISIBILITY_OPTIONS
 
@@ -148,6 +156,20 @@ def delete_account():
         return jsonify(error="Incorrect password."), 403
 
     username = user.username
+
+    # Organizations the user belongs to (not owns) now have one less member
+    db.session.execute(
+        update(Organization)
+        .where(
+            Organization.id.in_(
+                select(member_association_table.c.organization_id).where(
+                    member_association_table.c.user_id == user.id,
+                    member_association_table.c.role != "owner",
+                )
+            )
+        )
+        .values(member_count=Organization.member_count - 1)
+    )
 
     # Rows on OTHER people's trips that point at this user by username text
     db.session.execute(

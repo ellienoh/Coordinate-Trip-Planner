@@ -186,6 +186,23 @@ def test_organization(client):
 
 
 @pytest.fixture()
+def open_organization(client):
+    """A public organization anyone can join at once (no approval needed)."""
+    res = client.post(
+        "/api/orgs",
+        json={
+            "title": "Story7 Test Organization",
+            "about": "This is a test organization for Story7.",
+            "is_public": True,
+            "member_limit": 2,
+            "request_to_join": False,
+        },
+    )
+    assert res.status_code == 201, res.get_json()
+    return res.get_json()["id"]
+
+
+@pytest.fixture()
 def invitee_client(app):
     """A logged-in client acting as the trip invitee."""
     username = "s7_invitee_c"

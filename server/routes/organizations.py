@@ -38,7 +38,7 @@ def create_organization():
     is_public = data.get("is_public", False)
     request_to_join = data.get("request_to_join", False)
     member_limit = data.get("member_limit")
-    member_count = data.get("member_count", 1)  # Default to 1 for the owner
+    member_count = 1  # The owner is the only member at the start
 
     if not title:
         return jsonify(error="Title cannot be empty"), 400
@@ -303,6 +303,9 @@ def request_to_join_organization(org_id):
     if not organization:
         return jsonify(error="Organization not found"), 404
 
+    if not organization.is_public or not organization.request_to_join:
+        return jsonify(error="This organization does not accept join requests"), 403
+
     if organization.owner_id == g.current_user.id:
         return jsonify(error="Owner cannot request to join their own organization"), 400
 
@@ -457,6 +460,9 @@ def join_organization(org_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found"), 404
+
+    if not organization.is_public or organization.request_to_join:
+        return jsonify(error="This organization cannot be joined directly"), 403
 
     user_id = g.current_user.id
     if user_id == organization.owner_id:
