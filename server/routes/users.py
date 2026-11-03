@@ -1,11 +1,14 @@
 """User routes: search for users and view another user's profile."""
 
+from datetime import date
+
 from flask import Blueprint, Response, g, jsonify, request
-from sqlalchemy import case, select
+from sqlalchemy import case, or_, select
 
 from auth_utils import login_required
 from extensions import db
-from models import ProfilePicture, User
+from models import FriendRequest, ProfilePicture, Trip, User, WishlistItem
+from utils.privacy import get_friend_usernames
 
 users_bp = Blueprint("users", __name__, url_prefix="/api/users")
 
@@ -19,6 +22,19 @@ def _search_result(user):
         "username": user.username,
         "display_name": user.display_name,
         "profile_picture_url": user.profile_picture_url,
+    }
+
+
+def _wishlist_item_dict(item):
+    return {"destination": item.destination, "created_at": item.created_at.isoformat()}
+
+
+def _past_trip_dict(trip):
+    return {
+        "id": trip.id,
+        "title": trip.title,
+        "start_date": trip.start_date.isoformat(),
+        "end_date": trip.end_date.isoformat(),
     }
 
 
@@ -93,3 +109,118 @@ def get_user_picture(username):
     response.headers["Cache-Control"] = "public, max-age=86400"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+@users_bp.get("/<string:username>/wishlist")
+@login_required
+def get_user_wishlist(username):
+    """Return another user's wish-list; private profiles return 403."""
+    target = db.session.execute(
+        select(User).where(User.username == username.strip().lower())
+    ).scalar()
+    if target is None:
+        return jsonify(error="User not found."), 404
+
+    is_self = g.current_user.id == target.id
+    if not is_self and not target.is_public:
+        return jsonify(error="This profile is private."), 403
+
+    items = (
+        db.session.execute(
+            select(WishlistItem)
+            .where(WishlistItem.user_id == target.id)
+            .order_by(WishlistItem.created_at, WishlistItem.id)
+        )
+        .scalars()
+        .all()
+    )
+    return jsonify(items=[_wishlist_item_dict(i) for i in items]), 200
+
+
+@users_bp.get("/<string:username>/trips")
+@login_required
+def get_user_past_trips(username):
+    """Return another user's past trips (end_date before today).
+
+    Private profiles return 403.
+    """
+    target = db.session.execute(
+        select(User).where(User.username == username.strip().lower())
+    ).scalar()
+    if target is None:
+        return jsonify(error="User not found."), 404
+
+    is_self = g.current_user.id == target.id
+    if not is_self and not target.is_public:
+        return jsonify(error="This profile is private."), 403
+
+    trips = (
+        db.session.execute(
+            select(Trip)
+            .where(Trip.owner_id == target.id, Trip.end_date < date.today())
+            .order_by(Trip.end_date.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return jsonify(trips=[_past_trip_dict(t) for t in trips]), 200
+
+
+@users_bp.get("/<string:username>/friends")
+@login_required
+def get_user_friends(username):
+    """Return another user's friends list, enforcing friends_list_visibility."""
+    target = db.session.execute(
+        select(User).where(User.username == username.strip().lower())
+    ).scalar()
+    if target is None:
+        return jsonify(error="User not found."), 404
+
+    is_self = g.current_user.id == target.id
+    if not is_self:
+        visibility = target.friends_list_visibility
+        if visibility == "nobody":
+            return jsonify(error="This user's friends list is private."), 403
+        if visibility == "friends":
+            if g.current_user.username not in get_friend_usernames(target.username):
+                return (
+                    jsonify(
+                        error="This user's friends list is only visible to friends."
+                    ),
+                    403,
+                )
+
+    rows = (
+        db.session.execute(
+            select(FriendRequest).where(
+                FriendRequest.status == "accepted",
+                or_(
+                    FriendRequest.requester_username == target.username,
+                    FriendRequest.requestee_username == target.username,
+                ),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    friend_names = [
+        r.requestee_username
+        if r.requester_username == target.username
+        else r.requester_username
+        for r in rows
+    ]
+    display_map = {}
+    if friend_names:
+        name_set = set(friend_names)
+        users = (
+            db.session.execute(select(User).where(User.username.in_(name_set)))
+            .scalars()
+            .all()
+        )
+        display_map = {u.username: u.display_name for u in users}
+
+    return jsonify(
+        friends=[
+            {"username": n, "display_name": display_map.get(n)} for n in friend_names
+        ]
+    ), 200

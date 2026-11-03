@@ -56,7 +56,10 @@ export default function ProfilePage() {
                 </div>
                 <p>{profile.is_public ? "Public profile" : "Private profile"}</p>
                 <WishlistSection />
-                <PrivacySection initial_value={profile.dm_privacy} />
+                <PrivacySection
+                    initial_dm_privacy={profile.dm_privacy}
+                    initial_friends_list_visibility={profile.friends_list_visibility}
+                />
                 <button className="submit-button" onClick={() => set_editing(true)}>
                     Edit Profile
                 </button>

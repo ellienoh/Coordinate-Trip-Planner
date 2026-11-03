@@ -11,7 +11,7 @@ from auth_utils import login_required
 from extensions import db
 from models import FriendRequest, ProfilePicture, Trip, TripInvitation, TripParticipant
 from routes.auth import user_to_dict
-from utils.privacy import DM_OPTIONS
+from utils.privacy import DM_OPTIONS, FRIENDS_LIST_VISIBILITY_OPTIONS
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/api/profile")
 
@@ -113,6 +113,18 @@ def update_profile():
                 400,
             )
         user.dm_privacy = data["dm_privacy"]
+        changed = True
+
+    if "friends_list_visibility" in data:
+        if data["friends_list_visibility"] not in FRIENDS_LIST_VISIBILITY_OPTIONS:
+            return (
+                jsonify(
+                    error="friends_list_visibility must be one of: "
+                    + ", ".join(FRIENDS_LIST_VISIBILITY_OPTIONS)
+                ),
+                400,
+            )
+        user.friends_list_visibility = data["friends_list_visibility"]
         changed = True
 
     if not changed:
