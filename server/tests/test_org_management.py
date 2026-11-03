@@ -105,10 +105,7 @@ class TestCancelRequestToJoinOrganization:
         self, diff_client, test_organization
     ):
         """POST allows a user to cancel their request to join an organization."""
-        # First request to join
         diff_client.post(f"/api/orgs/{test_organization}/request_to_join")
-
-        # Now cancel the request
         res = diff_client.post(f"/api/orgs/{test_organization}/cancel_request")
         assert res.status_code == 200
         data = res.get_json()
@@ -301,11 +298,8 @@ class TestAcceptJoinRequest:
 class TestRejectJoinRequest:
     def test_reject_join_request_success(self, client, diff_client, test_organization):
         """POST rejects a user's request to join an organization."""
-        # First, the user sends a join request
         res1 = diff_client.post(f"/api/orgs/{test_organization}/request_to_join")
         assert res1.status_code == 200
-
-        # Now, the owner rejects the join request
         user_id = diff_client.get("/api/auth/me").get_json()["id"]
         res2 = client.post(f"/api/orgs/{test_organization}/reject_request/{user_id}")
         assert res2.status_code == 200
@@ -680,3 +674,216 @@ class TestTransferOwnership:
         )
         assert res.status_code == 400
         assert res.get_json()["error"] == "User is already the owner"
+
+
+class TestInviteToOrganization:
+    def test_invite_to_organization_success(
+        self, client, member_client, private_organization
+    ):
+        """POST /api/organizations/<id>/invite sends an invitation to a user."""
+        invite_res = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": member_client.get("/api/profile").get_json()["username"]},
+        )
+        assert invite_res.status_code == 201
+        data = invite_res.get_json()
+        assert data["id"] is not None
+        assert (
+            data["username"] == member_client.get("/api/profile").get_json()["username"]
+        )
+
+    def test_invite_to_organization_logged_out(
+        self, logged_out_client, private_organization
+    ):
+        """POST returns 401 if user is not logged in."""
+        res = logged_out_client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": "some_user"},
+        )
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_invite_to_organization_organization_not_found(self, client):
+        """POST returns 404 if the organization ID does not exist."""
+        res = client.post(
+            "/api/orgs/999999/invitations", json={"username": "some_user"}
+        )
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Organization not found"
+
+    def test_invite_to_organization_not_organizer(
+        self, client, member_client, diff_client, private_organization
+    ):
+        """POST returns 403 if user is not the owner of the organization."""
+        res = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": member_client.get("/api/profile").get_json()["username"]},
+        )
+        assert res.status_code == 201
+        join_res = member_client.patch(
+            f"/api/orgs/invitations/{res.get_json()['id']}",
+            json={"status": "accepted"},
+        )
+        assert join_res.status_code == 200
+
+        invite_res = member_client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": diff_client.get("/api/profile").get_json()["username"]},
+        )
+        assert invite_res.status_code == 403
+        assert (
+            invite_res.get_json()["error"] == "Only organizers or owner have permission"
+        )
+
+    def test_invite_to_organization_missing_username(
+        self, client, private_organization
+    ):
+        """POST returns 400 if username is missing."""
+        res = client.post(f"/api/orgs/{private_organization}/invitations", json={})
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Username is required"
+
+    def test_invite_to_organization_user_not_found(self, client, private_organization):
+        """POST returns 404 if the user to invite does not exist."""
+        res = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": "nonexistent_user"},
+        )
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "No user with that name exists"
+
+    def test_invite_to_organization_already_member(self, client, private_organization):
+        """POST returns 400 if the user is already a member of the organization."""
+        invite_res = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": client.get("/api/profile").get_json()["username"]},
+        )
+        assert invite_res.status_code == 409
+        assert (
+            invite_res.get_json()["error"]
+            == "This user is already a member of the organization"
+        )
+
+    def test_invite_to_public_organization_rejected(self, client, test_organization):
+        """POST returns 400 if the organization is publicly accessible."""
+        res = client.post(
+            f"/api/orgs/{test_organization}/invitations",
+            json={"username": "s7_member"},
+        )
+        assert res.status_code == 400
+
+    def test_invite_duplicate_pending(
+        self, client, member_client, private_organization
+    ):
+        """POST returns 409 if the user already has a pending invitation."""
+        username = member_client.get("/api/profile").get_json()["username"]
+        endpoint = f"/api/orgs/{private_organization}/invitations"
+        assert client.post(endpoint, json={"username": username}).status_code == 201
+        res = client.post(endpoint, json={"username": username})
+        assert res.status_code == 409
+
+
+class TestOrganizationInvitations:
+    def test_pending_list_and_accept(self, client, member_client, private_organization):
+        """User can see pending invitations and accept one."""
+        username = member_client.get("/api/profile").get_json()["username"]
+        created = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": username},
+        ).get_json()
+        pending = member_client.get("/api/orgs/invitations/pending")
+        assert pending.status_code == 200
+        assert (
+            pending.get_json()["invitations"][0]["organization_id"]
+            == private_organization
+        )
+
+        response = member_client.patch(
+            f"/api/orgs/invitations/{created['id']}",
+            json={"status": "accepted"},
+        )
+        assert response.status_code == 200
+        assert member_client.get(f"/api/orgs/{private_organization}").status_code == 200
+
+    def test_decline_invitation(self, client, member_client, private_organization):
+        """User can decline an invitation to join an organization."""
+        username = member_client.get("/api/profile").get_json()["username"]
+        created = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": username},
+        ).get_json()
+        response = member_client.patch(
+            f"/api/orgs/invitations/{created['id']}",
+            json={"status": "declined"},
+        )
+        assert response.status_code == 200
+
+    def test_invitation_errors(
+        self, client, diff_client, member_client, private_organization
+    ):
+        """Test various error cases for organization invitations."""
+        assert client.get("/api/orgs/invitations/pending").status_code == 200
+        assert (
+            client.patch(
+                "/api/orgs/invitations/999999", json={"status": "accepted"}
+            ).status_code
+            == 404
+        )
+
+        username = member_client.get("/api/profile").get_json()["username"]
+        created = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": username},
+        ).get_json()
+        assert (
+            diff_client.patch(
+                f"/api/orgs/invitations/{created['id']}", json={"status": "accepted"}
+            ).status_code
+            == 403
+        )
+        assert (
+            member_client.patch(
+                f"/api/orgs/invitations/{created['id']}", json={"status": "invalid"}
+            ).status_code
+            == 400
+        )
+        assert (
+            member_client.patch(
+                f"/api/orgs/invitations/{created['id']}", json={"status": "accepted"}
+            ).status_code
+            == 200
+        )
+        assert (
+            member_client.patch(
+                f"/api/orgs/invitations/{created['id']}", json={"status": "declined"}
+            ).status_code
+            == 409
+        )
+
+    def test_accept_invitation_when_full(
+        self, client, member_client, diff_client, private_organization
+    ):
+        """Test that accepting an invitation fails if the organization is full."""
+        member_username = member_client.get("/api/profile").get_json()["username"]
+        first = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": member_username},
+        ).get_json()
+        assert (
+            member_client.patch(
+                f"/api/orgs/invitations/{first['id']}", json={"status": "accepted"}
+            ).status_code
+            == 200
+        )
+
+        diff_username = diff_client.get("/api/profile").get_json()["username"]
+        second = client.post(
+            f"/api/orgs/{private_organization}/invitations",
+            json={"username": diff_username},
+        ).get_json()
+        assert (
+            diff_client.patch(
+                f"/api/orgs/invitations/{second['id']}", json={"status": "accepted"}
+            ).status_code
+            == 409
+        )

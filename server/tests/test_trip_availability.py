@@ -450,3 +450,31 @@ class TestClearAvailability:
         client.delete(f"/api/trips/{test_trip}/availability")
         res = client.get(f"/api/trips/{test_trip}/availability")
         assert res.get_json()["availability"] == []
+
+    def test_range_item_must_be_object(self, client, test_trip):
+        """A range that is not an object returns 400."""
+        response = client.put(
+            f"/api/trips/{test_trip}/availability",
+            json={"ranges": ["not an object"]},
+        )
+        assert response.status_code == 400
+        assert response.get_json()["error"] == "ranges[0] must be an object"
+
+    def test_organization_member_can_use_availability(
+        self, client, member_client, open_organization
+    ):
+        """A member of an organization can submit and read availability an org trip."""
+        assert (
+            member_client.post(f"/api/orgs/{open_organization}/join").status_code == 200
+        )
+        created = client.post(
+            f"/api/orgs/{open_organization}/trips",
+            json={
+                "title": "Official",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-02",
+            },
+        )
+        trip_id = created.get_json()["id"]
+        response = member_client.get(f"/api/trips/{trip_id}/availability")
+        assert response.status_code == 200

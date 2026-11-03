@@ -39,7 +39,7 @@ def invite_to_organization(org_id):
     data = request.get_json(silent=True) or {}
     username = data.get("username", "").strip()
     if not username:
-        return jsonify(error="username is required"), 400
+        return jsonify(error="Username is required"), 400
 
     invitee = db.session.execute(
         select(User).where(User.username == username)
@@ -47,7 +47,7 @@ def invite_to_organization(org_id):
     if invitee is None:
         return jsonify(error="No user with that name exists"), 404
     if invitee in organization.all_members:
-        return jsonify(error="This user is already a member"), 409
+        return jsonify(error="This user is already a member of the organization"), 409
 
     existing = db.session.execute(
         select(OrganizationInvitation).where(
@@ -126,6 +126,7 @@ def respond_to_organization_invitation(invitation_id):
             )
         )
         organization.member_count += 1
+
     invitation.status = status
     db.session.commit()
     return jsonify(status=invitation.status)

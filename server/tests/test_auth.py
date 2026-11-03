@@ -313,3 +313,23 @@ class TestMe:
         _remove_test_users(app)
         assert logged_out_client.get("/api/auth/me").status_code == 401
         assert logged_out_client.get("/api/auth/me").status_code == 401
+
+
+def test_signup_integrity_error_rolls_back(app, logged_out_client, monkeypatch):
+    """A database uniqueness race returns the documented conflict response."""
+    from sqlalchemy.exc import IntegrityError
+
+    def fail_commit():
+        raise IntegrityError("insert", {}, Exception("duplicate"))
+
+    monkeypatch.setattr("extensions.db.session.commit", fail_commit)
+    response = logged_out_client.post(
+        "/api/auth/signup",
+        json={
+            "username": "race_user",
+            "display_name": "Race User",
+            "email": "race@example.com",
+            "password": "TestPass123!",
+        },
+    )
+    assert response.status_code == 409
