@@ -15,10 +15,14 @@ export default function OrgMembersPage() {
     const [owner, set_owner] = useState<Org_Member | null>(null);
     const [members, set_members] = useState<Org_Member[]>([]);
     const [organizers, set_organizers] = useState<Org_Member[]>([]);
+    const [is_public, set_is_public] = useState(true);
     const [will_transfer, set_will_transfer] = useState(false);
     const [user_to_transfer, set_user_to_transfer] = useState<Org_Member | null>(null);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
+    const [invite_username, set_invite_username] = useState("");
+    const [invite_error, set_invite_error] = useState("");
+    const [inviting, set_inviting] = useState(false);
     const org_id = window.location.pathname.split('/')[2];
 
     useEffect(() => {
@@ -34,6 +38,7 @@ export default function OrgMembersPage() {
                 set_owner(data2.owner);
                 set_members(data2.members);
                 set_organizers(data2.organizers);
+                set_is_public(data2.is_public);
             }
             catch (err) {
                 set_error('Could not load members.');
@@ -96,6 +101,7 @@ export default function OrgMembersPage() {
                 if (owner) {
                     set_organizers(prevOrganizers => [...prevOrganizers, { ...owner, role: 'organizer' }]);
                 }
+
             }
             set_will_transfer(false);
             set_user_to_transfer(null);
@@ -105,12 +111,49 @@ export default function OrgMembersPage() {
         }
     }
 
+    async function handleInvite(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        set_inviting(true);
+        set_invite_error("");
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/invitations`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ username: invite_username.trim() }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Could not send invitation.");
+            set_invite_username("");
+        } catch (err) {
+            set_invite_error(err instanceof Error ? err.message : "Could not send invitation.");
+        } finally {
+            set_inviting(false);
+        }
+    }
+
     return (
         <div>
             {loading && <p>Loading members...</p>}
             {error && <p>{error}</p>}
             {!loading && !error && (
                 <div className="members-list">
+                    {!is_public && (my_id === owner?.id || organizers.some(member => member.id === my_id)) ? (
+                        <form onSubmit={handleInvite}>
+                            <label>
+                                Invite user by username
+                                <input
+                                    value={invite_username}
+                                    onChange={event => set_invite_username(event.target.value)}
+                                    required
+                                />
+                            </label>
+                            <button type="submit" disabled={inviting}>
+                                {inviting ? "Sending..." : "Send Invitation"}
+                            </button>
+                            {invite_error && <p className="error">{invite_error}</p>}
+                        </form>
+                    ) : null}
                     {owner && 
                         <div className="owner-div">
                             <div className="member-info">

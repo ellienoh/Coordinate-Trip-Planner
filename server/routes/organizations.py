@@ -12,7 +12,7 @@ from auth_utils import (
     owner_required,
 )
 from extensions import db
-from models import Trip, User
+from models import OrganizationInvitation, Trip, User
 from models.organization import (
     ROLE_OWNER,
     Organization,
@@ -25,6 +25,110 @@ organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")
 
 VALID_ORG_TYPES = {"Family", "Travel agency", "School", "Club"}
 _INVALID_TYPE_MSG = "Invalid org_type. Must be Family, Travel agency, School, or Club."
+
+
+@organizations_bp.post("/<int:org_id>/invitations")
+@login_required
+@organizer_required
+def invite_to_organization(org_id):
+    """Invite a searched user to a private organization."""
+    organization = db.session.get(Organization, org_id)
+    if organization.is_public:
+        return jsonify(error="Public organizations do not require invitations"), 400
+
+    data = request.get_json(silent=True) or {}
+    username = data.get("username", "").strip()
+    if not username:
+        return jsonify(error="username is required"), 400
+
+    invitee = db.session.execute(
+        select(User).where(User.username == username)
+    ).scalar_one_or_none()
+    if invitee is None:
+        return jsonify(error="No user with that name exists"), 404
+    if invitee in organization.all_members:
+        return jsonify(error="This user is already a member"), 409
+
+    existing = db.session.execute(
+        select(OrganizationInvitation).where(
+            OrganizationInvitation.organization_id == org_id,
+            OrganizationInvitation.invitee_id == invitee.id,
+            OrganizationInvitation.status == "pending",
+        )
+    ).scalar_one_or_none()
+    if existing:
+        return jsonify(error="A pending invitation already exists"), 409
+
+    invitation = OrganizationInvitation(
+        organization_id=org_id,
+        invitee_id=invitee.id,
+        inviter_id=g.current_user.id,
+    )
+    db.session.add(invitation)
+    db.session.commit()
+    return jsonify(id=invitation.id, username=invitee.username), 201
+
+
+@organizations_bp.get("/invitations/pending")
+@login_required
+def list_pending_organization_invitations():
+    """Return pending organization invitations for the current user."""
+    rows = db.session.execute(
+        select(OrganizationInvitation, Organization)
+        .join(Organization, Organization.id == OrganizationInvitation.organization_id)
+        .where(
+            OrganizationInvitation.invitee_id == g.current_user.id,
+            OrganizationInvitation.status == "pending",
+        )
+    ).all()
+    return jsonify(
+        invitations=[
+            {
+                "id": invitation.id,
+                "organization_id": organization.id,
+                "organization_title": organization.title,
+                "inviter_username": invitation.inviter.username,
+            }
+            for invitation, organization in rows
+        ]
+    )
+
+
+@organizations_bp.patch("/invitations/<int:invitation_id>")
+@login_required
+def respond_to_organization_invitation(invitation_id):
+    """Accept or decline an organization invitation."""
+    invitation = db.session.get(OrganizationInvitation, invitation_id)
+    if invitation is None:
+        return jsonify(error="Invitation not found"), 404
+    if invitation.invitee_id != g.current_user.id:
+        return jsonify(error="Permission denied"), 403
+    if invitation.status != "pending":
+        return jsonify(error="Invitation is no longer pending"), 409
+
+    data = request.get_json(silent=True) or {}
+    status = data.get("status", "").strip()
+    if status not in ("accepted", "declined"):
+        return jsonify(error="status must be 'accepted' or 'declined'"), 400
+
+    if status == "accepted":
+        organization = db.session.get(Organization, invitation.organization_id)
+        if (
+            organization.member_limit
+            and organization.member_count >= organization.member_limit
+        ):
+            return jsonify(error="This organization is full"), 409
+        db.session.execute(
+            insert(member_association_table).values(
+                user_id=g.current_user.id,
+                organization_id=organization.id,
+                role="member",
+            )
+        )
+        organization.member_count += 1
+    invitation.status = status
+    db.session.commit()
+    return jsonify(status=invitation.status)
 
 
 @organizations_bp.post("")

@@ -4,6 +4,7 @@ from models.activity import Activity
 from models.bug_report import BugReport
 from models.friend_request import FriendRequest
 from models.organization import Organization
+from models.organization_invitation import OrganizationInvitation
 from models.profile_picture import ProfilePicture
 from models.trip import Trip
 from models.trip_availability import TripAvailability
@@ -19,6 +20,7 @@ __all__ = [
     "BugReport",
     "FriendRequest",
     "Organization",
+    "OrganizationInvitation",
     "ProfilePicture",
     "Trip",
     "TripAvailability",
