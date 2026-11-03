@@ -8,7 +8,11 @@ from sqlalchemy import select
 from auth_utils import login_required
 from extensions import db
 from models import Activity, Trip, TripInvitation, TripParticipant
-from permissions import can_manage_trip
+from models.organization import (
+    member_association_table,
+    organization_trips_shared_table,
+)
+from permissions import can_manage_trip, is_organization_trip
 from utils.activity_order import insertion_position
 from utils.conflicts import find_conflicts, find_trip_conflicts
 from utils.time_utils import parse_optional_time, validate_times
@@ -59,6 +63,23 @@ def load_accessible_trip(trip_id: int):
     )
     if not has_pending_invitation:
         return None, (jsonify(error="Permission denied"), 403)
+    if (
+        is_organization_trip(trip)
+        and db.session.execute(
+            select(member_association_table.c.user_id)
+            .join(
+                organization_trips_shared_table,
+                organization_trips_shared_table.c.organization_id
+                == member_association_table.c.organization_id,
+            )
+            .where(
+                organization_trips_shared_table.c.trip_id == trip.id,
+                member_association_table.c.user_id == g.current_user.id,
+            )
+        ).first()
+        is not None
+    ):
+        return trip, None
     return trip, None
 
 

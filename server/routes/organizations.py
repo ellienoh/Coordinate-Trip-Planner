@@ -214,7 +214,6 @@ def _organization_trip_dict(trip: Trip, can_manage: bool) -> dict:
     return {
         "id": trip.id,
         "title": trip.title,
-        "destination": trip.destination,
         "start_date": trip.start_date.isoformat(),
         "end_date": trip.end_date.isoformat(),
         "is_archived": trip.is_archived,
@@ -226,20 +225,18 @@ def _organization_trip_dict(trip: Trip, can_manage: bool) -> dict:
 def _parse_official_trip_dates(data: dict):
     """Validate the required official-trip fields and return parsed values."""
     title = data.get("title", "")
-    destination = data.get("destination", "")
     start_date_str = data.get("start_date", "")
     end_date_str = data.get("end_date", "")
     if not all(
         isinstance(value, str) and value.strip()
         for value in (
             title,
-            destination,
             start_date_str,
             end_date_str,
         )
     ):
         return None, (
-            jsonify(error="name, destination, start_date, and end_date are required"),
+            jsonify(error="name, start_date, and end_date are required"),
             400,
         )
     try:
@@ -251,7 +248,6 @@ def _parse_official_trip_dates(data: dict):
         return None, (jsonify(error="start_date cannot be after end_date"), 400)
     return {
         "title": title.strip(),
-        "destination": destination.strip(),
         "start_date": start_date,
         "end_date": end_date,
     }, None
@@ -327,7 +323,6 @@ def update_organization_trip(org_id: int, trip_id: int):
     if error:
         return error
     trip.title = values["title"]
-    trip.destination = values["destination"]
     trip.start_date = values["start_date"]
     trip.end_date = values["end_date"]
     db.session.commit()

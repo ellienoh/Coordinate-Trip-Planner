@@ -6,7 +6,6 @@ import ParticipantsList, { type Participant } from '@/components/ParticipantsLis
 type TripInfo = {
     id: number
     title: string
-    destination: string | null
     start_date: string
     end_date: string
     budget: string | null
@@ -287,7 +286,6 @@ export default function TripDetailsPage() {
                         </button>
                     )}
                     <p className="trip-id">Trip ID: {trip.id}</p>
-                    {trip.destination && <p className="trip-destination">Destination: {trip.destination}</p>}
                     <p className="trip-dates">{trip.start_date} to {trip.end_date}</p>
                     {trip.budget && <p className="trip-budget">Budget: ${trip.budget}</p>}
                 </div>

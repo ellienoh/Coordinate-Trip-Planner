@@ -5,7 +5,6 @@ import { API_BASE } from "@/config";
 type OrganizationTrip = {
     id: number;
     title: string;
-    destination: string;
     start_date: string;
     end_date: string;
     is_archived: boolean;
@@ -14,12 +13,11 @@ type OrganizationTrip = {
 
 type TripForm = {
     title: string;
-    destination: string;
     start_date: string;
     end_date: string;
 };
 
-const empty_form: TripForm = { title: "", destination: "", start_date: "", end_date: "" };
+const empty_form: TripForm = { title: "", start_date: "", end_date: "" };
 
 export function OrgTripsPage() {
     const navigate = useNavigate();
@@ -35,26 +33,30 @@ export function OrgTripsPage() {
     const [error, set_error] = useState<string | null>(null);
 
     async function load_trips() {
+        set_loading(true);
+        set_error(null);
         try {
-            const response = await fetch(`${API_BASE}/api/orgs/${org_id}/trips`, { credentials: "include" });
+            const response = await fetch(`${API_BASE}/api/orgs/${org_id}/trips`, {
+                credentials: "include",
+            });
             const data = await response.json();
-            if (!response.ok) throw new Error(data.error || "Could not load organization trips.");
+            if (!response.ok) throw new Error(data.error || "Could not load trips.");
             set_current(data.current);
             set_archived(data.archived);
         } catch (err) {
-            set_error(err instanceof Error ? err.message : "Could not load organization trips.");
-        } finally {
-            set_loading(false);
+            set_error(err instanceof Error ? err.message : "Could not load trips.");
         }
+        set_loading(false);
     }
 
-    useEffect(() => { load_trips(); }, [org_id]);
+    useEffect(() => {
+        load_trips();
+    }, [org_id]);
 
     function begin_edit(trip: OrganizationTrip) {
         set_editing_id(trip.id);
         set_form({
             title: trip.title,
-            destination: trip.destination,
             start_date: trip.start_date,
             end_date: trip.end_date,
         });
@@ -138,7 +140,6 @@ export function OrgTripsPage() {
                 <form onSubmit={save_trip}>
                     <h3>{editing_id ? "Edit Official Trip" : "Create Official Trip"}</h3>
                     <label>Name <input required value={form.title} onChange={e => set_form({ ...form, title: e.target.value })} /></label>
-                    <label>Destination <input required value={form.destination} onChange={e => set_form({ ...form, destination: e.target.value })} /></label>
                     <label>Start date <input required type="date" value={form.start_date} onChange={e => set_form({ ...form, start_date: e.target.value })} /></label>
                     <label>End date <input required type="date" min={form.start_date} value={form.end_date} onChange={e => set_form({ ...form, end_date: e.target.value })} /></label>
                     <button disabled={saving} type="submit">{saving ? "Saving..." : "Save"}</button>
@@ -150,7 +151,6 @@ export function OrgTripsPage() {
             {trips.map(trip => (
                 <article key={trip.id}>
                     <h3>{trip.title} {trip.is_archived && "(Archived)"}</h3>
-                    <p>{trip.destination}</p>
                     <p>{trip.start_date} to {trip.end_date}</p>
                     <button onClick={() => navigate(`/trips/${trip.id}`)}>View details and itinerary</button>
                     {trip.can_manage && !trip.is_archived && <button onClick={() => begin_edit(trip)}>Edit</button>}

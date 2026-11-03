@@ -28,7 +28,6 @@ def trip_to_dict(trip: Trip) -> dict:
     return {
         "id": trip.id,
         "title": trip.title,
-        "destination": trip.destination,
         "start_date": trip.start_date.isoformat(),
         "end_date": trip.end_date.isoformat(),
         "budget": str(trip.budget) if trip.budget is not None else None,
@@ -51,9 +50,6 @@ def create_trip():
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
-    destination = data.get("destination")
-    if isinstance(destination, str):
-        destination = destination.strip() or None
     start_date_str = data.get("start_date", "").strip()
     end_date_str = data.get("end_date", "").strip()
     budget = data.get("budget")
@@ -77,7 +73,6 @@ def create_trip():
 
     trip = Trip(
         title=title,
-        destination=destination,
         start_date=start_date,
         end_date=end_date,
         budget=budget,
@@ -92,7 +87,6 @@ def create_trip():
         jsonify(
             id=trip.id,
             title=trip.title,
-            destination=trip.destination,
             start_date=trip.start_date.isoformat(),
             end_date=trip.end_date.isoformat(),
             budget=str(trip.budget) if trip.budget is not None else None,
@@ -124,7 +118,6 @@ def list_my_trips():
         return dict(
             id=t.id,
             title=t.title,
-            destination=t.destination,
             start_date=t.start_date.isoformat(),
             end_date=t.end_date.isoformat(),
             is_archived=t.is_archived,
@@ -161,7 +154,6 @@ def get_trip(trip_id):
     return jsonify(
         id=trip.id,
         title=trip.title,
-        destination=trip.destination,
         start_date=trip.start_date.isoformat(),
         end_date=trip.end_date.isoformat(),
         budget=str(trip.budget) if trip.budget is not None else None,
@@ -232,7 +224,6 @@ def update_trip(trip_id):
         jsonify(
             id=trip.id,
             title=trip.title,
-            destination=trip.destination,
             start_date=trip.start_date.isoformat(),
             end_date=trip.end_date.isoformat(),
             budget=str(trip.budget) if trip.budget is not None else None,

@@ -42,12 +42,13 @@ def can_view_trip(user_id: int, trip: Trip) -> bool:
         user_id == trip.owner_id
         or is_trip_participant(trip.id, user_id)
         or has_pending_invitation(trip.id, user_id)
-        or db.session.execute(
-            select(organization_trips_shared_table.c.organization_id)
+        or is_organization_trip(trip)
+        and db.session.execute(
+            select(member_association_table.c.user_id)
             .join(
-                member_association_table,
-                member_association_table.c.organization_id
-                == organization_trips_shared_table.c.organization_id,
+                organization_trips_shared_table,
+                organization_trips_shared_table.c.organization_id
+                == member_association_table.c.organization_id,
             )
             .where(
                 organization_trips_shared_table.c.trip_id == trip.id,
@@ -55,6 +56,7 @@ def can_view_trip(user_id: int, trip: Trip) -> bool:
             )
         ).first()
         is not None
+        or has_pending_invitation(trip.id, user_id)
     )
 
 
