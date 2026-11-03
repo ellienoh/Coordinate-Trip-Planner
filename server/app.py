@@ -11,6 +11,7 @@ from routes.activity import activity_bp
 from routes.auth import auth_bp
 from routes.availability import availability_bp
 from routes.blocks import blocks_bp
+from routes.bug_reports import bug_reports_bp
 from routes.friends import friends_bp
 from routes.organizations import organizations_bp
 from routes.profile import profile_bp
@@ -39,6 +40,7 @@ def create_app() -> Flask:
     app.register_blueprint(activity_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(availability_bp)
+    app.register_blueprint(bug_reports_bp)
     app.register_blueprint(blocks_bp)
     app.register_blueprint(friends_bp)
     app.register_blueprint(trips_bp)

@@ -1,6 +1,7 @@
 """Database models. Import every model here so migrations can find it."""
 
 from models.activity import Activity
+from models.bug_report import BugReport
 from models.friend_request import FriendRequest
 from models.organization import Organization
 from models.profile_picture import ProfilePicture
@@ -15,6 +16,7 @@ from models.wishlist_item import WishlistItem
 
 __all__ = [
     "Activity",
+    "BugReport",
     "FriendRequest",
     "Organization",
     "ProfilePicture",
