@@ -390,6 +390,10 @@ export default function TripDetailsPage() {
                 </div>
             )}
 
+            {
+                
+            }
+
             <h2>Participants</h2>
 
             {trip && (

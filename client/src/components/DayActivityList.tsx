@@ -12,12 +12,21 @@ interface Props {
     date: string;
     activities: Activity[];          // this day's activities, already in position order
     can_reorder: boolean;
+    can_edit: boolean;
     on_reorder: (date: string, ordered_ids: number[]) => void;
     on_edit?: (id: number) => void;
     on_delete?: (id: number) => void;
 }
 
-export default function DayActivityList({ date, activities, can_reorder, on_reorder, on_edit, on_delete }: Props) {
+export default function DayActivityList({
+    date,
+    activities,
+    can_reorder,
+    can_edit,
+    on_reorder,
+    on_edit,
+    on_delete,
+}: Props) {
     const sensors = useSensors(
         useSensor(PointerSensor),
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -41,6 +50,7 @@ export default function DayActivityList({ date, activities, can_reorder, on_reor
                         key={activity.id}
                         activity={activity}
                         can_reorder={can_reorder}
+                        can_edit={can_edit}
                         on_edit={on_edit}
                         on_delete={on_delete}
                     />

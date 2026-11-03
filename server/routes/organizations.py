@@ -18,7 +18,6 @@ from models.organization import (
     Organization,
     member_association_table,
     organization_join_requests_table,
-    organization_trips_shared_table,
 )
 from permissions import can_manage_trip
 
@@ -256,15 +255,7 @@ def _parse_official_trip_dates(data: dict):
 def _get_organization_trip(org_id: int, trip_id: int):
     """Load a trip only when it belongs to the requested organization."""
     return db.session.execute(
-        select(Trip)
-        .join(
-            organization_trips_shared_table,
-            organization_trips_shared_table.c.trip_id == Trip.id,
-        )
-        .where(
-            organization_trips_shared_table.c.organization_id == org_id,
-            Trip.id == trip_id,
-        )
+        select(Trip).where(Trip.organization_id == org_id, Trip.id == trip_id)
     ).scalar_one_or_none()
 
 

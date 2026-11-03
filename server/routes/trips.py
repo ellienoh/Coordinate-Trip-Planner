@@ -121,11 +121,9 @@ def list_my_trips():
             start_date=t.start_date.isoformat(),
             end_date=t.end_date.isoformat(),
             is_archived=t.is_archived,
-            is_owner=t.owner == user_id,
+            is_owner=t.owner_id == user_id,
             owner_username=t.owner.username,
-            organizations_shared_with=[
-                org.title for org in t.organizations_shared_with
-            ],
+            organization_id=t.organization_id,
         )
 
     def fetch(archived):
@@ -167,7 +165,7 @@ def get_trip(trip_id):
         is_archived=trip.is_archived,
         is_owner=g.current_user.id == trip.owner_id,
         can_edit=can_edit_trip(g.current_user.id, trip),
-        organizations_shared_with=[org.title for org in trip.organizations_shared_with],
+        organization_id=trip.organization_id,
     ), 200
 
 

@@ -27,10 +27,14 @@ class Trip(db.Model):
         nullable=False,
         index=True,
     )
+    organization_id = db.Column(
+        db.Integer,
+        db.ForeignKey("organizations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
     owner = db.relationship("User", back_populates="owned_trips")
-    organizations_shared_with = db.relationship(
-        "Organization",
-        secondary="organization_trips_shared",
-        back_populates="trips_shared",
+    organization_shared_with = db.relationship(
+        "Organization", back_populates="trips_shared"
     )

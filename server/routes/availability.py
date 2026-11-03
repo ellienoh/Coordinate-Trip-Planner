@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from auth_utils import login_required
 from extensions import db
 from models import Trip, TripAvailability, TripParticipant, User
+from permissions import is_org_member, is_organization_trip
 
 availability_bp = Blueprint(
     "availability", __name__, url_prefix="/api/trips/<int:trip_id>"
@@ -24,6 +25,10 @@ def _require_member(trip_id: int):
         return None, (jsonify(error="Trip not found"), 404)
     if g.current_user.id == trip.owner_id:
         return trip, None
+    if is_organization_trip(trip):
+        organization_id = trip.organization_id
+        if organization_id and is_org_member(organization_id, g.current_user.id):
+            return trip, None
     is_participant = (
         db.session.execute(
             select(TripParticipant).where(

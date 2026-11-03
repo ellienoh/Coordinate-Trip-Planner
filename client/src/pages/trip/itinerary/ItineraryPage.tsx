@@ -130,6 +130,7 @@ export default function ItineraryPage() {
                             date={date}
                             activities={day_activities}
                             can_reorder={can_edit}
+                            can_edit={can_edit}
                             on_reorder={handle_reorder}
                             on_edit={can_edit ? handle_edit : undefined}
                             on_delete={can_edit ? handleDelete : undefined}

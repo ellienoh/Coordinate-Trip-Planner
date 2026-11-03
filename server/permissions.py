@@ -5,10 +5,7 @@ from sqlalchemy import select
 
 from extensions import db
 from models import Trip, TripInvitation, TripParticipant
-from models.organization import (
-    member_association_table,
-    organization_trips_shared_table,
-)
+from models.organization import member_association_table
 
 
 def is_trip_participant(trip_id: int, user_id: int) -> bool:
@@ -63,11 +60,7 @@ def has_pending_invitation(trip_id: int, user_id: int) -> bool:
 
 def can_view_trip(user_id: int, trip: Trip) -> bool:
     """Owner, participants, pending invitees, and organization members can view."""
-    organization_id = db.session.execute(
-        select(organization_trips_shared_table.c.organization_id).where(
-            organization_trips_shared_table.c.trip_id == trip.id
-        )
-    ).scalar_one_or_none()
+    organization_id = trip.organization_id
     return (
         user_id == trip.owner_id
         or is_trip_participant(trip.id, user_id)
@@ -78,25 +71,14 @@ def can_view_trip(user_id: int, trip: Trip) -> bool:
 
 def is_organization_trip(trip: Trip) -> bool:
     """Return whether a trip is shared with at least one organization."""
-    return (
-        db.session.execute(
-            select(organization_trips_shared_table.c.organization_id).where(
-                organization_trips_shared_table.c.trip_id == trip.id
-            )
-        ).first()
-        is not None
-    )
+    return trip.organization_id is not None
 
 
 def can_manage_trip(user_id: int, trip: Trip) -> bool:
     """Return whether a user can edit, archive, or delete a trip."""
     if trip.is_archived:
         return False
-    organization_id = db.session.execute(
-        select(organization_trips_shared_table.c.organization_id).where(
-            organization_trips_shared_table.c.trip_id == trip.id
-        )
-    ).scalar_one_or_none()
+    organization_id = trip.organization_id
     if organization_id is None:
         return user_id == trip.owner_id
     return is_org_organizer_owner(organization_id, user_id)

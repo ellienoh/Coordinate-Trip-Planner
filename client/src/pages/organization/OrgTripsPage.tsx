@@ -152,7 +152,13 @@ export function OrgTripsPage() {
                 <article key={trip.id}>
                     <h3>{trip.title} {trip.is_archived && "(Archived)"}</h3>
                     <p>{trip.start_date} to {trip.end_date}</p>
-                    <button onClick={() => navigate(`/trips/${trip.id}`)}>View details and itinerary</button>
+                    <button
+                        onClick={() => navigate(`/trips/${trip.id}`, {
+                            state: { back_to: `/orgs/${org_id}/trips` },
+                        })}
+                    >
+                        View details and itinerary
+                    </button>
                     {trip.can_manage && !trip.is_archived && <button onClick={() => begin_edit(trip)}>Edit</button>}
                     {trip.can_manage && !trip.is_archived && <button onClick={() => archive_trip(trip)}>Archive</button>}
                     {trip.can_manage && !trip.is_archived && <button onClick={() => delete_trip(trip)}>Delete</button>}
