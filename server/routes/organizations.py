@@ -621,3 +621,42 @@ def transfer_ownership(org_id, user_id):
     organization.owner_id = user_id
     db.session.commit()
     return jsonify(success=True), 200
+
+
+@organizations_bp.post("/<int:org_id>/remove/<int:user_id>")
+@login_required
+@organizer_required
+def remove_member(org_id, user_id):
+    """Remove a member from an organization. Only the owner can remove organizers."""
+    organization = db.session.get(Organization, org_id)
+
+    if user_id == organization.owner_id:
+        return jsonify(error="The owner cannot be removed"), 400
+
+    if user_id == g.current_user.id:
+        return jsonify(error="Use leave to leave the organization"), 400
+
+    association = db.session.execute(
+        member_association_table.select().where(
+            (member_association_table.c.user_id == user_id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+    ).first()
+
+    if not association:
+        return jsonify(error="User is not a member of this organization"), 400
+
+    if association.role == "organizer" and g.current_user.id != organization.owner_id:
+        return jsonify(error="Only the owner can remove an organizer"), 403
+
+    db.session.execute(
+        member_association_table.delete().where(
+            (member_association_table.c.user_id == user_id)
+            & (member_association_table.c.organization_id == organization.id)
+        )
+    )
+    db.session.commit()
+    organization.member_count -= 1
+    db.session.commit()
+
+    return jsonify(success=True), 200

@@ -680,3 +680,120 @@ class TestTransferOwnership:
         )
         assert res.status_code == 400
         assert res.get_json()["error"] == "User is already the owner"
+
+
+def _user_id(c):
+    return c.get("/api/auth/me").get_json()["id"]
+
+
+def _org(c, org_id):
+    return c.get(f"/api/orgs/{org_id}").get_json()
+
+
+def _new_org(c, limit=5):
+    """Create a public org anyone can join, with room for `limit` people."""
+    res = c.post(
+        "/api/orgs",
+        json={
+            "title": "Story23 Org",
+            "about": "About",
+            "is_public": True,
+            "request_to_join": False,
+            "member_limit": limit,
+        },
+    )
+    assert res.status_code == 201
+    return res.get_json()["id"]
+
+
+class TestRemoveMember:
+    def test_remove_member_success(self, client, member_client):
+        """The owner can remove a member and the member count goes down."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        assert _org(client, org_id)["member_count"] == 2
+
+        res = client.post(f"/api/orgs/{org_id}/remove/{_user_id(member_client)}")
+        assert res.status_code == 200
+        data = _org(client, org_id)
+        assert data["member_count"] == 1
+        assert data["members"] == []
+        assert member_client.get(f"/api/orgs/{org_id}").status_code == 403
+
+    def test_remove_member_logged_out(self, logged_out_client, test_organization):
+        """POST returns 401 if user is not logged in."""
+        res = logged_out_client.post(f"/api/orgs/{test_organization}/remove/1")
+        assert res.status_code == 401
+
+    def test_remove_member_org_not_found(self, client):
+        """POST returns 404 if the organization does not exist."""
+        res = client.post("/api/orgs/999999/remove/1")
+        assert res.status_code == 404
+
+    def test_remove_member_not_organizer(self, client, member_client, diff_client):
+        """POST returns 403 if a regular member tries to remove someone."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        diff_client.post(f"/api/orgs/{org_id}/join")
+        res = member_client.post(f"/api/orgs/{org_id}/remove/{_user_id(diff_client)}")
+        assert res.status_code == 403
+
+    def test_remove_member_cannot_remove_owner(self, client, member_client):
+        """POST returns 400 if someone tries to remove the owner."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        client.post(f"/api/orgs/{org_id}/promote/{_user_id(member_client)}")
+        res = member_client.post(f"/api/orgs/{org_id}/remove/{_user_id(client)}")
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "The owner cannot be removed"
+
+    def test_remove_member_cannot_remove_self(self, client):
+        """POST returns 400 if the owner tries to remove themselves."""
+        org_id = _new_org(client)
+        res = client.post(f"/api/orgs/{org_id}/remove/{_user_id(client)}")
+        assert res.status_code == 400
+
+    def test_remove_member_not_a_member(self, client, diff_client):
+        """POST returns 400 if the user is not a member of the organization."""
+        org_id = _new_org(client)
+        res = client.post(f"/api/orgs/{org_id}/remove/{_user_id(diff_client)}")
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "User is not a member of this organization"
+
+    def test_remove_member_organizer_removes_member(
+        self, client, member_client, diff_client
+    ):
+        """An organizer can remove a regular member."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        diff_client.post(f"/api/orgs/{org_id}/join")
+        client.post(f"/api/orgs/{org_id}/promote/{_user_id(member_client)}")
+
+        res = member_client.post(f"/api/orgs/{org_id}/remove/{_user_id(diff_client)}")
+        assert res.status_code == 200
+        assert _org(client, org_id)["member_count"] == 2
+
+    def test_remove_member_organizer_cannot_remove_organizer(
+        self, client, member_client, diff_client
+    ):
+        """POST returns 403 if an organizer tries to remove another organizer."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        diff_client.post(f"/api/orgs/{org_id}/join")
+        client.post(f"/api/orgs/{org_id}/promote/{_user_id(member_client)}")
+        client.post(f"/api/orgs/{org_id}/promote/{_user_id(diff_client)}")
+
+        res = member_client.post(f"/api/orgs/{org_id}/remove/{_user_id(diff_client)}")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Only the owner can remove an organizer"
+
+    def test_remove_member_owner_removes_organizer(self, client, member_client):
+        """The owner can remove an organizer."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        member_id = _user_id(member_client)
+        client.post(f"/api/orgs/{org_id}/promote/{member_id}")
+
+        res = client.post(f"/api/orgs/{org_id}/remove/{member_id}")
+        assert res.status_code == 200
+        assert _org(client, org_id)["organizers"] == []
