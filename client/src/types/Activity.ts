@@ -15,4 +15,4 @@ export interface Activity {
 }
 
 export type ActivityInput = Omit<Activity, "id" | "trip_id" |
- "created_at" | "has_conflict" | "position" | "latitude" | "longitude">;
+ "created_at" | "has_conflict" | "position">;
