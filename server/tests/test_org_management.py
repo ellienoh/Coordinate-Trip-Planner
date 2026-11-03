@@ -45,15 +45,47 @@ class TestRequestToJoinOrganization:
         )
 
     def test_request_to_join_organization_already_member(
-        self, member_client, test_organization
+        self, client, member_client, test_organization
     ):
         """POST returns 400 if the user is already a member of the organization."""
-        res1 = member_client.post(f"/api/orgs/{test_organization}/join")
+        res1 = member_client.post(f"/api/orgs/{test_organization}/request_to_join")
         assert res1.status_code == 200
-        res2 = member_client.post(f"/api/orgs/{test_organization}/request_to_join")
-        assert res2.status_code == 400
+        user_id = member_client.get("/api/auth/me").get_json()["id"]
+        res2 = client.post(f"/api/orgs/{test_organization}/accept_request/{user_id}")
+        assert res2.status_code == 200
+        res3 = member_client.post(f"/api/orgs/{test_organization}/request_to_join")
+        assert res3.status_code == 400
         assert (
-            res2.get_json()["error"] == "User is already a member of this organization"
+            res3.get_json()["error"] == "User is already a member of this organization"
+        )
+
+    def test_request_to_join_organization_private(self, client, member_client):
+        """POST returns 403 if the organization is private."""
+        res = client.post(
+            "/api/orgs",
+            json={
+                "title": "Private",
+                "about": "About",
+                "is_public": False,
+                "request_to_join": True,
+                "member_limit": 3,
+            },
+        )
+        org_id = res.get_json()["id"]
+        res = member_client.post(f"/api/orgs/{org_id}/request_to_join")
+        assert res.status_code == 403
+        assert (
+            res.get_json()["error"] == "This organization does not accept join requests"
+        )
+
+    def test_request_to_join_organization_no_approval_needed(
+        self, member_client, open_organization
+    ):
+        """POST returns 403 if the organization lets people join without approval."""
+        res = member_client.post(f"/api/orgs/{open_organization}/request_to_join")
+        assert res.status_code == 403
+        assert (
+            res.get_json()["error"] == "This organization does not accept join requests"
         )
 
     def test_request_to_join_organization_owner_cannot_request(
@@ -122,16 +154,16 @@ class TestListOrgJoinRequests:
         assert isinstance(data, dict)
 
     def test_list_org_join_requests_success_organizer(
-        self, client, diff_client, test_organization
+        self, client, diff_client, open_organization
     ):
         """GET returns a list of join requests for an organizer."""
-        res = diff_client.post(f"/api/orgs/{test_organization}/join")
+        res = diff_client.post(f"/api/orgs/{open_organization}/join")
         assert res.status_code == 200
         res = client.post(
-            f"/api/orgs/{test_organization}/promote/{diff_client.get('/api/auth/me').get_json()['id']}"
+            f"/api/orgs/{open_organization}/promote/{diff_client.get('/api/auth/me').get_json()['id']}"
         )
         assert res.status_code == 200
-        res = diff_client.get(f"/api/orgs/{test_organization}/join_requests")
+        res = diff_client.get(f"/api/orgs/{open_organization}/join_requests")
         assert res.status_code == 200
         data = res.get_json()
         assert isinstance(data, dict)
@@ -231,8 +263,10 @@ class TestAcceptJoinRequest:
     ):
         """POST returns 400 if the user is already a member of the organization."""
         user_id = member_client.get("/api/auth/me").get_json()["id"]
-        res1 = member_client.post(f"/api/orgs/{test_organization}/join")
+        res1 = member_client.post(f"/api/orgs/{test_organization}/request_to_join")
         assert res1.status_code == 200
+        res2 = client.post(f"/api/orgs/{test_organization}/accept_request/{user_id}")
+        assert res2.status_code == 200
 
         # Attempt to accept again should fail
         res3 = client.post(f"/api/orgs/{test_organization}/accept_request/{user_id}")
@@ -319,20 +353,44 @@ class TestRejectJoinRequest:
 
 
 class TestJoinOrganization:
-    def test_join_organization_success(self, member_client, test_organization):
+    def test_join_organization_success(self, member_client, open_organization):
         """POST /api/organizations/<id>/join allows a user to join an organization."""
-        res = member_client.post(f"/api/orgs/{test_organization}/join")
+        res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert res.status_code == 200
         data = res.get_json()
         assert data["success"] is True
         assert (
-            member_client.get(f"/api/orgs/{test_organization}").get_json()["id"]
-            == test_organization
+            member_client.get(f"/api/orgs/{open_organization}").get_json()["id"]
+            == open_organization
         )
 
-    def test_join_organization_logged_out(self, logged_out_client, test_organization):
+    def test_join_organization_private(self, client, member_client):
+        """POST returns 403 and does not add the user if the organization is private."""
+        res = client.post(
+            "/api/orgs",
+            json={
+                "title": "Private",
+                "about": "About",
+                "is_public": False,
+                "request_to_join": False,
+                "member_limit": 3,
+            },
+        )
+        org_id = res.get_json()["id"]
+        res = member_client.post(f"/api/orgs/{org_id}/join")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "This organization cannot be joined directly"
+        assert client.get(f"/api/orgs/{org_id}").get_json()["members"] == []
+
+    def test_join_organization_needs_approval(self, member_client, test_organization):
+        """POST returns 403 if the organization needs approval to join."""
+        res = member_client.post(f"/api/orgs/{test_organization}/join")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "This organization cannot be joined directly"
+
+    def test_join_organization_logged_out(self, logged_out_client, open_organization):
         """POST /api/organizations/<id>/join returns 401 if user is not logged in."""
-        res = logged_out_client.post(f"/api/orgs/{test_organization}/join")
+        res = logged_out_client.post(f"/api/orgs/{open_organization}/join")
         assert res.status_code == 401
         assert res.get_json()["error"] == "Authentication required"
 
@@ -347,33 +405,33 @@ class TestJoinOrganization:
         res = member_client.post("/api/orgs/invalid/join")
         assert res.status_code == 404
 
-    def test_join_organization_owner_cannot_join(self, client, test_organization):
+    def test_join_organization_owner_cannot_join(self, client, open_organization):
         """POST returns 400 if the owner tries to join their own organization."""
-        res = client.post(f"/api/orgs/{test_organization}/join")
+        res = client.post(f"/api/orgs/{open_organization}/join")
         assert res.status_code == 400
         assert res.get_json()["error"] == "Owner cannot join their own organization"
 
-    def test_join_organization_already_member(self, member_client, test_organization):
+    def test_join_organization_already_member(self, member_client, open_organization):
         """POST returns 400 if the user is already a member of the organization."""
         # First join attempt should succeed
-        res1 = member_client.post(f"/api/orgs/{test_organization}/join")
+        res1 = member_client.post(f"/api/orgs/{open_organization}/join")
         assert res1.status_code == 200
 
         # Second join attempt should fail
-        res2 = member_client.post(f"/api/orgs/{test_organization}/join")
+        res2 = member_client.post(f"/api/orgs/{open_organization}/join")
         assert res2.status_code == 400
         assert (
             res2.get_json()["error"] == "User is already a member of this organization"
         )
 
     def test_join_organization_member_limit_reached(
-        self, member_client, diff_client, test_organization
+        self, member_client, diff_client, open_organization
     ):
         """POST returns 400 if the organization has reached its member limit."""
-        res = member_client.post(f"/api/orgs/{test_organization}/join")
+        res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert res.status_code == 200
 
-        res = diff_client.post(f"/api/orgs/{test_organization}/join")
+        res = diff_client.post(f"/api/orgs/{open_organization}/join")
         assert res.status_code == 400
         assert (
             res.get_json()["error"] == "Cannot join organization. Member limit reached."
@@ -381,18 +439,18 @@ class TestJoinOrganization:
 
 
 class TestLeaveOrganization:
-    def test_leave_organization_success(self, member_client, test_organization):
+    def test_leave_organization_success(self, member_client, open_organization):
         """POST /api/organizations/<id>/leave allows a user to leave an organization."""
         # First join the organization
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         # Now leave the organization
-        leave_res = member_client.post(f"/api/orgs/{test_organization}/leave")
+        leave_res = member_client.post(f"/api/orgs/{open_organization}/leave")
         assert leave_res.status_code == 200
         data = leave_res.get_json()
         assert data["success"] is True
-        assert member_client.get(f"/api/orgs/{test_organization}").status_code == 403
+        assert member_client.get(f"/api/orgs/{open_organization}").status_code == 403
 
     def test_leave_organization_logged_out(self, logged_out_client, test_organization):
         """POST /api/organizations/<id>/leave returns 401 if user is not logged in."""
@@ -426,14 +484,14 @@ class TestLeaveOrganization:
 
 class TestPromoteToOrganizer:
     def test_promote_to_organizer_success(
-        self, client, member_client, test_organization
+        self, client, member_client, open_organization
     ):
         """POST /api/organizations/<id>/promote promotes a member to organizer."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         promote_res = client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
+            f"/api/orgs/{open_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert promote_res.status_code == 200
         data = promote_res.get_json()
@@ -453,13 +511,13 @@ class TestPromoteToOrganizer:
         assert res.status_code == 404
         assert res.get_json()["error"] == "Organization not found"
 
-    def test_promote_to_organizer_not_owner(self, member_client, test_organization):
+    def test_promote_to_organizer_not_owner(self, member_client, open_organization):
         """POST returns 403 if user is not the owner of the organization."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         promote_res = member_client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
+            f"/api/orgs/{open_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
         )
         assert promote_res.status_code == 403
         assert promote_res.get_json()["error"] == "Only the owner has permission"
@@ -471,19 +529,19 @@ class TestPromoteToOrganizer:
         assert res.get_json()["error"] == "User is not a member of this organization"
 
     def test_promote_to_organizer_already_organizer(
-        self, client, member_client, test_organization
+        self, client, member_client, open_organization
     ):
         """POST returns 400 if the user to be promoted is already an organizer."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         promote_res1 = client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
+            f"/api/orgs/{open_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert promote_res1.status_code == 200
 
         promote_res2 = client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
+            f"/api/orgs/{open_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert promote_res2.status_code == 400
         assert promote_res2.get_json()["error"] == "User is already an organizer"
@@ -500,18 +558,18 @@ class TestPromoteToOrganizer:
 
 
 class TestDemoteToMember:
-    def test_demote_to_member_success(self, client, member_client, test_organization):
+    def test_demote_to_member_success(self, client, member_client, open_organization):
         """POST /api/organizations/<id>/demote demotes an organizer to member."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         promote_res = client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
+            f"/api/orgs/{open_organization}/promote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert promote_res.status_code == 200
 
         demote_res = client.post(
-            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/auth/me').get_json()['id']}"
+            f"/api/orgs/{open_organization}/demote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert demote_res.status_code == 200
         data = demote_res.get_json()
@@ -529,18 +587,18 @@ class TestDemoteToMember:
         assert res.status_code == 404
         assert res.get_json()["error"] == "Organization not found"
 
-    def test_demote_to_member_not_owner(self, member_client, test_organization):
+    def test_demote_to_member_not_owner(self, member_client, open_organization):
         """POST returns 403 if user is not the owner of the organization."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         promote_res = member_client.post(
-            f"/api/orgs/{test_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
+            f"/api/orgs/{open_organization}/promote/{member_client.get('/api/profile').get_json()['id']}"
         )
         assert promote_res.status_code == 403
 
         demote_res = member_client.post(
-            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/profile').get_json()['id']}"
+            f"/api/orgs/{open_organization}/demote/{member_client.get('/api/profile').get_json()['id']}"
         )
         assert demote_res.status_code == 403
         assert demote_res.get_json()["error"] == "Only the owner has permission"
@@ -552,14 +610,14 @@ class TestDemoteToMember:
         assert res.get_json()["error"] == "User is not a member of this organization"
 
     def test_demote_to_member_already_member(
-        self, client, member_client, test_organization
+        self, client, member_client, open_organization
     ):
         """POST returns 400 if the user to be demoted is already a member."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         demote_res = client.post(
-            f"/api/orgs/{test_organization}/demote/{member_client.get('/api/auth/me').get_json()['id']}"
+            f"/api/orgs/{open_organization}/demote/{member_client.get('/api/auth/me').get_json()['id']}"
         )
         assert demote_res.status_code == 400
         assert demote_res.get_json()["error"] == "User is already a member"
@@ -574,13 +632,13 @@ class TestDemoteToMember:
 
 
 class TestTransferOwnership:
-    def test_transfer_ownership_success(self, client, member_client, test_organization):
+    def test_transfer_ownership_success(self, client, member_client, open_organization):
         """POST /api/organizations/<id>/transfer transfers ownership to a member."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         transfer_res = client.post(
-            f"/api/orgs/{test_organization}/transfer/{member_client.get('/api/profile').get_json()['id']}"
+            f"/api/orgs/{open_organization}/transfer/{member_client.get('/api/profile').get_json()['id']}"
         )
         assert transfer_res.status_code == 200
         data = transfer_res.get_json()
@@ -598,13 +656,13 @@ class TestTransferOwnership:
         assert res.status_code == 404
         assert res.get_json()["error"] == "Organization not found"
 
-    def test_transfer_ownership_not_owner(self, member_client, test_organization):
+    def test_transfer_ownership_not_owner(self, member_client, open_organization):
         """POST returns 403 if user is not the owner of the organization."""
-        join_res = member_client.post(f"/api/orgs/{test_organization}/join")
+        join_res = member_client.post(f"/api/orgs/{open_organization}/join")
         assert join_res.status_code == 200
 
         transfer_res = member_client.post(
-            f"/api/orgs/{test_organization}/transfer/{member_client.get('/api/profile').get_json()['id']}"
+            f"/api/orgs/{open_organization}/transfer/{member_client.get('/api/profile').get_json()['id']}"
         )
         assert transfer_res.status_code == 403
         assert transfer_res.get_json()["error"] == "Only the owner has permission"

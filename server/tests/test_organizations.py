@@ -147,16 +147,16 @@ class TestListOwnedOrganizations:
 
 
 class TestListMemberOrganizations:
-    def test_list_member_organizations_success(self, member_client, test_organization):
+    def test_list_member_organizations_success(self, member_client, open_organization):
         """GET returns a list of organizations for the logged-in user."""
-        member_client.post(f"/api/orgs/{test_organization}/join")
+        member_client.post(f"/api/orgs/{open_organization}/join")
         res = member_client.get("/api/orgs/member_orgs")
         assert res.status_code == 200
         data = res.get_json()
         assert isinstance(data, dict)
         assert "active" in data
         assert "archived" in data
-        assert any(org["id"] == test_organization for org in data["active"])
+        assert any(org["id"] == open_organization for org in data["active"])
 
     def test_list_member_organizations_logged_out(self, logged_out_client):
         """GET /api/organizations/member_orgs returns 401 if user is not logged in."""
@@ -223,37 +223,37 @@ class TestListPublicOrganizations:
 
 class TestGetOrganization:
     def test_get_organization_success_owner(
-        self, client, member_client, test_organization
+        self, client, member_client, open_organization
     ):
         """GET /api/organizations/<id> returns the organization details."""
-        member_client.post(f"/api/orgs/{test_organization}/join")
+        member_client.post(f"/api/orgs/{open_organization}/join")
 
-        res = client.get(f"/api/orgs/{test_organization}")
+        res = client.get(f"/api/orgs/{open_organization}")
         assert res.status_code == 200
         data = res.get_json()
-        assert data["id"] == test_organization
+        assert data["id"] == open_organization
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
         assert data["member_limit"] == 2
         assert data["member_count"] == 2
-        assert data["request_to_join"] is True
+        assert data["request_to_join"] is False
         assert data["is_public"] is True
         assert data["owner"]["username"] == "s7_owner"
         assert data["organizers"] == []
         assert [m["username"] for m in data["members"]] == ["s7_member"]
 
-    def test_get_organization_success_member(self, member_client, test_organization):
+    def test_get_organization_success_member(self, member_client, open_organization):
         """GET /api/organizations/<id> returns the organization details for a member."""
-        member_client.post(f"/api/orgs/{test_organization}/join")
-        res = member_client.get(f"/api/orgs/{test_organization}")
+        member_client.post(f"/api/orgs/{open_organization}/join")
+        res = member_client.get(f"/api/orgs/{open_organization}")
         assert res.status_code == 200
         data = res.get_json()
-        assert data["id"] == test_organization
+        assert data["id"] == open_organization
         assert data["title"] == "Story7 Test Organization"
         assert data["about"] == "This is a test organization for Story7."
         assert data["member_limit"] == 2
         assert data["member_count"] == 2
-        assert data["request_to_join"] is True
+        assert data["request_to_join"] is False
         assert data["is_public"] is True
         assert data["owner"]["username"] == "s7_owner"
         assert data["organizers"] == []

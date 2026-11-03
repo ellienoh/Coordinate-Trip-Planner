@@ -303,6 +303,9 @@ def request_to_join_organization(org_id):
     if not organization:
         return jsonify(error="Organization not found"), 404
 
+    if not organization.is_public or not organization.request_to_join:
+        return jsonify(error="This organization does not accept join requests"), 403
+
     if organization.owner_id == g.current_user.id:
         return jsonify(error="Owner cannot request to join their own organization"), 400
 
@@ -457,6 +460,9 @@ def join_organization(org_id):
     organization = db.session.get(Organization, org_id)
     if not organization:
         return jsonify(error="Organization not found"), 404
+
+    if not organization.is_public or organization.request_to_join:
+        return jsonify(error="This organization cannot be joined directly"), 403
 
     user_id = g.current_user.id
     if user_id == organization.owner_id:
