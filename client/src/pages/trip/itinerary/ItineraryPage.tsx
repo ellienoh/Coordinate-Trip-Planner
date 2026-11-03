@@ -18,6 +18,7 @@ export default function ItineraryPage() {
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState("");
     const [delete_error, set_delete_error] = useState("");
+    const [show_map, set_show_map] = useState(false);
 
     const days = useMemo(() => {
         const groups = new Map<string, Activity[]>();
@@ -124,11 +125,15 @@ export default function ItineraryPage() {
         <main>
             <h1>{trip_name}</h1>
             <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>
+            <button onClick={() => set_show_map(s => !s)} aria-expanded={show_map}>
+                {show_map ? "Hide map" : "Show map"}
+            </button>
             {delete_error && <p className="error">{delete_error}</p>}
-
-            <Suspense fallback={<p>Loading map…</p>}>
-            <ActivityMap activities={activities} />
-            </Suspense>
+            {show_map && (
+                <Suspense fallback={<p>Loading map…</p>}>
+                    <ActivityMap activities={activities} />
+                </Suspense>
+            )}
             
             {activities.length === 0 ? (
                 <p className="empty-message">No activities!</p>
