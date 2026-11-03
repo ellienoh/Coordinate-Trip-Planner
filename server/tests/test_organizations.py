@@ -26,6 +26,21 @@ class TestCreateOrganization:
         assert data["request_to_join"] is True
         assert data["member_count"] == 1
 
+    def test_create_organization_ignores_member_count(self, client):
+        """The member count always starts at 1, whatever the client sends."""
+        for bad_count in (99, -5, 0):
+            res = client.post(
+                "/api/orgs",
+                json={
+                    "title": "Count Test",
+                    "about": "About",
+                    "member_limit": 2,
+                    "member_count": bad_count,
+                },
+            )
+            assert res.status_code == 201
+            assert res.get_json()["member_count"] == 1
+
     def test_create_organization_logged_out(self, logged_out_client):
         """POST /api/organizations returns 401 if user is not logged in."""
         res = logged_out_client.post(

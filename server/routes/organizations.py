@@ -38,7 +38,7 @@ def create_organization():
     is_public = data.get("is_public", False)
     request_to_join = data.get("request_to_join", False)
     member_limit = data.get("member_limit")
-    member_count = data.get("member_count", 1)  # Default to 1 for the owner
+    member_count = 1  # The owner is the only member at the start
 
     if not title:
         return jsonify(error="Title cannot be empty"), 400
