@@ -706,6 +706,18 @@ def _new_org(c, limit=5):
     return res.get_json()["id"]
 
 
+MEMBER = "s7_member"
+DIFF = "s7_diff"
+
+
+def _invite_and_accept(owner_client, invitee_client, org_id, username):
+    """Invite a user and have them accept. Returns their user id."""
+    res = owner_client.post(f"/api/orgs/{org_id}/invite", json={"username": username})
+    assert res.status_code == 201
+    assert invitee_client.post(f"/api/orgs/{org_id}/accept_invite").status_code == 200
+    return _user_id(invitee_client)
+
+
 class TestRemoveMember:
     def test_remove_member_success(self, client, member_client):
         """The owner can remove a member and the member count goes down."""
@@ -797,3 +809,235 @@ class TestRemoveMember:
         res = client.post(f"/api/orgs/{org_id}/remove/{member_id}")
         assert res.status_code == 200
         assert _org(client, org_id)["organizers"] == []
+
+    def test_removed_member_can_be_invited_again(self, client, member_client):
+        """After being removed, a user can be invited again."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        client.post(f"/api/orgs/{org_id}/remove/{_user_id(member_client)}")
+        res = client.post(f"/api/orgs/{org_id}/invite", json={"username": MEMBER})
+        assert res.status_code == 201
+
+
+class TestInviteUser:
+    def test_invite_user_success(self, client, member_client, test_organization):
+        """An organizer can invite a user, and it shows in both lists."""
+        res = client.post(
+            f"/api/orgs/{test_organization}/invite", json={"username": MEMBER}
+        )
+        assert res.status_code == 201
+        assert res.get_json()["username"] == MEMBER
+
+        sent = client.get(f"/api/orgs/{test_organization}/invitations").get_json()
+        assert [i["username"] for i in sent["invitations"]] == [MEMBER]
+
+        mine = member_client.get("/api/orgs/my_invitations").get_json()
+        assert mine["invitations"][0]["organization_id"] == test_organization
+        assert mine["invitations"][0]["inviter"] == "s7_owner"
+
+    def test_invite_user_username_not_case_sensitive(
+        self, client, member_client, test_organization
+    ):
+        """Usernames are matched in lower case, ignoring spaces around them."""
+        res = client.post(
+            f"/api/orgs/{test_organization}/invite", json={"username": " S7_Member "}
+        )
+        assert res.status_code == 201
+
+    def test_invite_user_logged_out(self, logged_out_client, test_organization):
+        """POST returns 401 if user is not logged in."""
+        res = logged_out_client.post(
+            f"/api/orgs/{test_organization}/invite", json={"username": MEMBER}
+        )
+        assert res.status_code == 401
+
+    def test_invite_user_org_not_found(self, client):
+        """POST returns 404 if the organization does not exist."""
+        res = client.post("/api/orgs/999999/invite", json={"username": MEMBER})
+        assert res.status_code == 404
+
+    def test_invite_user_not_organizer(
+        self, diff_client, member_client, test_organization
+    ):
+        """POST returns 403 if the user is not an organizer."""
+        res = diff_client.post(
+            f"/api/orgs/{test_organization}/invite", json={"username": MEMBER}
+        )
+        assert res.status_code == 403
+
+    def test_invite_user_missing_username(self, client, test_organization):
+        """POST returns 400 if the username is missing or not text."""
+        for body in ({}, {"username": ""}, {"username": 5}):
+            res = client.post(f"/api/orgs/{test_organization}/invite", json=body)
+            assert res.status_code == 400
+
+    def test_invite_user_unknown_user(self, client, test_organization):
+        """POST returns 404 if the user does not exist."""
+        res = client.post(
+            f"/api/orgs/{test_organization}/invite", json={"username": "nobody_here"}
+        )
+        assert res.status_code == 404
+
+    def test_invite_user_cannot_invite_self(self, client, test_organization):
+        """POST returns 400 if the owner invites themselves."""
+        res = client.post(
+            f"/api/orgs/{test_organization}/invite", json={"username": "s7_owner"}
+        )
+        assert res.status_code == 400
+
+    def test_invite_user_already_member(self, client, member_client):
+        """POST returns 400 if the user is already a member."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        res = client.post(f"/api/orgs/{org_id}/invite", json={"username": MEMBER})
+        assert res.status_code == 400
+        assert (
+            res.get_json()["error"] == "User is already a member of this organization"
+        )
+
+    def test_invite_user_already_invited(
+        self, client, member_client, test_organization
+    ):
+        """POST returns 400 if the user was already invited."""
+        body = {"username": MEMBER}
+        client.post(f"/api/orgs/{test_organization}/invite", json=body)
+        res = client.post(f"/api/orgs/{test_organization}/invite", json=body)
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "User has already been invited"
+
+    def test_invite_user_member_limit_reached(
+        self, client, member_client, diff_client, test_organization
+    ):
+        """POST returns 400 if the organization is full (the limit is 2)."""
+        _invite_and_accept(client, member_client, test_organization, MEMBER)
+        res = client.post(
+            f"/api/orgs/{test_organization}/invite", json={"username": DIFF}
+        )
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Cannot invite. Member limit reached."
+
+
+class TestCancelInvite:
+    def test_cancel_invite_success(self, client, member_client, test_organization):
+        """An organizer can cancel a pending invitation."""
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": MEMBER})
+        res = client.post(
+            f"/api/orgs/{test_organization}/cancel_invite/{_user_id(member_client)}"
+        )
+        assert res.status_code == 200
+        mine = member_client.get("/api/orgs/my_invitations").get_json()
+        assert mine["invitations"] == []
+
+    def test_cancel_invite_not_invited(self, client, member_client, test_organization):
+        """POST returns 400 if the user has no invitation."""
+        res = client.post(
+            f"/api/orgs/{test_organization}/cancel_invite/{_user_id(member_client)}"
+        )
+        assert res.status_code == 400
+
+    def test_cancel_invite_not_organizer(
+        self, client, member_client, diff_client, test_organization
+    ):
+        """POST returns 403 if the user is not an organizer."""
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": MEMBER})
+        res = diff_client.post(
+            f"/api/orgs/{test_organization}/cancel_invite/{_user_id(member_client)}"
+        )
+        assert res.status_code == 403
+
+    def test_list_invitations_not_organizer(self, diff_client, test_organization):
+        """GET returns 403 if the user is not an organizer."""
+        res = diff_client.get(f"/api/orgs/{test_organization}/invitations")
+        assert res.status_code == 403
+
+
+class TestMyInvitations:
+    def test_my_invitations_logged_out(self, logged_out_client):
+        """GET returns 401 if user is not logged in."""
+        assert logged_out_client.get("/api/orgs/my_invitations").status_code == 401
+
+    def test_my_invitations_empty(self, member_client):
+        """GET returns an empty list if the user has no invitations."""
+        res = member_client.get("/api/orgs/my_invitations")
+        assert res.status_code == 200
+        assert res.get_json()["invitations"] == []
+
+
+class TestAcceptInvite:
+    def test_accept_invite_success(self, client, member_client, test_organization):
+        """Accepting makes the user a member and removes the invitation."""
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": MEMBER})
+        res = member_client.post(f"/api/orgs/{test_organization}/accept_invite")
+        assert res.status_code == 200
+        data = _org(client, test_organization)
+        assert data["member_count"] == 2
+        assert [m["username"] for m in data["members"]] == [MEMBER]
+        sent = client.get(f"/api/orgs/{test_organization}/invitations").get_json()
+        assert sent["invitations"] == []
+
+    def test_accept_invite_clears_join_request(
+        self, client, member_client, test_organization
+    ):
+        """If the user had asked to join, that request is removed."""
+        member_client.post(f"/api/orgs/{test_organization}/request_to_join")
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": MEMBER})
+        member_client.post(f"/api/orgs/{test_organization}/accept_invite")
+        assert _org(client, test_organization)["join_requests"] == []
+
+    def test_accept_invite_no_invitation(self, member_client, test_organization):
+        """POST returns 400 if the user has no invitation."""
+        res = member_client.post(f"/api/orgs/{test_organization}/accept_invite")
+        assert res.status_code == 400
+
+    def test_accept_invite_org_not_found(self, member_client):
+        """POST returns 404 if the organization does not exist."""
+        assert member_client.post("/api/orgs/999999/accept_invite").status_code == 404
+
+    def test_accept_invite_logged_out(self, logged_out_client, test_organization):
+        """POST returns 401 if user is not logged in."""
+        res = logged_out_client.post(f"/api/orgs/{test_organization}/accept_invite")
+        assert res.status_code == 401
+
+    def test_accept_invite_member_limit_reached(
+        self, client, member_client, diff_client, test_organization
+    ):
+        """POST returns 400 if the organization filled up after the invite."""
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": MEMBER})
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": DIFF})
+        res = diff_client.post(f"/api/orgs/{test_organization}/accept_invite")
+        assert res.status_code == 200
+        res = member_client.post(f"/api/orgs/{test_organization}/accept_invite")
+        assert res.status_code == 400
+        assert (
+            res.get_json()["error"] == "Cannot join organization. Member limit reached."
+        )
+
+    def test_accept_invite_already_member(
+        self, client, member_client, test_organization
+    ):
+        """POST returns 400 and removes the invitation if the user already joined."""
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": MEMBER})
+        member_client.post(f"/api/orgs/{test_organization}/request_to_join")
+        member_id = _user_id(member_client)
+        client.post(f"/api/orgs/{test_organization}/accept_request/{member_id}")
+
+        res = member_client.post(f"/api/orgs/{test_organization}/accept_invite")
+        assert res.status_code == 400
+        mine = member_client.get("/api/orgs/my_invitations").get_json()
+        assert mine["invitations"] == []
+
+
+class TestDeclineInvite:
+    def test_decline_invite_success(self, client, member_client, test_organization):
+        """Declining removes the invitation and does not add the user."""
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": MEMBER})
+        res = member_client.post(f"/api/orgs/{test_organization}/decline_invite")
+        assert res.status_code == 200
+        mine = member_client.get("/api/orgs/my_invitations").get_json()
+        assert mine["invitations"] == []
+        assert _org(client, test_organization)["member_count"] == 1
+
+    def test_decline_invite_no_invitation(self, member_client, test_organization):
+        """POST returns 400 if the user has no invitation."""
+        res = member_client.post(f"/api/orgs/{test_organization}/decline_invite")
+        assert res.status_code == 400
