@@ -1,7 +1,7 @@
 """add bug reports table
 
 Revision ID: c8b1a2d3e4f5
-Revises: 2455de419fd5
+Revises: 4efafd80bd30
 Create Date: 2026-11-02 00:00:00.000000
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "c8b1a2d3e4f5"
-down_revision = "2455de419fd5"
+down_revision = "4efafd80bd30"
 branch_labels = None
 depends_on = None
 
