@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import insert, select
+from sqlalchemy import delete, insert, select
 
 from auth_utils import (
     login_required,
@@ -26,6 +26,16 @@ organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")
 
 VALID_ORG_TYPES = {"Family", "Travel agency", "School", "Club"}
 _INVALID_TYPE_MSG = "Invalid org_type. Must be Family, Travel agency, School, or Club."
+
+
+def _delete_invitation(org_id, user_id):
+    """Remove a user's pending invitation to an organization, if there is one."""
+    db.session.execute(
+        delete(OrganizationInvitation).where(
+            OrganizationInvitation.organization_id == org_id,
+            OrganizationInvitation.invitee_id == user_id,
+        )
+    )
 
 
 @organizations_bp.post("")
@@ -159,8 +169,16 @@ def list_member_organizations():
 @organizations_bp.get("/public_orgs")
 @login_required
 def list_public_organizations():
-    """List all public organizations."""
-    orgs = Organization.query.filter_by(is_public=True, is_archived=False).all()
+    """List public organizations. An optional ?q= filters them by name."""
+    query = Organization.query.filter_by(is_public=True, is_archived=False)
+
+    search = (request.args.get("q") or "").strip()
+    if search:
+        # Escape LIKE wildcards so "50%" or "a_b" are searched as plain text
+        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.filter(Organization.title.ilike(f"%{escaped}%", escape="\\"))
+
+    orgs = query.order_by(Organization.title, Organization.id).all()
     return jsonify(
         [
             {
@@ -570,6 +588,8 @@ def accept_join_request(org_id, user_id):
             & (organization_join_requests_table.c.organization_id == organization.id)
         )
     )
+    # The user is a member now, so any invitation to join is no longer needed.
+    _delete_invitation(organization.id, user.id)
     db.session.commit()
     organization.member_count += 1
     db.session.commit()
@@ -628,6 +648,8 @@ def join_organization(org_id):
             user_id=user_id, organization_id=organization.id, role="member"
         )
     )
+    # The user is a member now, so any invitation to join is no longer needed.
+    _delete_invitation(organization.id, user_id)
     db.session.commit()
     organization.member_count += 1
     db.session.commit()

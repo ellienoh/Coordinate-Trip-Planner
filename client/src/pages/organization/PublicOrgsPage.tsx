@@ -14,6 +14,8 @@ export default function PublicOrgsPage() {
     const [error, set_error] = useState<string | null>(null);
     const [show_org, set_show_org] = useState(false);
     const [selected_org, set_selected_org] = useState<Organization | null>(null);
+    const [search_text, set_search_text] = useState("");
+    const [active_search, set_active_search] = useState("");
 
     useEffect(() => {
         async function loadOrgs() {
@@ -43,7 +45,15 @@ export default function PublicOrgsPage() {
         loadOrgs();
     }, []);
 
+    async function refreshJoinRequests() {
+        const res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: 'include' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not load your join requests.');
+        set_join_requests(data.join_requests);
+    }
+
     async function handleJoinOrg(org_id: number) {
+        set_error(null);
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/join`, {
                 method: 'POST',
@@ -52,19 +62,18 @@ export default function PublicOrgsPage() {
                     'Content-Type': 'application/json',
                 },
             });
-            if (!res.ok) {
-                throw new Error('Could not join organization.');
-            }
-        } catch (err) {
-            set_error(err instanceof Error ? err.message : 'Something went wrong.');
-        }
-        finally {
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not join organization.');
             set_show_org(false);
             navigate(`/orgs/${org_id}`);
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+            set_show_org(false);
         }
     }
 
     async function handleRequestToJoin(org_id: number) {
+        set_error(null);
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/request_to_join`, {
                 method: 'POST',
@@ -73,27 +82,18 @@ export default function PublicOrgsPage() {
                     'Content-Type': 'application/json',
                 },
             });
-            if (!res.ok) {
-                throw new Error('Could not request to join organization.');
-            }
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not request to join organization.');
+            await refreshJoinRequests();
         } catch (err) {
             set_error(err instanceof Error ? err.message : 'Something went wrong.');
-        }
-        finally {
+        } finally {
             set_show_org(false);
-        }
-        // refresh join requests
-        try {
-            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: 'include' });
-            const request_data = await request_res.json();
-            if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
-            set_join_requests(request_data.join_requests);
-        } catch (err) {
-            set_error(err instanceof Error ? err.message : 'Something went wrong.');
         }
     }
 
     async function handleCancelJoinRequest(org_id: number) {
+        set_error(null);
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/cancel_request`, {
                 method: 'POST',
@@ -102,21 +102,26 @@ export default function PublicOrgsPage() {
                     'Content-Type': 'application/json',
                 },
             });
-            if (!res.ok) {
-                throw new Error('Could not cancel request to join organization.');
-            }
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not cancel request to join organization.');
+            await refreshJoinRequests();
         } catch (err) {
             set_error(err instanceof Error ? err.message : 'Something went wrong.');
-        }
-        finally {
+        } finally {
             set_show_org(false);
         }
-        // refresh join requests
+    }
+
+    async function handleSearch(e: React.FormEvent) {
+        e.preventDefault();
+        set_error(null);
+        const query = search_text.trim();
         try {
-            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: 'include' });
-            const request_data = await request_res.json();
-            if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
-            set_join_requests(request_data.join_requests);
+            const res = await fetch(`${API_BASE}/api/orgs/public_orgs?q=${encodeURIComponent(query)}`, { credentials: 'include' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not search organizations.');
+            set_public_orgs(data);
+            set_active_search(query);
         } catch (err) {
             set_error(err instanceof Error ? err.message : 'Something went wrong.');
         }
@@ -127,12 +132,39 @@ export default function PublicOrgsPage() {
         <div className="org-menu-page">
             <h1 className="org-menu-title">Organizations</h1>
 
+            <form className="org-search" onSubmit={handleSearch}>
+                <input
+                    type="text"
+                    placeholder="Search public organizations by name"
+                    value={search_text}
+                    onChange={(e) => set_search_text(e.target.value)}
+                />
+                <button type="submit">Search</button>
+            </form>
+
             {loading && <p className="org-menu-loading">Loading...</p>}
             {error && <p className="org-menu-error">{error === "Authentication required" ? "Log in to view your organizations." : error}</p>}
             {!loading && !error && public_orgs.length === 0 && <p className="org-menu-empty">
-                No public organizations. Weird, right?!
+                {active_search ? `No public organizations match "${active_search}".` : "No public organizations. Weird, right?!"}
             </p>}
 
+            {join_requests.length > 0 && (
+                <div className="org-invitations">
+                    <h2>My pending join requests</h2>
+                    {join_requests.map((item) => (
+                        <div key={item.id} className="org-item">
+                            <div className="org-item-details">
+                                <h3 className="org-title">{item.title}</h3>
+                            </div>
+                            <div className="org-item-actions">
+                                <button onClick={() => { handleCancelJoinRequest(item.id); }}>
+                                    Cancel request
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
             <div className="org-list">
                 {public_orgs.map((item) => (
                     <div key={item.id} className="org-item">

@@ -165,6 +165,22 @@ class TestListMemberOrganizations:
         assert res.get_json()["error"] == "Authentication required"
 
 
+def _public_org(client, title):
+    """Create a public organization with the given title and return its id."""
+    res = client.post(
+        "/api/orgs",
+        json={
+            "title": title,
+            "about": "About",
+            "is_public": True,
+            "request_to_join": False,
+            "member_limit": 5,
+        },
+    )
+    assert res.status_code == 201
+    return res.get_json()["id"]
+
+
 class TestListPublicOrganizations:
     def test_list_public_organizations_success(self, client, test_organization):
         """GET /api/organizations/public returns a list of all public organizations."""
@@ -219,6 +235,69 @@ class TestListPublicOrganizations:
         data = res.get_json()
         assert isinstance(data, list)
         assert all(org["id"] != test_organization for org in data)
+
+    def test_search_public_organizations_by_name(self, client):
+        """GET /api/orgs/public_orgs?q= matches part of a name, ignoring case."""
+        hiking = _public_org(client, "Purdue Hiking Club")
+        chess = _public_org(client, "Chess Club")
+        res = client.get("/api/orgs/public_orgs?q=HIKING")
+        assert res.status_code == 200
+        ids = [org["id"] for org in res.get_json()]
+        assert hiking in ids
+        assert chess not in ids
+
+    def test_search_public_organizations_no_match(self, client, test_organization):
+        """GET /api/orgs/public_orgs?q= returns an empty list if nothing matches."""
+        res = client.get("/api/orgs/public_orgs?q=zzz-no-such-name")
+        assert res.status_code == 200
+        assert res.get_json() == []
+
+    def test_search_public_organizations_blank_returns_all(self, client):
+        """A blank search returns every public organization."""
+        hiking = _public_org(client, "Purdue Hiking Club")
+        chess = _public_org(client, "Chess Club")
+        res = client.get("/api/orgs/public_orgs?q=%20%20")
+        ids = [org["id"] for org in res.get_json()]
+        assert hiking in ids
+        assert chess in ids
+
+    def test_search_public_organizations_skips_private_and_archived(self, client):
+        """Search never returns private or archived organizations."""
+        private = _public_org(client, "Secret Club")
+        archived = _public_org(client, "Old Club")
+        client.post(
+            f"/api/orgs/{private}",
+            json={
+                "title": "Secret Club",
+                "about": "About",
+                "is_public": False,
+                "member_limit": 5,
+                "request_to_join": False,
+            },
+        )
+        client.post(f"/api/orgs/{archived}/archive")
+        res = client.get("/api/orgs/public_orgs?q=club")
+        ids = [org["id"] for org in res.get_json()]
+        assert private not in ids
+        assert archived not in ids
+
+    def test_search_public_organizations_wildcards_are_plain_text(self, client):
+        """The characters % and _ are searched as normal text, not wildcards."""
+        fun = _public_org(client, "100% Fun")
+        chess = _public_org(client, "Chess Club")
+        res = client.get("/api/orgs/public_orgs?q=%25")
+        ids = [org["id"] for org in res.get_json()]
+        assert fun in ids
+        assert chess not in ids
+        res = client.get("/api/orgs/public_orgs?q=_")
+        ids = [org["id"] for org in res.get_json()]
+        assert fun not in ids
+        assert chess not in ids
+
+    def test_search_public_organizations_logged_out(self, logged_out_client):
+        """GET /api/orgs/public_orgs?q= returns 401 if user is not logged in."""
+        res = logged_out_client.get("/api/orgs/public_orgs?q=club")
+        assert res.status_code == 401
 
 
 class TestGetOrganization:
