@@ -14,6 +14,8 @@ export default function AdminDashboardPage() {
     const [reports, set_reports] = useState<BugReport[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
+    const [deleting_id, set_deleting_id] = useState<number | null>(null);
+    const [delete_errors, set_delete_errors] = useState<Record<number, string>>({});
 
     useEffect(() => {
         async function loadReports() {
@@ -43,6 +45,41 @@ export default function AdminDashboardPage() {
         }
         loadReports();
     }, []);
+
+    async function handleDelete(id: number) {
+        if (!window.confirm("Permanently delete this bug report?")) return;
+        if (deleting_id !== null) return;
+
+        set_deleting_id(id);
+        set_delete_errors(prev => {
+            const next = { ...prev };
+            delete next[id];
+            return next;
+        });
+
+        try {
+            const res = await fetch(`${API_BASE}/api/bug-reports/${id}`, {
+                method: "DELETE",
+                credentials: "include",
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                set_delete_errors(prev => ({
+                    ...prev,
+                    [id]: (data as { error?: string }).error || "Failed to delete report.",
+                }));
+                return;
+            }
+            set_reports(prev => prev.filter(r => r.id !== id));
+        } catch {
+            set_delete_errors(prev => ({
+                ...prev,
+                [id]: "An error occurred. Please try again.",
+            }));
+        } finally {
+            set_deleting_id(null);
+        }
+    }
 
     function formatDate(iso: string): string {
         return new Date(iso).toLocaleString(undefined, {
@@ -80,8 +117,19 @@ export default function AdminDashboardPage() {
                                     <span className={styles.report_meta}>
                                         {report.submitted_by} &middot; {formatDate(report.created_at)}
                                     </span>
+                                    <button
+                                        className={styles.delete_btn}
+                                        onClick={() => handleDelete(report.id)}
+                                        disabled={deleting_id !== null}
+                                        aria-label="Delete report"
+                                    >
+                                        {deleting_id === report.id ? "Deleting…" : "Delete"}
+                                    </button>
                                 </div>
                                 <p className={styles.report_description}>{report.description}</p>
+                                {delete_errors[report.id] && (
+                                    <p className={styles.report_error}>{delete_errors[report.id]}</p>
+                                )}
                             </li>
                         ))}
                     </ul>
