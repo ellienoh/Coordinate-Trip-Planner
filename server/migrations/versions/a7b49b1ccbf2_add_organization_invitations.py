@@ -1,7 +1,7 @@
 """add organization invitations
 
 Revision ID: a7b49b1ccbf2
-Revises: c8b1a2d3e4f5
+Revises: 429003d033a3
 Create Date: 2026-11-03 15:19:09.999880
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = 'a7b49b1ccbf2'
-down_revision = 'c8b1a2d3e4f5'
+down_revision = '429003d033a3'
 branch_labels = None
 depends_on = None
 
