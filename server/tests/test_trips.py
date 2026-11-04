@@ -33,9 +33,9 @@ class TestTripHelpers:
 
     def test_can_edit_trip_archived(self, app, test_trip, test_user):
         """can_edit_trip returns False for an archived trip."""
-        from permissions import can_edit_trip
 
         from models import Trip
+        from utils.permissions import can_edit_trip
 
         with app.app_context():
             trip = Trip.query.get(test_trip)
@@ -46,9 +46,9 @@ class TestTripHelpers:
         self, app, client, test_organization, test_user
     ):
         """can_edit_trip returns True for an organization trip if the user is owner."""
-        from permissions import can_edit_trip
 
         from models import Trip
+        from utils.permissions import can_edit_trip
 
         response = client.post(
             f"/api/orgs/{test_organization}/trips",
