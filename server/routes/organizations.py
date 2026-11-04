@@ -19,7 +19,7 @@ from models.organization import (
     member_association_table,
     organization_join_requests_table,
 )
-from permissions import can_manage_trip
+from permissions import can_manage_trip, is_org_organizer_owner
 
 organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")
 
@@ -382,6 +382,7 @@ def list_organization_trips(org_id: int):
         archived=[
             _organization_trip_dict(t, can_manage) for t in trips if t.is_archived
         ],
+        can_manage=is_org_organizer_owner(org_id, g.current_user.id),
     ), 200
 
 

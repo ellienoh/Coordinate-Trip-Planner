@@ -24,6 +24,7 @@ export function OrgTripsPage() {
     const { org_id } = useParams();
     const [current, set_current] = useState<OrganizationTrip[]>([]);
     const [archived, set_archived] = useState<OrganizationTrip[]>([]);
+    const [can_manage, set_can_manage] = useState(false);
     const [show_archived, set_show_archived] = useState(false);
     const [form, set_form] = useState<TripForm>(empty_form);
     const [editing_id, set_editing_id] = useState<number | null>(null);
@@ -43,6 +44,7 @@ export function OrgTripsPage() {
             if (!response.ok) throw new Error(data.error || "Could not load trips.");
             set_current(data.current);
             set_archived(data.archived);
+            set_can_manage(data.can_manage);
         } catch (err) {
             set_error(err instanceof Error ? err.message : "Could not load trips.");
         }
@@ -122,7 +124,6 @@ export function OrgTripsPage() {
     }
 
     const trips = show_archived ? archived : current;
-    const can_manage = [...current, ...archived].some(trip => trip.can_manage);
 
     return (
         <main>
