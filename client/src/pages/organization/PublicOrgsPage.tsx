@@ -148,6 +148,23 @@ export default function PublicOrgsPage() {
                 {active_search ? `No public organizations match "${active_search}".` : "No public organizations. Weird, right?!"}
             </p>}
 
+            {join_requests.length > 0 && (
+                <div className="org-invitations">
+                    <h2>My pending join requests</h2>
+                    {join_requests.map((item) => (
+                        <div key={item.id} className="org-item">
+                            <div className="org-item-details">
+                                <h3 className="org-title">{item.title}</h3>
+                            </div>
+                            <div className="org-item-actions">
+                                <button onClick={() => { handleCancelJoinRequest(item.id); }}>
+                                    Cancel request
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
             <div className="org-list">
                 {public_orgs.map((item) => (
                     <div key={item.id} className="org-item">
