@@ -5,7 +5,14 @@ from sqlalchemy import and_, delete, or_, select
 
 from auth_utils import login_required
 from extensions import db
-from models import FriendRequest, Trip, TripInvitation, User, UserBlock
+from models import (
+    FriendRequest,
+    OrganizationInvitation,
+    Trip,
+    TripInvitation,
+    User,
+    UserBlock,
+)
 from utils.privacy import can_send_message
 
 blocks_bp = Blueprint("blocks", __name__, url_prefix="/api")
@@ -92,6 +99,20 @@ def block_user():
                     TripInvitation.invitee_id == g.current_user.id,
                 ),
             ),
+        )
+    )
+    db.session.execute(
+        delete(OrganizationInvitation).where(
+            or_(
+                and_(
+                    OrganizationInvitation.inviter_id == g.current_user.id,
+                    OrganizationInvitation.invitee_id == target.id,
+                ),
+                and_(
+                    OrganizationInvitation.inviter_id == target.id,
+                    OrganizationInvitation.invitee_id == g.current_user.id,
+                ),
+            )
         )
     )
     db.session.commit()

@@ -258,3 +258,28 @@ def test_message_allowed_again_after_unblock(client, diff_client):
 
 def test_can_message_unknown_user(client):
     assert client.get("/api/users/no_such_user_xyz/can-message").status_code == 404
+
+
+def test_cannot_invite_blocked_user_to_org(client, diff_client, test_organization):
+    _block(client, DIFF)
+    res = client.post(f"/api/orgs/{test_organization}/invite", json={"username": DIFF})
+    assert res.status_code == 403
+
+
+def test_cannot_invite_user_who_blocked_you_to_org(
+    client, diff_client, test_organization
+):
+    _block(diff_client, OWNER)
+    res = client.post(f"/api/orgs/{test_organization}/invite", json={"username": DIFF})
+    assert res.status_code == 403
+    assert "blocked" in res.get_json()["error"].lower()
+
+
+def test_blocking_removes_pending_org_invitation(
+    client, diff_client, test_organization
+):
+    client.post(f"/api/orgs/{test_organization}/invite", json={"username": DIFF})
+    _block(diff_client, OWNER)
+    assert diff_client.get("/api/orgs/my_invitations").get_json()["invitations"] == []
+    res = diff_client.post(f"/api/orgs/{test_organization}/accept_invite")
+    assert res.status_code == 400

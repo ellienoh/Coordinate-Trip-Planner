@@ -4,6 +4,11 @@ import { API_BASE } from "@/config";
 import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
 import LeaveOrgModal from "@/components/LeaveOrgModal";
 import type { Organization } from "@/types/Organization";
+type Org_Invitation = {
+    organization_id: number;
+    title: string;
+    inviter: string;
+};
 
 export default function OrgMenuPage() {
     const navigate = useNavigate();
@@ -15,6 +20,8 @@ export default function OrgMenuPage() {
     const [will_delete, set_will_delete] = useState(false);
     const [will_leave, set_will_leave] = useState(false);
     const [pending_id, set_pending_id] = useState(0);
+    const [invitations, set_invitations] = useState<Org_Invitation[]>([]);
+    const [reload_count, set_reload_count] = useState(0);
 
     useEffect(() => {
         async function loadOrgs() {
@@ -26,6 +33,9 @@ export default function OrgMenuPage() {
                 const data2 = await res2.json();
                 if (!res2.ok) throw new Error(data2.error || 'Could not load member organizations.');
                 set_member_orgs(data2.active);
+                const res3 = await fetch(`${API_BASE}/api/orgs/my_invitations`);
+                const data3 = await res3.json();
+                if (res3.ok) set_invitations(data3.invitations);
                 if (currentTab === 'active-orgs') {
                     set_owned_orgs(data.active);
                 } else {
@@ -38,7 +48,7 @@ export default function OrgMenuPage() {
             }
         }
         loadOrgs();
-    }, [currentTab]);
+    }, [currentTab, reload_count]);
 
     async function handleToggleArchiveOrg(orgId: number) {
         try {
@@ -70,6 +80,19 @@ export default function OrgMenuPage() {
         }
     }
 
+    async function handleInviteResponse(orgId: number, action: 'accept_invite' | 'decline_invite') {
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/${action}`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not answer the invitation.');
+            set_invitations(prevInvitations => prevInvitations.filter(invitation => invitation.organization_id !== orgId));
+            // Reload the lists so the new membership shows up
+            set_reload_count(count => count + 1);
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+
     async function handleLeaveOrg(orgId: number) {
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${orgId}/leave`, { method: 'POST' });
@@ -89,6 +112,27 @@ export default function OrgMenuPage() {
     return (
 
         <div className="org-menu-page">
+            {!error && !loading && invitations.length > 0 && (
+                <div className="org-invitations">
+                    <h2>Invitations</h2>
+                    {invitations.map((invitation) => (
+                        <div key={invitation.organization_id} className="org-item">
+                            <div className="org-item-details">
+                                <h3 className="org-title">{invitation.title}</h3>
+                                <p className="org-about">Invited by {invitation.inviter}</p>
+                            </div>
+                            <div className="org-item-actions">
+                                <button onClick={() => { handleInviteResponse(invitation.organization_id, 'accept_invite'); }}>
+                                    Accept
+                                </button>
+                                <button onClick={() => { handleInviteResponse(invitation.organization_id, 'decline_invite'); }}>
+                                    Decline
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
             <h2 className="org-menu-title">Organizations I Own</h2>
             
             {!error && !loading && (
