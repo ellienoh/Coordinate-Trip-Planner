@@ -192,3 +192,7 @@ Prompt: Can the location search show matches while typing, and is it worth addin
 
 Date: 11-03-2026
 Prompt: give me a check_migrations file
+Prompt: give me a check_migrations file
+
+Date: 11-03-2026
+Prompt: what tests do I need that I am missing from this story

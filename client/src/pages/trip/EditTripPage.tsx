@@ -8,7 +8,6 @@ export default function EditTripPage() {
     const [start_date, set_start_date] = useState('');
     const [end_date, set_end_date] = useState('');
     const [budget, set_budget] = useState('');
-    const [participants_can_edit, set_participants_can_edit] = useState(false);
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
 
@@ -29,7 +28,6 @@ export default function EditTripPage() {
                 set_start_date(data.start_date);
                 set_end_date(data.end_date);
                 set_budget(data.budget !== null ? String(data.budget) : '');
-                set_participants_can_edit(data.participants_can_edit);
             } catch (error: any) {
                 set_error(error.message || 'An error occurred while fetching the trip data.');
             }
@@ -54,7 +52,6 @@ export default function EditTripPage() {
                     start_date: start_date,
                     end_date: end_date,
                     budget: budget === '' ? null : Number(budget),
-                    participants_can_edit: participants_can_edit,
                 }),
             });
 
@@ -133,7 +130,7 @@ export default function EditTripPage() {
                             </div>
                         </div>
 
-                        <div className="section checkbox-and-label">
+                        {/* <div className="section checkbox-and-label">
                             <input 
                                 className="checkbox"
                                 type="checkbox"
@@ -142,7 +139,7 @@ export default function EditTripPage() {
                             />
                             <label htmlFor="participants-can-edit-checkbox"
                             className="checkbox-label">Allow participants to edit trip details</label>
-                        </div>
+                        </div> */}
 
                         {error && <p className="error section">{error}</p>}
 

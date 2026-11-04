@@ -57,10 +57,9 @@ export default function ItineraryPage() {
             set_loading(true);
             set_error("");
             try {
-                const [trip_res, acts_res, me_res] = await Promise.all([
+                const [trip_res, acts_res] = await Promise.all([
                     fetch(`${API_BASE}/api/trips/${trip_id}`, { credentials: "include" }),
                     fetch(`${API_BASE}/api/trips/${trip_id}/activities`, { credentials: "include" }),
-                    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" }),
                 ]);
 
                 if (trip_res.status === 401 || acts_res.status === 401) {
@@ -75,7 +74,6 @@ export default function ItineraryPage() {
 
                 const trip = await trip_res.json();
                 const data: { activities: Activity[] } = await acts_res.json();
-                const me = me_res.ok ? await me_res.json() : null;
 
                 if (!cancelled) {
                     set_trip_name(trip.title);
