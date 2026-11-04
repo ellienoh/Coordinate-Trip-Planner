@@ -353,6 +353,86 @@ def test_reports_from_multiple_users(two_clients, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# DELETE endpoint
+# ---------------------------------------------------------------------------
+
+
+def test_delete_requires_login(logged_out_client, submitter):
+    """Unauthenticated DELETE returns 401."""
+    report_id = _post(
+        submitter, title="Auth check", description="auth check"
+    ).get_json()["id"]
+    assert logged_out_client.delete(f"/api/bug-reports/{report_id}").status_code == 401
+
+
+def test_delete_non_admin_forbidden(two_clients, monkeypatch):
+    """Non-admin user receives 403 when attempting to delete."""
+    client_a, client_b = two_clients
+    report_id = _post(client_a, title="To delete", description="body").get_json()["id"]
+    monkeypatch.delenv("BUG_REPORT_ADMIN_IDS", raising=False)
+    assert client_b.delete(f"/api/bug-reports/{report_id}").status_code == 403
+
+
+def test_delete_nonexistent_report(submitter, monkeypatch):
+    """DELETE on a report ID that does not exist returns 404."""
+    user_id = _get_user_id(submitter)
+    monkeypatch.setenv("BUG_REPORT_ADMIN_IDS", str(user_id))
+    assert submitter.delete("/api/bug-reports/999999").status_code == 404
+
+
+def test_delete_removes_report(app, submitter, monkeypatch):
+    """Successful DELETE returns 204 and removes the row from the database."""
+    user_id = _get_user_id(submitter)
+    report_id = _post(
+        submitter, title="Delete me", description="to be removed"
+    ).get_json()["id"]
+    monkeypatch.setenv("BUG_REPORT_ADMIN_IDS", str(user_id))
+
+    res = submitter.delete(f"/api/bug-reports/{report_id}")
+    assert res.status_code == 204
+    assert res.data == b""
+
+    with app.app_context():
+        assert _db.session.get(BugReport, report_id) is None
+
+
+def test_delete_removes_only_target_report(app, submitter, monkeypatch):
+    """Deleting one report does not affect other reports."""
+    user_id = _get_user_id(submitter)
+    id_a = _post(submitter, title="Keep me", description="keep").get_json()["id"]
+    id_b = _post(submitter, title="Delete me", description="remove").get_json()["id"]
+    monkeypatch.setenv("BUG_REPORT_ADMIN_IDS", str(user_id))
+
+    submitter.delete(f"/api/bug-reports/{id_b}")
+
+    with app.app_context():
+        assert _db.session.get(BugReport, id_a) is not None
+        assert _db.session.get(BugReport, id_b) is None
+
+
+def test_delete_idempotent_second_delete_is_404(submitter, monkeypatch):
+    """A second DELETE on the same ID returns 404."""
+    user_id = _get_user_id(submitter)
+    report_id = _post(submitter, title="Once", description="once").get_json()["id"]
+    monkeypatch.setenv("BUG_REPORT_ADMIN_IDS", str(user_id))
+
+    assert submitter.delete(f"/api/bug-reports/{report_id}").status_code == 204
+    assert submitter.delete(f"/api/bug-reports/{report_id}").status_code == 404
+
+
+def test_admin_can_delete_another_users_report(two_clients, monkeypatch):
+    """Admin can delete a report submitted by a different user."""
+    client_a, client_b = two_clients
+    user_id_a = _get_user_id(client_a)
+    report_id = _post(
+        client_b, title="From other", description="other user report"
+    ).get_json()["id"]
+    monkeypatch.setenv("BUG_REPORT_ADMIN_IDS", str(user_id_a))
+
+    assert client_a.delete(f"/api/bug-reports/{report_id}").status_code == 204
+
+
+# ---------------------------------------------------------------------------
 # Database cascade
 # ---------------------------------------------------------------------------
 

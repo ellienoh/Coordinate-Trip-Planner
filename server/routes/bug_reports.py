@@ -89,6 +89,22 @@ def submit_bug_report():
     )
 
 
+@bug_reports_bp.delete("/<int:report_id>")
+@login_required
+def delete_bug_report(report_id):
+    """Permanently delete a bug report. Restricted to authorized administrators."""
+    if g.current_user.id not in _admin_ids():
+        return jsonify(error="Access denied."), 403
+
+    report = db.session.get(BugReport, report_id)
+    if report is None:
+        return jsonify(error="Report not found."), 404
+
+    db.session.delete(report)
+    db.session.commit()
+    return "", 204
+
+
 @bug_reports_bp.get("")
 @login_required
 def list_bug_reports():
