@@ -31,6 +31,7 @@ import UserSearchPage from './pages/social/UserSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
 import FaqPage from './pages/FaqPage'
 import BugReportPage from './pages/BugReportPage'
+import AdminDashboardPage from './pages/AdminDashboardPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 import OrgLayout from './layouts/OrgLayout'
@@ -54,6 +55,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="profile" element={<ProfilePage />} />
           <Route path="faq" element={<FaqPage />} />
           <Route path="report-bug" element={<BugReportPage />} />
+          <Route path="admin" element={<AdminDashboardPage />} />
           <Route path="search" element={<UserSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
           <Route path="public-orgs" element={<PublicOrgsPage />} />

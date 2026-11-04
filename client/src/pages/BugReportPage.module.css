@@ -15,6 +15,11 @@
     font-weight: 600;
 }
 
+.input {
+    font: inherit;
+    padding: 10px 12px;
+}
+
 .textarea {
     font: inherit;
     padding: 10px 12px;
