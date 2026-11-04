@@ -26,14 +26,14 @@ export default function OrgMenuPage() {
     useEffect(() => {
         async function loadOrgs() {
             try {
-                const res = await fetch(`${API_BASE}/api/orgs/owned_orgs`);
+                const res = await fetch(`${API_BASE}/api/orgs/owned_orgs`, { credentials: "include" });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not load owned organizations.');
-                const res2 = await fetch(`${API_BASE}/api/orgs/member_orgs`);
+                const res2 = await fetch(`${API_BASE}/api/orgs/member_orgs`, { credentials: "include" });
                 const data2 = await res2.json();
                 if (!res2.ok) throw new Error(data2.error || 'Could not load member organizations.');
                 set_member_orgs(data2.active);
-                const res3 = await fetch(`${API_BASE}/api/orgs/my_invitations`);
+                const res3 = await fetch(`${API_BASE}/api/orgs/my_invitations`, { credentials: "include" });
                 const data3 = await res3.json();
                 if (res3.ok) set_invitations(data3.invitations);
                 if (currentTab === 'active-orgs') {
@@ -52,7 +52,7 @@ export default function OrgMenuPage() {
 
     async function handleToggleArchiveOrg(orgId: number) {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/archive`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/archive`, { method: 'POST', credentials: "include" });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not archive organization.');
             if (data.success) {
@@ -67,7 +67,7 @@ export default function OrgMenuPage() {
 
     async function handleDeleteOrg(orgId: number) {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${orgId}`, { method: 'DELETE' });
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}`, { method: 'DELETE', credentials: "include" });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not delete organization.');
             if (data.success) {
@@ -82,7 +82,7 @@ export default function OrgMenuPage() {
 
     async function handleInviteResponse(orgId: number, action: 'accept_invite' | 'decline_invite') {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/${action}`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/${action}`, { method: 'POST', credentials: "include" });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not answer the invitation.');
             set_invitations(prevInvitations => prevInvitations.filter(invitation => invitation.organization_id !== orgId));
@@ -95,7 +95,7 @@ export default function OrgMenuPage() {
 
     async function handleLeaveOrg(orgId: number) {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/leave`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${orgId}/leave`, { method: 'POST', credentials: "include" });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not leave organization.');
             if (data.success) {
