@@ -10,17 +10,9 @@ interface Props {
   on_delete?: (id: number) => void;
   drag_handle?: ReactNode;
   show_date?: boolean;
-  can_edit: boolean;
 }
 
-export default function ActivityCard({
-  activity,
-  on_edit,
-  on_delete,
-  drag_handle,
-  show_date = true,
-  can_edit,
-}: Props) {
+export default function ActivityCard({ activity, on_edit, on_delete, drag_handle, show_date = true }: Props) {
   const [menu_open, set_menu_open] = useState(false);
   const wrapper_ref = useRef<HTMLDivElement>(null);
 
@@ -73,12 +65,7 @@ export default function ActivityCard({
           {when && <span>{when}</span>}
         </p>
 
-        <ActivityNote
-          trip_id={activity.trip_id}
-          activity_id={activity.id}
-          initial_note={activity.note}
-          can_edit={can_edit}
-        />
+        <ActivityNote trip_id={activity.trip_id} activity_id={activity.id} initial_note={activity.note} />
       </div>
     </div>
   );

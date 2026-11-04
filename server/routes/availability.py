@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 from auth_utils import login_required
 from extensions import db
 from models import Trip, TripAvailability, TripParticipant, User
-from permissions import is_org_member, is_organization_trip
+from utils.permissions import is_org_member, is_organization_trip
 
 availability_bp = Blueprint(
     "availability", __name__, url_prefix="/api/trips/<int:trip_id>"

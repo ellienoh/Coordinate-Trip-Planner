@@ -6,10 +6,9 @@ interface Props {
     trip_id: number;
     activity_id: number;
     initial_note?: string | null;
-    can_edit: boolean;
 }
 
-export default function ActivityNote({ trip_id, activity_id, initial_note, can_edit }: Props) {
+export default function ActivityNote({ trip_id, activity_id, initial_note }: Props) {
     const [open, set_open] = useState(false);
     const [saved_note, set_saved_note] = useState(initial_note ?? "");
     const [draft, set_draft] = useState(initial_note ?? "");
@@ -17,8 +16,6 @@ export default function ActivityNote({ trip_id, activity_id, initial_note, can_e
     const [error, set_error] = useState("");
 
     const changed = draft !== saved_note;
-
-    if (!can_edit && !saved_note) return null;
 
     async function save() {
         set_saving(true);
@@ -75,13 +72,7 @@ export default function ActivityNote({ trip_id, activity_id, initial_note, can_e
                 {open ? "▾ Hide note" : saved_note ? "▸ Note" : "▸ Add note"}
             </button>
 
-            {open && !can_edit && (
-                <div className={styles.body}>
-                    <p>{saved_note}</p>
-                </div>
-            )}
-
-            {open && can_edit && (
+            {open && (
                 <div className={styles.body}>
                     <textarea
                         className={styles.textarea}

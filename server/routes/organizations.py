@@ -19,7 +19,7 @@ from models.organization import (
     member_association_table,
     organization_join_requests_table,
 )
-from permissions import can_manage_trip, is_org_organizer_owner
+from utils.permissions import can_manage_trip, is_org_organizer_owner
 from utils.privacy import get_block_message
 
 organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")

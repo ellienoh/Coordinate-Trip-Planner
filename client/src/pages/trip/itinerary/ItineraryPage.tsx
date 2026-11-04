@@ -13,12 +13,12 @@ export default function ItineraryPage() {
     const navigate = useNavigate();
     const { trip_id } = useParams();
     const [trip_name, set_trip_name] = useState("");
-    const [can_edit, set_can_edit] = useState(false);
     const [activities, set_activities] = useState<Activity[]>([]);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState("");
     const [delete_error, set_delete_error] = useState("");
     const [show_map, set_show_map] = useState(false);
+    const [can_edit, set_can_edit] = useState(false);
 
     const days = useMemo(() => {
         const groups = new Map<string, Activity[]>();
@@ -66,7 +66,7 @@ export default function ItineraryPage() {
                     throw new Error("Please log in to view this itinerary.");
                 }
                 if (trip_res.status === 403 || acts_res.status === 403) {
-                    throw new Error("You don't have access to this trip.");
+                    throw new Error("You don't have permission to edit this trip.");
                 }
                 if (!trip_res.ok || !acts_res.ok) {
                     throw new Error("Couldn't load the itinerary.");
@@ -74,10 +74,11 @@ export default function ItineraryPage() {
 
                 const trip = await trip_res.json();
                 const data: { activities: Activity[] } = await acts_res.json();
+
                 if (!cancelled) {
                     set_trip_name(trip.title);
                     set_activities(data.activities);
-                    set_can_edit(trip.can_edit === true);
+                    set_can_edit(trip.can_edit);
                 }
             } catch (err) {
                 if (!cancelled) set_error(err instanceof Error ? err.message : "Something went wrong.");
@@ -125,6 +126,7 @@ export default function ItineraryPage() {
             <button onClick={() => set_show_map(s => !s)} aria-expanded={show_map}>
                 {show_map ? "Hide map" : "Show map"}
             </button>
+
             {delete_error && <p className="error">{delete_error}</p>}
             {show_map && (
                 <Suspense fallback={<p>Loading map…</p>}>
@@ -142,7 +144,6 @@ export default function ItineraryPage() {
                             date={date}
                             activities={day_activities}
                             can_reorder={can_edit}
-                            can_edit={can_edit}
                             on_reorder={handle_reorder}
                             on_edit={can_edit ? handle_edit : undefined}
                             on_delete={can_edit ? handleDelete : undefined}

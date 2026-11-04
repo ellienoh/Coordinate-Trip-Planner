@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 from auth_utils import login_required
 from extensions import db
 from models import Trip, TripInvitation, TripParticipant, TripSuggestion, User
-from permissions import (
+from utils.permissions import (
     can_edit_trip,
     can_manage_trip,
     can_view_trip,
@@ -188,7 +188,6 @@ def update_trip(trip_id):
     start_date_str = data.get("start_date", "").strip()
     end_date_str = data.get("end_date", "").strip()
     budget = data.get("budget")
-    participants_can_edit = bool(data.get("participants_can_edit", False))
 
     if not title:
         return jsonify(error="title cannot be empty"), 400
@@ -218,7 +217,13 @@ def update_trip(trip_id):
         return jsonify(error="start_date cannot be after end_date"), 400
 
     trip.budget = budget
-    trip.participants_can_edit = participants_can_edit
+
+    if "participants_can_edit" in data:
+        if g.current_user.id != trip.owner_id:
+            return jsonify(
+                error="Only the trip owner can change participant permissions"
+            ), 403
+        trip.participants_can_edit = bool(data["participants_can_edit"])
 
     db.session.commit()
 
