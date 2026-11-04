@@ -480,6 +480,24 @@ class TestDeleteTrip:
         assert res.status_code == 404
         assert res.get_json()["error"] == "Trip not found"
 
+    def test_delete_archived_trip_success(self, client):
+        """Owner can delete a personal trip even when it is archived."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Archived Trip To Delete",
+                "start_date": "2027-03-01",
+                "end_date": "2027-03-10",
+            },
+        )
+        assert res.status_code == 201
+        trip_id = res.get_json()["id"]
+        archive_res = client.post(f"/api/trips/{trip_id}/archive")
+        assert archive_res.status_code == 200
+        delete_res = client.delete(f"/api/trips/{trip_id}")
+        assert delete_res.status_code == 200
+        assert delete_res.get_json()["success"] is True
+
 
 class TestToggleArchive:
     def test_toggle_archive_success(self, client, test_trip):
@@ -511,6 +529,58 @@ class TestToggleArchive:
         """POST with a non-integer trip ID returns error 404."""
         res = client.post("/api/trips/abc/archive")
         assert res.status_code == 404
+
+    def test_unarchive_archived_trip(self, client, test_trip):
+        """Owner can unarchive a personal trip that is already archived."""
+        archive_res = client.post(f"/api/trips/{test_trip}/archive")
+        assert archive_res.status_code == 200
+        unarchive_res = client.post(f"/api/trips/{test_trip}/archive")
+        assert unarchive_res.status_code == 200
+        assert unarchive_res.get_json()["success"] is True
+
+
+class TestArchivedOrgTripPermissions:
+    def test_archived_org_trip_blocked_via_personal_archive(
+        self, client, open_organization
+    ):
+        """Archived org trip cannot be toggled via the personal archive endpoint."""
+        trip_res = client.post(
+            f"/api/orgs/{open_organization}/trips",
+            json={
+                "title": "Org Trip Archived",
+                "start_date": "2027-04-01",
+                "end_date": "2027-04-05",
+            },
+        )
+        assert trip_res.status_code == 201
+        trip_id = trip_res.get_json()["id"]
+        archive_res = client.post(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/archive"
+        )
+        assert archive_res.status_code == 200
+        personal_res = client.post(f"/api/trips/{trip_id}/archive")
+        assert personal_res.status_code == 403
+
+    def test_archived_org_trip_blocked_via_personal_delete(
+        self, client, open_organization
+    ):
+        """Archived org trip cannot be deleted via the personal delete endpoint."""
+        trip_res = client.post(
+            f"/api/orgs/{open_organization}/trips",
+            json={
+                "title": "Org Trip Delete",
+                "start_date": "2027-04-01",
+                "end_date": "2027-04-05",
+            },
+        )
+        assert trip_res.status_code == 201
+        trip_id = trip_res.get_json()["id"]
+        archive_res = client.post(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/archive"
+        )
+        assert archive_res.status_code == 200
+        personal_res = client.delete(f"/api/trips/{trip_id}")
+        assert personal_res.status_code == 403
 
 
 class TestTripInvitations:

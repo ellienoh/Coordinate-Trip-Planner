@@ -76,11 +76,11 @@ def is_organization_trip(trip: Trip) -> bool:
 
 def can_manage_trip(user_id: int, trip: Trip) -> bool:
     """Return whether a user can edit, archive, or delete a trip."""
-    if trip.is_archived:
-        return False
     organization_id = trip.organization_id
     if organization_id is None:
         return user_id == trip.owner_id
+    if trip.is_archived:
+        return False
     return is_org_organizer_owner(organization_id, user_id)
 
 
