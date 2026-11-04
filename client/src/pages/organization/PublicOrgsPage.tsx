@@ -18,19 +18,19 @@ export default function PublicOrgsPage() {
     useEffect(() => {
         async function loadOrgs() {
             try {
-                const res = await fetch(`${API_BASE}/api/orgs/public_orgs`);
+                const res = await fetch(`${API_BASE}/api/orgs/public_orgs`, { credentials: "include" });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not load organizations.');
                 set_public_orgs(data);
-                const owned_res = await fetch(`${API_BASE}/api/orgs/owned_orgs`);
+                const owned_res = await fetch(`${API_BASE}/api/orgs/owned_orgs`, { credentials: "include" });
                 const owned_data = await owned_res.json();
                 if (!owned_res.ok) throw new Error(owned_data.error || 'Could not load your organizations.');
                 set_owned_orgs(owned_data.active);
-                const member_res = await fetch(`${API_BASE}/api/orgs/member_orgs`);
+                const member_res = await fetch(`${API_BASE}/api/orgs/member_orgs`, { credentials: "include" });
                 const member_data = await member_res.json();
                 if (!member_res.ok) throw new Error(member_data.error || 'Could not load your member organizations.');
                 set_member_orgs(member_data.active);
-                const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`);
+                const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: "include" });
                 const request_data = await request_res.json();
                 if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
                 set_join_requests(request_data.join_requests);
@@ -47,6 +47,7 @@ export default function PublicOrgsPage() {
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/join`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
                 },
@@ -67,6 +68,7 @@ export default function PublicOrgsPage() {
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/request_to_join`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
                 },
@@ -82,7 +84,7 @@ export default function PublicOrgsPage() {
         }
         // refresh join requests
         try {
-            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`);
+            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: 'include' });
             const request_data = await request_res.json();
             if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
             set_join_requests(request_data.join_requests);
@@ -95,6 +97,7 @@ export default function PublicOrgsPage() {
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/cancel_request`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
                 },
@@ -110,7 +113,7 @@ export default function PublicOrgsPage() {
         }
         // refresh join requests
         try {
-            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`);
+            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: 'include' });
             const request_data = await request_res.json();
             if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
             set_join_requests(request_data.join_requests);

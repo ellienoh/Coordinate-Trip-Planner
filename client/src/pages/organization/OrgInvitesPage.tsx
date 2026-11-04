@@ -19,7 +19,7 @@ export default function OrgInvitesPage() {
     useEffect(() => {
         async function fetchMembers() {
             try {
-                const res = await fetch(`${API_BASE}/api/orgs/${org_id}`);
+                const res = await fetch(`${API_BASE}/api/orgs/${org_id}`, { credentials: 'include' });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'An error occured while fetching organization members.');
                 set_join_requests(data.join_requests);
@@ -40,7 +40,7 @@ export default function OrgInvitesPage() {
 
     async function handleAcceptJoinRequest(user_id: number) {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/accept_request/${user_id}`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/accept_request/${user_id}`, { method: 'POST', credentials: 'include' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not accept join request.');
             // Remove the accepted request from the state
@@ -56,7 +56,7 @@ export default function OrgInvitesPage() {
 
     async function handleRejectJoinRequest(user_id: number) {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/reject_request/${user_id}`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/reject_request/${user_id}`, { method: 'POST', credentials: 'include' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not reject join request.');
             // Remove the rejected request from the state

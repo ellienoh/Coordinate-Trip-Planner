@@ -28,11 +28,11 @@ export default function OrgMembersPage() {
     useEffect(() => {
         async function fetchMembers() {
             try {
-                const res1 = await fetch(`${API_BASE}/api/auth/me`);
+                const res1 = await fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' });
                 const data1 = await res1.json();
                 set_my_id(data1.id);
 
-                const res2 = await fetch(`${API_BASE}/api/orgs/${org_id}`);
+                const res2 = await fetch(`${API_BASE}/api/orgs/${org_id}`, { credentials: 'include' });
                 const data2 = await res2.json();
                 if (!res2.ok) throw new Error(data2.error || 'An error occured while fetching organization members.');
                 set_owner(data2.owner);
@@ -44,7 +44,7 @@ export default function OrgMembersPage() {
                     || data2.organizers.some((o: Org_Member) => o.id === data1.id);
                 set_can_manage(is_manager);
                 if (is_manager) {
-                    const res3 = await fetch(`${API_BASE}/api/orgs/${org_id}/invitations`);
+                    const res3 = await fetch(`${API_BASE}/api/orgs/${org_id}/invitations`, { credentials: 'include' });
                     const data3 = await res3.json();
                     if (res3.ok) set_invitations(data3.invitations);
                 }
@@ -63,7 +63,7 @@ export default function OrgMembersPage() {
     // This will reset when exiting from the members tab, as this is temporary
     async function handlePromoteToOrganizer(memberId: number) {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/promote/${memberId}`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/promote/${memberId}`, { method: 'POST', credentials: 'include' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not promote member to organizer.');
             // Update the members and organizers state accordingly
@@ -81,7 +81,7 @@ export default function OrgMembersPage() {
     // This will reset when exiting from the members tab, as this is temporary
     async function handleDemoteToMember(organizerId: number) {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/demote/${organizerId}`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/demote/${organizerId}`, { method: 'POST', credentials: 'include' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not demote organizer to member.');
             // Update the members and organizers state accordingly
@@ -99,7 +99,7 @@ export default function OrgMembersPage() {
     async function handleRemoveMember(userId: number) {
         set_action_error(null);
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/remove/${userId}`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/remove/${userId}`, { method: 'POST', credentials: 'include' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not remove member.');
             set_members(prevMembers => prevMembers.filter(member => member.id !== userId));
@@ -115,6 +115,7 @@ export default function OrgMembersPage() {
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/invite`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ username: invite_username }),
             });
@@ -130,7 +131,7 @@ export default function OrgMembersPage() {
     async function handleCancelInvite(userId: number) {
         set_action_error(null);
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/cancel_invite/${userId}`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/cancel_invite/${userId}`, { method: 'POST', credentials: 'include' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not cancel invitation.');
             set_invitations(prevInvitations => prevInvitations.filter(invitation => invitation.id !== userId));
@@ -141,7 +142,7 @@ export default function OrgMembersPage() {
 
     async function handleTransferOwnership(newOwnerId: number) {
         try {
-            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/transfer/${newOwnerId}`, { method: 'POST' });
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/transfer/${newOwnerId}`, { method: 'POST', credentials: 'include' });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not transfer ownership.');
 
