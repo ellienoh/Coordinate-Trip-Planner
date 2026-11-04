@@ -16,6 +16,25 @@ export default function UserSearchPage() {
     const [results, set_results] = useState<SearchResult[]>([]);
     const [searched, set_searched] = useState(false);
     const [error, set_error] = useState("");
+    const [my_username, set_my_username] = useState<string | null>(null);
+    const [friend_set, set_friend_set] = useState<Set<string>>(new Set());
+    const [outgoing_set, set_outgoing_set] = useState<Set<string>>(new Set());
+    const [incoming_set, set_incoming_set] = useState<Set<string>>(new Set());
+
+    useEffect(() => {
+        const opts = { credentials: "include" as const };
+        Promise.all([
+            fetch(`${API_BASE}/api/auth/me`, opts).then(r => r.ok ? r.json() : null),
+            fetch(`${API_BASE}/api/friends`, opts).then(r => r.ok ? r.json() : null),
+            fetch(`${API_BASE}/api/friend-requests/outgoing`, opts).then(r => r.ok ? r.json() : null),
+            fetch(`${API_BASE}/api/friend-requests/incoming`, opts).then(r => r.ok ? r.json() : null),
+        ]).then(([me, friends, outgoing, incoming]) => {
+            if (me) set_my_username(me.username);
+            if (friends?.friends) set_friend_set(new Set(friends.friends.map((f: { username: string }) => f.username)));
+            if (outgoing?.requests) set_outgoing_set(new Set(outgoing.requests.map((r: { requestee_username: string }) => r.requestee_username)));
+            if (incoming?.requests) set_incoming_set(new Set(incoming.requests.map((r: { requester_username: string }) => r.requester_username)));
+        });
+    }, []);
 
     useEffect(() => {
         const trimmed = query.trim();
@@ -52,6 +71,33 @@ export default function UserSearchPage() {
         };
     }, [query]);
 
+    function friendButton(username: string) {
+        if (username === my_username) return null;
+        if (friend_set.has(username))
+            return <span className={styles.status_friends}>Friends</span>;
+        if (outgoing_set.has(username))
+            return <span className={styles.status_pending}>Request Pending</span>;
+        if (incoming_set.has(username))
+            return (
+                <button
+                    type="button"
+                    className="invite-button"
+                    onClick={() => navigate(`/friends?username=${encodeURIComponent(username)}`)}
+                >
+                    Respond to Request
+                </button>
+            );
+        return (
+            <button
+                type="button"
+                className="invite-button"
+                onClick={() => navigate(`/friends?username=${encodeURIComponent(username)}`)}
+            >
+                Add Friend
+            </button>
+        );
+    }
+
     return (
         <div className={styles.page}>
             <h1>Find users</h1>
@@ -86,13 +132,7 @@ export default function UserSearchPage() {
                                 <span className={styles.handle}>@{user.username}</span>
                             </span>
                         </Link>
-                        <button
-                            type="button"
-                            className="invite-button"
-                            onClick={() => navigate(`/friends?username=${encodeURIComponent(user.username)}`)}
-                        >
-                            Add Friend
-                        </button>
+                        {friendButton(user.username)}
                     </li>
                 ))}
             </ul>
