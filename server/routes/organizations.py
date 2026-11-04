@@ -159,8 +159,16 @@ def list_member_organizations():
 @organizations_bp.get("/public_orgs")
 @login_required
 def list_public_organizations():
-    """List all public organizations."""
-    orgs = Organization.query.filter_by(is_public=True, is_archived=False).all()
+    """List public organizations. An optional ?q= filters them by name."""
+    query = Organization.query.filter_by(is_public=True, is_archived=False)
+
+    search = (request.args.get("q") or "").strip()
+    if search:
+        # Escape LIKE wildcards so "50%" or "a_b" are searched as plain text
+        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.filter(Organization.title.ilike(f"%{escaped}%", escape="\\"))
+
+    orgs = query.order_by(Organization.title, Organization.id).all()
     return jsonify(
         [
             {
