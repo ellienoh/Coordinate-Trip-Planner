@@ -22,7 +22,9 @@ def search_locations(query: str, limit: int = 5) -> list[dict]:
         )
         res.raise_for_status()
         results = res.json()
-    except requests.RequestException, ValueError:
+    except requests.RequestException:
+        return []
+    except ValueError:
         return []
     return [
         {

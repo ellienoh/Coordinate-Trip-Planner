@@ -1,6 +1,9 @@
-import { useState } from "react";
-import { API_BASE } from "@/config";
+import { useRef, useState } from "react";
 import styles from "./LocationPicker.module.css";
+
+const NOMINATIM = "https://nominatim.openstreetmap.org/search";
+const MIN_CHARS = 3;
+const RATE_LIMIT_MS = 1000; // Nominatim usage policy: max 1 request per second
 
 interface Result {
     display_name: string;
@@ -20,22 +23,38 @@ export default function LocationPicker({ id, location, latitude, longitude, on_c
     const [results, set_results] = useState<Result[]>([]);
     const [searching, set_searching] = useState(false);
     const [message, set_message] = useState("");
+    const last_search_ms = useRef(0);
 
     const pinned = latitude !== null && longitude !== null;
+    const can_search = location.trim().length >= MIN_CHARS;
 
     const search = async () => {
-        if (!location.trim()) return;
+        const q = location.trim();
+        if (q.length < MIN_CHARS) return;
+
+        const elapsed = Date.now() - last_search_ms.current;
+        if (elapsed < RATE_LIMIT_MS) {
+            set_message("Searching too quickly — please wait a moment.");
+            return;
+        }
+        last_search_ms.current = Date.now();
+
         set_searching(true);
         set_message("");
         try {
             const res = await fetch(
-                `${API_BASE}/api/geocode/search?q=${encodeURIComponent(location)}`,
-                { credentials: "include" },
+                `${NOMINATIM}?q=${encodeURIComponent(q)}&format=json&limit=5`,
             );
-            if (!res.ok) throw new Error();
-            const data: { results: Result[] } = await res.json();
-            set_results(data.results);
-            if (data.results.length === 0) set_message("No matching places found. The activity can still be saved without a map pin.");
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const raw: { display_name: string; lat: string; lon: string }[] = await res.json();
+            const mapped: Result[] = raw.map(r => ({
+                display_name: r.display_name,
+                latitude: parseFloat(r.lat),
+                longitude: parseFloat(r.lon),
+            }));
+            set_results(mapped);
+            if (mapped.length === 0)
+                set_message("No matching places found. The activity can still be saved without a map pin.");
         } catch {
             set_message("Location search failed. You can still save without a map pin.");
         } finally {
@@ -54,6 +73,7 @@ export default function LocationPicker({ id, location, latitude, longitude, on_c
                         // Editing the text means any previous pin no longer matches
                         on_change({ location: e.target.value, latitude: null, longitude: null });
                         set_results([]);
+                        set_message("");
                     }}
                     onKeyDown={e => {
                         if (e.key === "Enter") {
@@ -64,7 +84,7 @@ export default function LocationPicker({ id, location, latitude, longitude, on_c
                     placeholder="e.g. Purdue Memorial Fountain"
                     required
                 />
-                <button type="button" onClick={search} disabled={searching || !location.trim()}>
+                <button type="button" onClick={search} disabled={searching || !can_search}>
                     {searching ? "Searching…" : "Search"}
                 </button>
             </div>
