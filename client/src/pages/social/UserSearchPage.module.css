@@ -44,3 +44,17 @@
 .error {
     color: var(--danger);
 }
+
+.status_friends {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    padding: 2px 10px;
+    white-space: nowrap;
+}
+
+.status_pending {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    padding: 2px 10px;
+    white-space: nowrap;
+}
