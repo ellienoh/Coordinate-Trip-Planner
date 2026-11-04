@@ -1035,3 +1035,29 @@ class TestDeclineInvite:
         """POST returns 400 if the user has no invitation."""
         res = member_client.post(f"/api/orgs/{test_organization}/decline_invite")
         assert res.status_code == 400
+
+
+class TestStaleInvitations:
+    def test_joining_directly_removes_invitation(self, client, member_client):
+        """Joining a public organization removes the user's pending invitation."""
+        org_id = _new_org(client)
+        client.post(f"/api/orgs/{org_id}/invite", json={"username": MEMBER})
+        assert member_client.post(f"/api/orgs/{org_id}/join").status_code == 200
+
+        mine = member_client.get("/api/orgs/my_invitations").get_json()
+        assert mine["invitations"] == []
+        sent = client.get(f"/api/orgs/{org_id}/invitations").get_json()
+        assert sent["invitations"] == []
+
+    def test_approving_join_request_removes_invitation(
+        self, client, member_client, test_organization
+    ):
+        """Approving a join request removes the user's pending invitation."""
+        member_client.post(f"/api/orgs/{test_organization}/request_to_join")
+        client.post(f"/api/orgs/{test_organization}/invite", json={"username": MEMBER})
+        member_id = _user_id(member_client)
+        res = client.post(f"/api/orgs/{test_organization}/accept_request/{member_id}")
+        assert res.status_code == 200
+
+        mine = member_client.get("/api/orgs/my_invitations").get_json()
+        assert mine["invitations"] == []
