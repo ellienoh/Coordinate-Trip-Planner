@@ -11,6 +11,7 @@ from extensions import db
 from models import Trip, TripInvitation, TripParticipant, TripSuggestion, User
 from utils.permissions import (
     can_edit_trip,
+    can_manage_trip,
     can_view_trip,
     has_pending_invitation,
     is_trip_participant,
@@ -120,8 +121,9 @@ def list_my_trips():
             start_date=t.start_date.isoformat(),
             end_date=t.end_date.isoformat(),
             is_archived=t.is_archived,
-            is_owner=t.owner == user_id,
+            is_owner=t.owner_id == user_id,
             owner_username=t.owner.username,
+            organization_id=t.organization_id,
         )
 
     def fetch(archived):
@@ -163,6 +165,7 @@ def get_trip(trip_id):
         is_archived=trip.is_archived,
         is_owner=g.current_user.id == trip.owner_id,
         can_edit=can_edit_trip(g.current_user.id, trip),
+        organization_id=trip.organization_id,
     ), 200
 
 
@@ -179,6 +182,9 @@ def update_trip(trip_id):
 
     data = request.get_json(silent=True) or {}
     title = data.get("title", "").strip()
+    destination = data.get("destination")
+    if isinstance(destination, str):
+        destination = destination.strip() or None
     start_date_str = data.get("start_date", "").strip()
     end_date_str = data.get("end_date", "").strip()
     budget = data.get("budget")
@@ -193,6 +199,8 @@ def update_trip(trip_id):
         budget = None
 
     trip.title = title
+    if "destination" in data:
+        trip.destination = destination
 
     if start_date_str:
         try:
@@ -241,7 +249,7 @@ def delete_trip(trip_id):
     if not trip:
         return jsonify(error="Trip not found"), 404
 
-    if g.current_user.id != trip.owner_id:
+    if not can_manage_trip(g.current_user.id, trip):
         return jsonify(error="Permission denied"), 403
 
     db.session.delete(trip)
@@ -258,7 +266,7 @@ def toggle_archive_trip(trip_id):
     if not trip:
         return jsonify(error="Trip not found"), 404
 
-    if g.current_user.id != trip.owner_id:
+    if not can_manage_trip(g.current_user.id, trip):
         return jsonify(error="Permission denied"), 403
 
     trip.is_archived = not trip.is_archived

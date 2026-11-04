@@ -37,6 +37,7 @@ import OrgLayout from './layouts/OrgLayout'
 import OrgDetailsPage from './pages/organization/OrgDetailsPage'
 import OrgMembersPage from './pages/organization/OrgMembersPage'
 import OrgInvitesPage from './pages/organization/OrgInvitesPage'
+import { OrgTripsPage } from './pages/organization/OrgTripsPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -72,6 +73,7 @@ createRoot(document.getElementById('root')!).render(
         <Route element={<AppLayout />}>
           <Route path="orgs/:org_id" element={<OrgLayout />}>
             <Route index element={<OrgDetailsPage />} />
+            <Route path="trips" element={<OrgTripsPage />} />
             <Route path="members" element={<OrgMembersPage />} />
             <Route path="join-requests" element={<OrgInvitesPage />} />
           </Route>

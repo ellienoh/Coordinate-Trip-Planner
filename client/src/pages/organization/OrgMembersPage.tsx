@@ -18,11 +18,11 @@ export default function OrgMembersPage() {
     const [will_transfer, set_will_transfer] = useState(false);
     const [user_to_transfer, set_user_to_transfer] = useState<Org_Member | null>(null);
     const [invitations, set_invitations] = useState<Org_Member[]>([]);
-    const [invite_username, set_invite_username] = useState("");
     const [can_manage, set_can_manage] = useState(false);
     const [action_error, set_action_error] = useState<string | null>(null);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
+    const [invite_username, set_invite_username] = useState("");
     const org_id = window.location.pathname.split('/')[2];
 
     useEffect(() => {
@@ -153,6 +153,7 @@ export default function OrgMembersPage() {
                 if (owner) {
                     set_organizers(prevOrganizers => [...prevOrganizers, { ...owner, role: 'organizer' }]);
                 }
+
             }
             set_will_transfer(false);
             set_user_to_transfer(null);

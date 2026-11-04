@@ -122,9 +122,7 @@ export default function ItineraryPage() {
     return (
         <main>
             <h1>{trip_name}</h1>
-            {can_edit && (
-                <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>
-            )}
+            {can_edit && <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>}
             <button onClick={() => set_show_map(s => !s)} aria-expanded={show_map}>
                 {show_map ? "Hide map" : "Show map"}
             </button>

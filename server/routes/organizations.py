@@ -1,7 +1,9 @@
 """Organization routes."""
 
+from datetime import datetime, timezone
+
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 
 from auth_utils import (
     login_required,
@@ -10,14 +12,14 @@ from auth_utils import (
     owner_required,
 )
 from extensions import db
-from models import User
+from models import OrganizationInvitation, Trip, User
 from models.organization import (
     ROLE_OWNER,
     Organization,
     member_association_table,
     organization_join_requests_table,
 )
-from models.organization_invitation import OrganizationInvitation
+from utils.permissions import can_manage_trip, is_org_organizer_owner
 from utils.privacy import get_block_message
 
 organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")
@@ -205,6 +207,151 @@ def get_organization(org_id: int):
             {"id": r.id, "username": r.username} for r in organization.join_requests
         ],
     ), 200
+
+
+def _organization_trip_dict(trip: Trip, can_manage: bool) -> dict:
+    """Serialize an official organization trip for the organization trips page."""
+    return {
+        "id": trip.id,
+        "title": trip.title,
+        "start_date": trip.start_date.isoformat(),
+        "end_date": trip.end_date.isoformat(),
+        "is_archived": trip.is_archived,
+        "owner_id": trip.owner_id,
+        "can_manage": can_manage,
+    }
+
+
+def _parse_official_trip_dates(data: dict):
+    """Validate the required official-trip fields and return parsed values."""
+    title = data.get("title", "")
+    start_date_str = data.get("start_date", "")
+    end_date_str = data.get("end_date", "")
+    if not all(
+        isinstance(value, str) and value.strip()
+        for value in (
+            title,
+            start_date_str,
+            end_date_str,
+        )
+    ):
+        return None, (
+            jsonify(error="name, start_date, and end_date are required"),
+            400,
+        )
+    try:
+        start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
+        end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
+    except ValueError:
+        return None, (jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400)
+    if start_date > end_date:
+        return None, (jsonify(error="start_date cannot be after end_date"), 400)
+    return {
+        "title": title.strip(),
+        "start_date": start_date,
+        "end_date": end_date,
+    }, None
+
+
+def _get_organization_trip(org_id: int, trip_id: int):
+    """Load a trip only when it belongs to the requested organization."""
+    return db.session.execute(
+        select(Trip).where(Trip.organization_id == org_id, Trip.id == trip_id)
+    ).scalar_one_or_none()
+
+
+@organizations_bp.get("/<int:org_id>/trips")
+@login_required
+@membership_required
+def list_organization_trips(org_id: int):
+    """List active and archived official trips for an organization."""
+    organization = db.session.get(Organization, org_id)
+    can_manage = any(
+        member.id == g.current_user.id
+        for member in [organization.owner, *organization.organizers]
+    )
+    trips = sorted(organization.trips_shared, key=lambda trip: trip.start_date)
+    return jsonify(
+        current=[
+            _organization_trip_dict(t, can_manage) for t in trips if not t.is_archived
+        ],
+        archived=[
+            _organization_trip_dict(t, can_manage) for t in trips if t.is_archived
+        ],
+        can_manage=is_org_organizer_owner(org_id, g.current_user.id),
+    ), 200
+
+
+@organizations_bp.post("/<int:org_id>/trips")
+@login_required
+@organizer_required
+def create_organization_trip(org_id: int):
+    """Create an official trip and associate it with an organization."""
+    organization = db.session.get(Organization, org_id)
+    values, error = _parse_official_trip_dates(request.get_json(silent=True) or {})
+    if error:
+        return error
+    trip = Trip(
+        **values,
+        owner_id=g.current_user.id,
+        created_at=datetime.now(timezone.utc),
+        participants_can_edit=False,
+    )
+    organization.trips_shared.append(trip)
+    db.session.commit()
+    return jsonify(_organization_trip_dict(trip, True)), 201
+
+
+@organizations_bp.patch("/<int:org_id>/trips/<int:trip_id>")
+@login_required
+@organizer_required
+def update_organization_trip(org_id: int, trip_id: int):
+    """Update an official trip."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    if not can_manage_trip(g.current_user.id, trip):
+        return jsonify(error="Archived trips are view-only"), 403
+    values, error = _parse_official_trip_dates(request.get_json(silent=True) or {})
+    if error:
+        return error
+    trip.title = values["title"]
+    trip.start_date = values["start_date"]
+    trip.end_date = values["end_date"]
+    db.session.commit()
+    return jsonify(_organization_trip_dict(trip, True)), 200
+
+
+@organizations_bp.post("/<int:org_id>/trips/<int:trip_id>/archive")
+@login_required
+@organizer_required
+def archive_organization_trip(org_id: int, trip_id: int):
+    """Archive an official trip."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    if trip.is_archived:
+        return jsonify(error="Archived trips are view-only"), 403
+    trip.is_archived = not trip.is_archived
+    db.session.commit()
+    return jsonify(
+        _organization_trip_dict(trip, can_manage_trip(g.current_user.id, trip))
+    ), 200
+
+
+@organizations_bp.delete("/<int:org_id>/trips/<int:trip_id>")
+@login_required
+@organizer_required
+def delete_organization_trip(org_id: int, trip_id: int):
+    """Delete an official trip and its associated records."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    if trip.is_archived:
+        return jsonify(error="Archived trips are view-only"), 403
+    db.session.delete(trip)
+    db.session.commit()
+    return jsonify(success=True), 200
 
 
 @organizations_bp.post("/<int:org_id>")

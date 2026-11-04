@@ -167,6 +167,12 @@ def test_trip(client):
 
 
 @pytest.fixture()
+def test_user(client):
+    """Return the authenticated test user's public data."""
+    return client.get("/api/auth/me").get_json()
+
+
+@pytest.fixture()
 def test_organization(client):
     """Create an organization as the logged-in owner. Cleanup happens in `owner`."""
     res = client.post(
@@ -196,6 +202,23 @@ def open_organization(client):
             "is_public": True,
             "member_limit": 2,
             "request_to_join": False,
+        },
+    )
+    assert res.status_code == 201, res.get_json()
+    return res.get_json()["id"]
+
+
+@pytest.fixture()
+def private_organization(client):
+    """A private organization that requires approval to join."""
+    res = client.post(
+        "/api/orgs",
+        json={
+            "title": "Story7 Test Organization",
+            "about": "This is a test organization for Story7.",
+            "is_public": False,
+            "member_limit": 2,
+            "request_to_join": True,
         },
     )
     assert res.status_code == 201, res.get_json()

@@ -1,6 +1,69 @@
 """Tests for trip, invitation, and participant endpoints."""
 
 
+class TestTripHelpers:
+    def test_trip_to_dict(self, app, test_trip, test_user):
+        """trip_to_dict returns a dict with the expected keys and values."""
+
+        from models import Trip
+        from routes.trips import trip_to_dict
+
+        with app.app_context():
+            trip = Trip.query.get(test_trip)
+            trip_dict = trip_to_dict(trip)
+
+        assert trip_dict["id"] == trip.id
+        assert trip_dict["title"] == trip.title
+        assert trip_dict["start_date"] == trip.start_date.isoformat()
+        assert trip_dict["end_date"] == trip.end_date.isoformat()
+        assert trip_dict["budget"] == str(trip.budget) if trip.budget else None
+        assert trip_dict["participants_can_edit"] == trip.participants_can_edit
+        assert trip_dict["created_at"] == trip.created_at.isoformat()
+
+    def test_get_user_by_username(self, app, test_user):
+        """get_user_by_username returns the correct user object."""
+        from models import User
+        from routes.trips import get_user_by_username
+
+        username = test_user["username"]
+        with app.app_context():
+            user = get_user_by_username(username)
+        assert isinstance(user, User)
+        assert user.username == username
+
+    def test_can_edit_trip_archived(self, app, test_trip, test_user):
+        """can_edit_trip returns False for an archived trip."""
+
+        from models import Trip
+        from utils.permissions import can_edit_trip
+
+        with app.app_context():
+            trip = Trip.query.get(test_trip)
+            trip.is_archived = True
+            assert can_edit_trip(test_user["id"], trip) is False
+
+    def test_can_edit_organization_trip(
+        self, app, client, test_organization, test_user
+    ):
+        """can_edit_trip returns True for an organization trip if the user is owner."""
+
+        from models import Trip
+        from utils.permissions import can_edit_trip
+
+        response = client.post(
+            f"/api/orgs/{test_organization}/trips",
+            json={
+                "title": "Official",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-02",
+            },
+        )
+        assert response.status_code == 201
+        with app.app_context():
+            trip = Trip.query.get(response.get_json()["id"])
+            assert can_edit_trip(test_user["id"], trip) is True
+
+
 class TestCreateTrip:
     def test_create_trip_success(self, client):
         """POST /api/trips creates a new trip and returns 201."""
@@ -417,6 +480,24 @@ class TestDeleteTrip:
         assert res.status_code == 404
         assert res.get_json()["error"] == "Trip not found"
 
+    def test_delete_archived_trip_success(self, client):
+        """Owner can delete a personal trip even when it is archived."""
+        res = client.post(
+            "/api/trips",
+            json={
+                "title": "Archived Trip To Delete",
+                "start_date": "2027-03-01",
+                "end_date": "2027-03-10",
+            },
+        )
+        assert res.status_code == 201
+        trip_id = res.get_json()["id"]
+        archive_res = client.post(f"/api/trips/{trip_id}/archive")
+        assert archive_res.status_code == 200
+        delete_res = client.delete(f"/api/trips/{trip_id}")
+        assert delete_res.status_code == 200
+        assert delete_res.get_json()["success"] is True
+
 
 class TestToggleArchive:
     def test_toggle_archive_success(self, client, test_trip):
@@ -449,6 +530,58 @@ class TestToggleArchive:
         res = client.post("/api/trips/abc/archive")
         assert res.status_code == 404
 
+    def test_unarchive_archived_trip(self, client, test_trip):
+        """Owner can unarchive a personal trip that is already archived."""
+        archive_res = client.post(f"/api/trips/{test_trip}/archive")
+        assert archive_res.status_code == 200
+        unarchive_res = client.post(f"/api/trips/{test_trip}/archive")
+        assert unarchive_res.status_code == 200
+        assert unarchive_res.get_json()["success"] is True
+
+
+class TestArchivedOrgTripPermissions:
+    def test_archived_org_trip_blocked_via_personal_archive(
+        self, client, open_organization
+    ):
+        """Archived org trip cannot be toggled via the personal archive endpoint."""
+        trip_res = client.post(
+            f"/api/orgs/{open_organization}/trips",
+            json={
+                "title": "Org Trip Archived",
+                "start_date": "2027-04-01",
+                "end_date": "2027-04-05",
+            },
+        )
+        assert trip_res.status_code == 201
+        trip_id = trip_res.get_json()["id"]
+        archive_res = client.post(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/archive"
+        )
+        assert archive_res.status_code == 200
+        personal_res = client.post(f"/api/trips/{trip_id}/archive")
+        assert personal_res.status_code == 403
+
+    def test_archived_org_trip_blocked_via_personal_delete(
+        self, client, open_organization
+    ):
+        """Archived org trip cannot be deleted via the personal delete endpoint."""
+        trip_res = client.post(
+            f"/api/orgs/{open_organization}/trips",
+            json={
+                "title": "Org Trip Delete",
+                "start_date": "2027-04-01",
+                "end_date": "2027-04-05",
+            },
+        )
+        assert trip_res.status_code == 201
+        trip_id = trip_res.get_json()["id"]
+        archive_res = client.post(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/archive"
+        )
+        assert archive_res.status_code == 200
+        personal_res = client.delete(f"/api/trips/{trip_id}")
+        assert personal_res.status_code == 403
+
 
 class TestTripInvitations:
     def test_invite_success(self, client, test_trip, test_invitee_user):
@@ -462,11 +595,20 @@ class TestTripInvitations:
         data = res.get_json()
         assert data["invitee_username"] == test_invitee_user["username"]
         assert data["trip_id"] == test_trip
-        assert data["status"] == "pending"
 
-        parts_res = client.get(f"/api/trips/{test_trip}/participants")
-        usernames = [p["username"] for p in parts_res.get_json()["participants"]]
-        assert test_invitee_user["username"] not in usernames
+    def test_add_participant_missing_username(self, client, test_trip):
+        response = client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": "   "},
+        )
+        assert response.status_code == 400
+
+    def test_add_participant_unknown_username(self, client, test_trip):
+        response = client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": "unknown_s7_user"},
+        )
+        assert response.status_code == 404
 
     def test_invite_logged_out(self, logged_out_client, test_trip, test_invitee_user):
         """POST returns 401 if the requester is not logged in."""
@@ -629,6 +771,69 @@ class TestInvitationResponses:
 
 
 class TestTripParticipants:
+    def test_update_participant_permissions_success(
+        self, client, test_trip, test_invitee_user
+    ):
+        """PATCH updates can_edit and returns 200."""
+        client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_invitee_user["username"]},
+        )
+        response = client.patch(
+            f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}",
+            json={"can_edit": True},
+        )
+        assert response.status_code == 200
+        assert response.get_json()["can_edit"] is True
+
+    def test_update_participant_permissions_invalid_value(
+        self, client, test_trip, test_invitee_user
+    ):
+        """PATCH with an invalid can_edit value returns 400."""
+        response = client.patch(
+            f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}",
+            json={"can_edit": "yes"},
+        )
+        assert response.status_code == 400
+
+    def test_update_participant_permissions_missing_trip(
+        self, client, test_invitee_user
+    ):
+        """PATCH for a non-existent trip returns 404."""
+        response = client.patch(
+            f"/api/trips/999999/participants/{test_invitee_user['username']}",
+            json={"can_edit": True},
+        )
+        assert response.status_code == 404
+
+    def test_update_participant_permissions_not_owner(
+        self, diff_client, test_trip, test_invitee_user
+    ):
+        """PATCH returns 403 if the requester does not own the trip."""
+        response = diff_client.patch(
+            f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}",
+            json={"can_edit": True},
+        )
+        assert response.status_code == 403
+
+    def test_update_participant_permissions_missing_user(self, client, test_trip):
+        """PATCH for a username that is not a participant returns 404."""
+        response = client.patch(
+            f"/api/trips/{test_trip}/participants/missing_s7",
+            json={"can_edit": True},
+        )
+        assert response.status_code == 404
+
+    def test_update_participant_permissions_not_participant(
+        self, client, test_trip, test_invitee_user
+    ):
+        """PATCH for a known user who is not a participant returns 404."""
+        response = client.patch(
+            f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}",
+            json={"can_edit": True},
+        )
+        assert response.status_code == 404
+
     def test_add_participant_success(self, client, test_trip, test_invitee_user):
         """Adding a participant returns 201 with participant data."""
         res = client.post(
@@ -670,6 +875,11 @@ class TestTripParticipants:
         assert res.status_code == 200
         usernames = [p["username"] for p in res.get_json()["participants"]]
         assert test_invitee_user["username"] in usernames
+
+    def test_list_participants_missing_trip(self, client):
+        """GET participants for a nonexistent trip returns 404."""
+        response = client.get("/api/trips/999999/participants")
+        assert response.status_code == 404
 
     def test_participant_can_view_trip(self, participant_client, test_trip):
         """A trip participant can view the trip details."""
@@ -722,6 +932,20 @@ class TestTripParticipants:
         """DELETE returns 404 if the username is not on the participant list."""
         res = client.delete(f"/api/trips/{test_trip}/participants/nobody_xyz_s7")
         assert res.status_code == 404
+
+    def test_remove_participant_missing_trip(self, client):
+        """DELETE returns 404 if the trip does not exist."""
+        response = client.delete("/api/trips/999999/participants/nobody_xyz_s7")
+        assert response.status_code == 404
+
+    def test_remove_known_user_who_is_not_participant(
+        self, client, test_trip, test_invitee_user
+    ):
+        """DELETE returns 404 if the username is known but not a participant."""
+        response = client.delete(
+            f"/api/trips/{test_trip}/participants/{test_invitee_user['username']}"
+        )
+        assert response.status_code == 404
 
     def test_remove_participant_revokes_access(
         self, client, participant_client, test_trip

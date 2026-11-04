@@ -62,6 +62,7 @@ class Organization(db.Model):
         back_populates="org_join_requests",
         order_by="User.username",
     )
+    trips_shared = db.relationship("Trip", back_populates="organization_shared_with")
 
 
 member_association_table = db.Table(

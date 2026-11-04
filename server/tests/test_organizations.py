@@ -502,6 +502,153 @@ class TestDeleteOrganization:
         assert res.get_json()["error"] == "Organization not found"
 
 
+class TestOrganizationTrips:
+    def create_trip(self, client, organization_id, **overrides):
+        """Helper method to create a trip for an organization."""
+        body = {
+            "title": "Official Trip",
+            "start_date": "2027-02-01",
+            "end_date": "2027-02-05",
+        }
+        body.update(overrides)
+        return client.post(f"/api/orgs/{organization_id}/trips", json=body)
+
+    def test_list_organization_trips(self, client, test_organization):
+        """GET /api/orgs/<id>/trips returns a list of trips for the organization."""
+        current = self.create_trip(client, test_organization)
+        assert current.status_code == 201
+        archived = self.create_trip(
+            client, test_organization, title="Archived Trip"
+        ).get_json()["id"]
+        assert (
+            client.post(
+                f"/api/orgs/{test_organization}/trips/{archived}/archive"
+            ).status_code
+            == 200
+        )
+
+        response = client.get(f"/api/orgs/{test_organization}/trips")
+        assert response.status_code == 200
+        data = response.get_json()
+        assert len(data["current"]) == 1
+        assert len(data["archived"]) == 1
+        assert data["current"][0]["can_manage"] is True
+
+    def test_create_organization_trip_validation(self, client, test_organization):
+        """POST /api/orgs/<id>/trips returns 400 for invalid input."""
+        endpoint = f"/api/orgs/{test_organization}/trips"
+        for body, message in (
+            ({}, "name, start_date, and end_date are required"),
+            (
+                {"title": "Trip", "start_date": "bad", "end_date": "2027-01-02"},
+                "Invalid date format. Use YYYY-MM-DD.",
+            ),
+            (
+                {
+                    "title": "Trip",
+                    "start_date": "2027-01-03",
+                    "end_date": "2027-01-02",
+                },
+                "start_date cannot be after end_date",
+            ),
+        ):
+            response = client.post(endpoint, json=body)
+            assert response.status_code == 400
+            assert response.get_json()["error"] == message
+
+    def test_update_organization_trip(self, client, test_organization):
+        """PATCH /api/orgs/<id>/trips/<trip_id> updates the trip details."""
+        trip_id = self.create_trip(client, test_organization).get_json()["id"]
+        response = client.patch(
+            f"/api/orgs/{test_organization}/trips/{trip_id}",
+            json={
+                "title": "Updated Trip",
+                "start_date": "2027-03-01",
+                "end_date": "2027-03-04",
+            },
+        )
+        assert response.status_code == 200
+        assert response.get_json()["title"] == "Updated Trip"
+
+    def test_update_organization_trip_errors(self, client, test_organization):
+        """PATCH returns errors for invalid input or permissions."""
+        endpoint = f"/api/orgs/{test_organization}/trips/999999"
+        assert client.patch(endpoint, json={}).status_code == 404
+
+        trip_id = self.create_trip(client, test_organization).get_json()["id"]
+        assert (
+            client.patch(
+                f"/api/orgs/{test_organization}/trips/{trip_id}", json={}
+            ).status_code
+            == 400
+        )
+
+        assert (
+            client.post(
+                f"/api/orgs/{test_organization}/trips/{trip_id}/archive"
+            ).status_code
+            == 200
+        )
+        assert (
+            client.patch(
+                f"/api/orgs/{test_organization}/trips/{trip_id}",
+                json={
+                    "title": "Updated",
+                    "start_date": "2027-03-01",
+                    "end_date": "2027-03-04",
+                },
+            ).status_code
+            == 403
+        )
+
+    def test_archive_organization_trip_errors(self, client, test_organization):
+        """POST returns errors for invalid input or permissions."""
+        endpoint = f"/api/orgs/{test_organization}/trips/999999/archive"
+        assert client.post(endpoint).status_code == 404
+
+        trip_id = self.create_trip(client, test_organization).get_json()["id"]
+        assert (
+            client.post(
+                f"/api/orgs/{test_organization}/trips/{trip_id}/archive"
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"/api/orgs/{test_organization}/trips/{trip_id}/archive"
+            ).status_code
+            == 403
+        )
+
+    def test_delete_organization_trip_errors_and_success(
+        self, client, test_organization
+    ):
+        """Returns errors for bad input or permissions, succeeds for valid input."""
+        assert (
+            client.delete(f"/api/orgs/{test_organization}/trips/999999").status_code
+            == 404
+        )
+
+        archived_id = self.create_trip(client, test_organization).get_json()["id"]
+        assert (
+            client.post(
+                f"/api/orgs/{test_organization}/trips/{archived_id}/archive"
+            ).status_code
+            == 200
+        )
+        assert (
+            client.delete(
+                f"/api/orgs/{test_organization}/trips/{archived_id}"
+            ).status_code
+            == 403
+        )
+
+        active_id = self.create_trip(client, test_organization).get_json()["id"]
+        response = client.delete(f"/api/orgs/{test_organization}/trips/{active_id}")
+        assert response.status_code == 200
+        assert response.get_json()["success"] is True
+
+
 class TestOrganizationType:
     def test_create_with_type_family(self, client):
         """POST /api/orgs with type Family returns 201 and echoes the type."""

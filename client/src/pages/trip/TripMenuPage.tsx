@@ -25,6 +25,7 @@ export default function TripMenuPage() {
                 } else {
                     set_trips(data.archived);
                 }
+                //set_trips(trips.filter(trip => trip.organization_id === null)); // Filter out organization trips
             } catch (err) {
                 set_error(err instanceof Error ? err.message : 'Something went wrong.');
             } finally {
@@ -71,13 +72,54 @@ export default function TripMenuPage() {
         return `${month}/${day}/${year}`;
     }
 
-    const sortedTrips = [...trips].sort((a, b) => {
+    const sortTrips = (trips_to_sort: Trip[]) => [...trips_to_sort].sort((a, b) => {
         if (sortOrder === 'alphabetical') {
             return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
         }
         return a[sortOrder].localeCompare(b[sortOrder]);
     });
-    
+
+    const owned_trips = sortTrips(trips.filter(trip => trip.is_owner && trip.organization_id === null));
+    const organization_trips = sortTrips(trips.filter(trip => trip.organization_id !== null));
+    const participant_trips = sortTrips(trips.filter(trip => !trip.is_owner && trip.organization_id === null));
+    const trip_groups = [
+        { title: "My Trips", trips: owned_trips, can_manage: true },
+        { title: "Organization Shared Trips", trips: organization_trips, can_manage: false },
+        { title: "Participant Trips", trips: participant_trips, can_manage: false },
+    ];
+
+    const render_trip = (item: Trip, can_manage: boolean) => (
+        <div key={item.id} className="trip-item">
+            <div className="trip-item-details">
+                <div className="trip-title-container">
+                    <h2 className="trip-title">{item.title}</h2>
+                    <h2 className="trip-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+                </div>
+                <p className="trip-dates">
+                    From <strong>{formatDate(item.start_date)}</strong> to <strong>{formatDate(item.end_date)}</strong>
+                </p>
+            </div>
+            <div className="trip-item-actions">
+                <button
+                    className="view-trip-details-button"
+                    onClick={() => navigate(`/trips/${item.id}`, { state: { back_to: "/trips" } })}
+                >
+                    View Trip
+                </button>
+                {can_manage && (
+                    <>
+                        <button className="archive-button" onClick={() => {handleToggleArchiveTrip(item.id); }}>
+                            {item.is_archived ? 'Unarchive Trip' : 'Archive Trip'}
+                        </button>
+                        <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
+                            Delete Trip
+                        </button>
+                    </>
+                )}
+            </div>
+        </div>
+    );
+
     return (
 
         <div className="trip-menu-page">
@@ -120,36 +162,18 @@ export default function TripMenuPage() {
 
             {loading && <p className="trip-menu-loading">Loading...</p>}
             {error && <p className="trip-menu-error">{error === "Authentication required" ? "Log in to view your trips." : error}</p>}
-            {!loading && !error && sortedTrips.length === 0 && <p className="trip-menu-empty">
+            {!loading && !error && trips.length === 0 && <p className="trip-menu-empty">
                 {currentTab === 'current-trips' ? 'No current trips.' : 'No archived trips.'}
             </p>}
 
-            <div className="trip-list">
-                {sortedTrips.map((item) => (
-                    <div key={item.id} className="trip-item">
-                        <div className="trip-item-details">
-                            <div className="trip-title-container">
-                                <h2 className="trip-title">{item.title}</h2>
-                                <h2 className="trip-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
-                            </div>
-                            <p className="trip-dates">
-                                From <strong>{formatDate(item.start_date)}</strong> to <strong>{formatDate(item.end_date)}</strong>
-                            </p>
-                        </div>
-                        <div className="trip-item-actions">
-                            <button className="view-trip-details-button" onClick={() => {navigate(`/trips/${item.id}`); }}>
-                                View Trip
-                            </button>
-                            <button className="archive-button" onClick={() => {handleToggleArchiveTrip(item.id); }}>
-                                {item.is_archived ? 'Unarchive Trip' : 'Archive Trip'}
-                            </button>
-                            <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>
-                                Delete Trip
-                            </button>
-                        </div>
+            {trip_groups.map(group => group.trips.length > 0 && (
+                <section key={group.title} className="trip-group">
+                    <h2>{group.title}</h2>
+                    <div className="trip-list">
+                        {group.trips.map(item => render_trip(item, group.can_manage))}
                     </div>
-                ))}
-            </div>
+                </section>
+            ))}
             <ConfirmDeleteModal
                 will_delete={will_delete}
                 object="trip"

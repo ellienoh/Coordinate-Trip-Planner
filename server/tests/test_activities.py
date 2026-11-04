@@ -840,3 +840,78 @@ class TestActivityNote:
         res = make_activity(client, test_trip, note="Reservation at 7")
         assert res.status_code == 201
         assert res.get_json()["note"] == "Reservation at 7"
+
+    def test_create_note_too_long(self, client, test_trip):
+        """POST with a note over 500 characters returns 400."""
+        response = make_activity(client, test_trip, note="x" * 501)
+        assert response.status_code == 400
+
+    def test_update_conflict_without_override(self, client, test_trip, test_activity):
+        """PATCH that would create a conflict returns 409 unless explicitly allowed."""
+        make_activity(
+            client,
+            test_trip,
+            date="2027-01-05",
+            start_time="10:00",
+            end_time="11:00",
+            allow_conflicts=True,
+        )
+        response = client.patch(
+            f"/api/trips/{test_trip}/activities/{test_activity['id']}",
+            json={
+                "title": "Updated",
+                "date": "2027-01-05",
+                "location": "Updated location",
+                "start_time": "10:30",
+                "end_time": "11:30",
+            },
+        )
+        assert response.status_code == 409
+
+    def test_create_conflict_without_override(self, client, test_trip):
+        """A conflicting timed activity is rejected unless explicitly allowed."""
+        assert (
+            make_activity(
+                client,
+                test_trip,
+                date="2027-01-05",
+                start_time="10:00",
+                end_time="11:00",
+            ).status_code
+            == 201
+        )
+        response = make_activity(
+            client,
+            test_trip,
+            date="2027-01-05",
+            start_time="10:30",
+            end_time="11:30",
+        )
+        assert response.status_code == 409
+
+    def test_note_missing_activity(self, client, test_trip):
+        """PATCH for a nonexistent activity returns 404."""
+        response = client.patch(
+            f"/api/trips/{test_trip}/activities/999999/note",
+            json={"note": "Missing"},
+        )
+        assert response.status_code == 404
+
+    def test_organization_member_can_list_activities(
+        self, client, member_client, open_organization
+    ):
+        """A member of an organization can list activities for a trip in that org."""
+        assert (
+            member_client.post(f"/api/orgs/{open_organization}/join").status_code == 200
+        )
+        create = client.post(
+            f"/api/orgs/{open_organization}/trips",
+            json={
+                "title": "Official",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-02",
+            },
+        )
+        trip_id = create.get_json()["id"]
+        response = member_client.get(f"/api/trips/{trip_id}/activities")
+        assert response.status_code == 200

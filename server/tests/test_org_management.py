@@ -105,10 +105,7 @@ class TestCancelRequestToJoinOrganization:
         self, diff_client, test_organization
     ):
         """POST allows a user to cancel their request to join an organization."""
-        # First request to join
         diff_client.post(f"/api/orgs/{test_organization}/request_to_join")
-
-        # Now cancel the request
         res = diff_client.post(f"/api/orgs/{test_organization}/cancel_request")
         assert res.status_code == 200
         data = res.get_json()
@@ -301,11 +298,8 @@ class TestAcceptJoinRequest:
 class TestRejectJoinRequest:
     def test_reject_join_request_success(self, client, diff_client, test_organization):
         """POST rejects a user's request to join an organization."""
-        # First, the user sends a join request
         res1 = diff_client.post(f"/api/orgs/{test_organization}/request_to_join")
         assert res1.status_code == 200
-
-        # Now, the owner rejects the join request
         user_id = diff_client.get("/api/auth/me").get_json()["id"]
         res2 = client.post(f"/api/orgs/{test_organization}/reject_request/{user_id}")
         assert res2.status_code == 200
