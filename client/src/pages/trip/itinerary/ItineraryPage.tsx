@@ -1,10 +1,13 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, lazy, Suspense } from "react";
 import { formatDate } from "@/utils/TimeFormatter";
 import { useNavigate, useParams } from "react-router";
 import DayActivityList from "@/components/DayActivityList";
 import type { Activity } from "@/types/Activity";
 import { API_BASE } from "@/config";
 import { reorder_activities } from "@/api/activities";
+import { } from "react";
+
+const ActivityMap = lazy(() => import("@/components/ActivityMap"));
 
 export default function ItineraryPage() {
     const navigate = useNavigate();
@@ -15,6 +18,7 @@ export default function ItineraryPage() {
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState("");
     const [delete_error, set_delete_error] = useState("");
+    const [show_map, set_show_map] = useState(false);
 
     const days = useMemo(() => {
         const groups = new Map<string, Activity[]>();
@@ -118,8 +122,16 @@ export default function ItineraryPage() {
         <main>
             <h1>{trip_name}</h1>
             {can_edit && <button onClick={() => navigate(`/trips/${trip_id}/itinerary/new`)}>Add Activity</button>}
+            <button onClick={() => set_show_map(s => !s)} aria-expanded={show_map}>
+                {show_map ? "Hide map" : "Show map"}
+            </button>
             {delete_error && <p className="error">{delete_error}</p>}
-
+            {show_map && (
+                <Suspense fallback={<p>Loading map…</p>}>
+                    <ActivityMap activities={activities} />
+                </Suspense>
+            )}
+            
             {activities.length === 0 ? (
                 <p className="empty-message">No activities!</p>
             ) : (

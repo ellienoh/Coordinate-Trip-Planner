@@ -1,7 +1,7 @@
 """empty message
 
 Revision ID: 66cca62c4bb8
-Revises: d7e9f1a3b5c7
+Revises: c2d4e6f8a0b1
 Create Date: 2026-11-03 14:09:42.695379
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '66cca62c4bb8'
-down_revision = 'd7e9f1a3b5c7'
+down_revision = 'c2d4e6f8a0b1'
 branch_labels = None
 depends_on = None
 

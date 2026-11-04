@@ -130,5 +130,65 @@ Prompt: To avoid migration problems after rebasing, should I downgrade before ch
 Date: 11-01-2026
 Prompt: What do I need to be looking to test for
 
+Date: 11-01-2026
+Prompt: What libraries can I use for map integration?
+
+Date: 11-01-2026
+Prompt: give me test data and the basic html for the activity map
+
+Date: 11-01-2026
+Prompt: How do I stop this warning from building? is the map import too big?
+
+Date: 11-01-2026
+Prompt: Write the PR description for the organization migration fix
+
+Date: 11-02-2026
+Prompt: How should I get started on the map for activity locations story?
+
+Date: 11-02-2026
+Prompt: How do I add test activities with coordinates and render the ActivityMap on the itinerary page?
+
+Date: 11-02-2026
+Prompt: Should the Activity type’s start_time and end_time be optional or string | null?
+
+Date: 11-02-2026
+Prompt: How should activity locations be converted to map pins so pins update when a location changes or an activity is deleted?
+
+Date: 11-02-2026
+Prompt: Why did the frontend work before changing start_time to string | null, and how do I fix the resulting type errors in ActivityForm?
+
+Date: 11-02-2026
+Prompt: What does the Vite “some chunks are larger than 500 kB” warning mean after adding Leaflet?
+
+Date: 11-03-2026
+Prompt: Should I rebase my map branch on main before adding the activity coordinates migration, and what should I work on next?
+
+Date: 11-03-2026
+Prompt: What should the geocoding utility look like, and how do I use it in the activity routes?
+
+Date: 11-03-2026
+Prompt: Review the activity routes after adding geocoding. Why doesn’t updating the location re-geocode?
+
+Date: 11-03-2026
+Prompt: How do I connect the activity map to real coordinates from the backend?
+
+Date: 11-03-2026
+Prompt: Why does loading the itinerary fail with “column activities.latitude does not exist”?
+
+Date: 11-03-2026
+Prompt: How can I let users pick a location from search results instead of auto-geocoding whatever they type?
+
+Date: 11-03-2026
+Prompt: Where should parse_coordinates go, and what does the update route’s location handling look like with the location picker?
+
+Date: 11-03-2026
+Prompt: Update ActivityForm to use the LocationPicker component
+
+Date: 11-03-2026
+Prompt: Why isn’t the location search returning results?
+
+Date: 11-03-2026
+Prompt: Can the location search show matches while typing, and is it worth adding now?
+
 Date: 11-03-2026
 Prompt: give me a check_migrations file

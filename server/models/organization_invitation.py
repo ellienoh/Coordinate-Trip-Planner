@@ -1,10 +1,15 @@
+"""Organization invitation model."""
+
 from extensions import db
 
 
 class OrganizationInvitation(db.Model):
-    """A pending or resolved invitation to join an organization."""
+    """A pending invitation for a user to join an organization."""
 
     __tablename__ = "organization_invitations"
+    __table_args__ = (
+        db.UniqueConstraint("organization_id", "invitee_id", name="uq_org_invitee"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     organization_id = db.Column(
@@ -24,6 +29,6 @@ class OrganizationInvitation(db.Model):
         db.ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    status = db.Column(db.String(20), nullable=False, default="pending")
+    organization = db.relationship("Organization")
     invitee = db.relationship("User", foreign_keys=[invitee_id])
     inviter = db.relationship("User", foreign_keys=[inviter_id])

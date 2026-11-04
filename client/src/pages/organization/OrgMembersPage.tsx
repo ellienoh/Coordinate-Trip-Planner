@@ -15,14 +15,14 @@ export default function OrgMembersPage() {
     const [owner, set_owner] = useState<Org_Member | null>(null);
     const [members, set_members] = useState<Org_Member[]>([]);
     const [organizers, set_organizers] = useState<Org_Member[]>([]);
-    const [is_public, set_is_public] = useState(true);
     const [will_transfer, set_will_transfer] = useState(false);
     const [user_to_transfer, set_user_to_transfer] = useState<Org_Member | null>(null);
+    const [invitations, set_invitations] = useState<Org_Member[]>([]);
+    const [can_manage, set_can_manage] = useState(false);
+    const [action_error, set_action_error] = useState<string | null>(null);
     const [loading, set_loading] = useState(true);
     const [error, set_error] = useState<string | null>(null);
     const [invite_username, set_invite_username] = useState("");
-    const [invite_error, set_invite_error] = useState("");
-    const [inviting, set_inviting] = useState(false);
     const org_id = window.location.pathname.split('/')[2];
 
     useEffect(() => {
@@ -38,7 +38,16 @@ export default function OrgMembersPage() {
                 set_owner(data2.owner);
                 set_members(data2.members);
                 set_organizers(data2.organizers);
-                set_is_public(data2.is_public);
+
+                // The owner and organizers can invite and remove people
+                const is_manager = data1.id === data2.owner.id
+                    || data2.organizers.some((o: Org_Member) => o.id === data1.id);
+                set_can_manage(is_manager);
+                if (is_manager) {
+                    const res3 = await fetch(`${API_BASE}/api/orgs/${org_id}/invitations`);
+                    const data3 = await res3.json();
+                    if (res3.ok) set_invitations(data3.invitations);
+                }
             }
             catch (err) {
                 set_error('Could not load members.');
@@ -87,6 +96,49 @@ export default function OrgMembersPage() {
         }
     }
 
+    async function handleRemoveMember(userId: number) {
+        set_action_error(null);
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/remove/${userId}`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not remove member.');
+            set_members(prevMembers => prevMembers.filter(member => member.id !== userId));
+            set_organizers(prevOrganizers => prevOrganizers.filter(organizer => organizer.id !== userId));
+        } catch (error) {
+            set_action_error(error instanceof Error ? error.message : 'Could not remove member.');
+        }
+    }
+
+    async function handleInvite(e: React.FormEvent) {
+        e.preventDefault();
+        set_action_error(null);
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/invite`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: invite_username }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not send invitation.');
+            set_invitations(prevInvitations => [...prevInvitations, { id: data.id, username: data.username, role: 'member' }]);
+            set_invite_username("");
+        } catch (error) {
+            set_action_error(error instanceof Error ? error.message : 'Could not send invitation.');
+        }
+    }
+
+    async function handleCancelInvite(userId: number) {
+        set_action_error(null);
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/cancel_invite/${userId}`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not cancel invitation.');
+            set_invitations(prevInvitations => prevInvitations.filter(invitation => invitation.id !== userId));
+        } catch (error) {
+            set_action_error(error instanceof Error ? error.message : 'Could not cancel invitation.');
+        }
+    }
+
     async function handleTransferOwnership(newOwnerId: number) {
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/transfer/${newOwnerId}`, { method: 'POST' });
@@ -111,49 +163,35 @@ export default function OrgMembersPage() {
         }
     }
 
-    async function handleInvite(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        set_inviting(true);
-        set_invite_error("");
-        try {
-            const res = await fetch(`${API_BASE}/api/orgs/${org_id}/invitations`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-                body: JSON.stringify({ username: invite_username.trim() }),
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Could not send invitation.");
-            set_invite_username("");
-        } catch (err) {
-            set_invite_error(err instanceof Error ? err.message : "Could not send invitation.");
-        } finally {
-            set_inviting(false);
-        }
-    }
-
     return (
         <div>
             {loading && <p>Loading members...</p>}
             {error && <p>{error}</p>}
             {!loading && !error && (
                 <div className="members-list">
-                    {!is_public && (my_id === owner?.id || organizers.some(member => member.id === my_id)) ? (
-                        <form onSubmit={handleInvite}>
-                            <label>
-                                Invite user by username
+                    {can_manage && (
+                        <div className="invite-section">
+                            <form onSubmit={handleInvite}>
                                 <input
+                                    type="text"
+                                    placeholder="Username to invite"
                                     value={invite_username}
-                                    onChange={event => set_invite_username(event.target.value)}
-                                    required
+                                    onChange={(e) => set_invite_username(e.target.value)}
                                 />
-                            </label>
-                            <button type="submit" disabled={inviting}>
-                                {inviting ? "Sending..." : "Send Invitation"}
-                            </button>
-                            {invite_error && <p className="error">{invite_error}</p>}
-                        </form>
-                    ) : null}
+                                <button type="submit">Invite</button>
+                            </form>
+                            {invitations.length > 0 && <h4>Pending invitations</h4>}
+                            {invitations.map((invitation) => (
+                                <div className="invitation-div" key={invitation.id}>
+                                    <span>{invitation.username}</span>
+                                    <button onClick={() => { handleCancelInvite(invitation.id); }}>
+                                        Cancel
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                    {action_error && <p className="action-error">{action_error}</p>}
                     {owner && 
                         <div className="owner-div">
                             <div className="member-info">
@@ -180,6 +218,9 @@ export default function OrgMembersPage() {
                                         <button className="transfer-button" onClick={() => { set_will_transfer(true); set_user_to_transfer(member); }}>
                                             Transfer Ownership
                                         </button>
+                                        <button className="remove-button" onClick={() => { handleRemoveMember(member.id); }}>
+                                            Remove
+                                        </button>
                                     </>
                                 )
                                 }
@@ -195,6 +236,11 @@ export default function OrgMembersPage() {
                                 { my_id === owner?.id && (
                                     <button className="promote-button" onClick={() => { handlePromoteToOrganizer(member.id); }}>
                                         Promote
+                                    </button>
+                                )}
+                                { can_manage && (
+                                    <button className="remove-button" onClick={() => { handleRemoveMember(member.id); }}>
+                                        Remove
                                     </button>
                                 )}
                             </div>

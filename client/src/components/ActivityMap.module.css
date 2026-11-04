@@ -1,0 +1,12 @@
+.map {
+  height: 400px;
+  width: 100%;
+  max-width: 640px;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+}
+
+.empty {
+  color: #71717a;
+  font-size: 0.875rem;
+}

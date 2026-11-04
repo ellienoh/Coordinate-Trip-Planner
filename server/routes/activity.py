@@ -11,6 +11,7 @@ from models import Activity, Trip, TripInvitation, TripParticipant
 from permissions import can_manage_trip, is_org_member, is_organization_trip
 from utils.activity_order import insertion_position
 from utils.conflicts import find_conflicts, find_trip_conflicts
+from utils.geocoding import parse_coordinates
 from utils.time_utils import parse_optional_time, validate_times
 
 activity_bp = Blueprint("activity", __name__, url_prefix="/api/trips/<int:trip_id>")
@@ -81,6 +82,8 @@ def activity_to_dict(activity: Activity) -> dict:
         "position": activity.position,
         "created_at": activity.created_at.isoformat(),
         "note": activity.note,
+        "latitude": activity.latitude,
+        "longitude": activity.longitude,
     }
 
 
@@ -148,6 +151,11 @@ def create_activity(trip_id):
                 409,
             )
 
+    try:
+        latitude, longitude = parse_coordinates(data)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+
     activity = Activity(
         trip_id=trip_id,
         title=title,
@@ -157,6 +165,8 @@ def create_activity(trip_id):
         position=insertion_position(trip_id, date, start_time, end_time),
         location=location,
         note=note or None,
+        latitude=latitude,
+        longitude=longitude,
     )
     db.session.add(activity)
     db.session.commit()
@@ -240,15 +250,6 @@ def update_activity(trip_id, activity_id):
         except ValueError:
             return jsonify(error="Invalid date format. Use YYYY-MM-DD."), 400
 
-    if activity.date != original_date:
-        activity.position = insertion_position(
-            trip_id,
-            activity.date,
-            activity.start_time,
-            activity.end_time,
-            exclude_id=activity.id,
-        )
-
     try:
         if "start_time" in data:
             activity.start_time = parse_optional_time(data["start_time"], "start_time")
@@ -258,6 +259,7 @@ def update_activity(trip_id, activity_id):
     except ValueError as e:
         return jsonify(error=str(e)), 400
 
+    location_changed = False
     if "location" in data:
         _v = data["location"]
         location = (_v if isinstance(_v, str) else "").strip()
@@ -270,7 +272,17 @@ def update_activity(trip_id, activity_id):
                 ),
                 400,
             )
+        location_changed = location != activity.location
         activity.location = location
+
+    try:
+        if "latitude" in data or "longitude" in data:
+            activity.latitude, activity.longitude = parse_coordinates(data)
+        elif location_changed:
+            # New location text without a picked place: drop the old, now-wrong pin
+            activity.latitude, activity.longitude = None, None
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
 
     if activity.start_time is not None and activity.end_time is not None:
         conflicts = find_trip_conflicts(
@@ -288,6 +300,15 @@ def update_activity(trip_id, activity_id):
                 ),
                 409,
             )
+
+    if activity.date != original_date:
+        activity.position = insertion_position(
+            trip_id,
+            activity.date,
+            activity.start_time,
+            activity.end_time,
+            exclude_id=activity.id,
+        )
 
     db.session.commit()
 
