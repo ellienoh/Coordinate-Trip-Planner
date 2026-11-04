@@ -43,7 +43,15 @@ export default function PublicOrgsPage() {
         loadOrgs();
     }, []);
 
+    async function refreshJoinRequests() {
+        const res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: 'include' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not load your join requests.');
+        set_join_requests(data.join_requests);
+    }
+
     async function handleJoinOrg(org_id: number) {
+        set_error(null);
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/join`, {
                 method: 'POST',
@@ -52,19 +60,18 @@ export default function PublicOrgsPage() {
                     'Content-Type': 'application/json',
                 },
             });
-            if (!res.ok) {
-                throw new Error('Could not join organization.');
-            }
-        } catch (err) {
-            set_error(err instanceof Error ? err.message : 'Something went wrong.');
-        }
-        finally {
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not join organization.');
             set_show_org(false);
             navigate(`/orgs/${org_id}`);
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+            set_show_org(false);
         }
     }
 
     async function handleRequestToJoin(org_id: number) {
+        set_error(null);
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/request_to_join`, {
                 method: 'POST',
@@ -73,27 +80,18 @@ export default function PublicOrgsPage() {
                     'Content-Type': 'application/json',
                 },
             });
-            if (!res.ok) {
-                throw new Error('Could not request to join organization.');
-            }
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not request to join organization.');
+            await refreshJoinRequests();
         } catch (err) {
             set_error(err instanceof Error ? err.message : 'Something went wrong.');
-        }
-        finally {
+        } finally {
             set_show_org(false);
-        }
-        // refresh join requests
-        try {
-            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: 'include' });
-            const request_data = await request_res.json();
-            if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
-            set_join_requests(request_data.join_requests);
-        } catch (err) {
-            set_error(err instanceof Error ? err.message : 'Something went wrong.');
         }
     }
 
     async function handleCancelJoinRequest(org_id: number) {
+        set_error(null);
         try {
             const res = await fetch(`${API_BASE}/api/orgs/${org_id}/cancel_request`, {
                 method: 'POST',
@@ -102,23 +100,13 @@ export default function PublicOrgsPage() {
                     'Content-Type': 'application/json',
                 },
             });
-            if (!res.ok) {
-                throw new Error('Could not cancel request to join organization.');
-            }
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not cancel request to join organization.');
+            await refreshJoinRequests();
         } catch (err) {
             set_error(err instanceof Error ? err.message : 'Something went wrong.');
-        }
-        finally {
+        } finally {
             set_show_org(false);
-        }
-        // refresh join requests
-        try {
-            const request_res = await fetch(`${API_BASE}/api/orgs/my_join_requests`, { credentials: 'include' });
-            const request_data = await request_res.json();
-            if (!request_res.ok) throw new Error(request_data.error || 'Could not load your join requests.');
-            set_join_requests(request_data.join_requests);
-        } catch (err) {
-            set_error(err instanceof Error ? err.message : 'Something went wrong.');
         }
     }
 
