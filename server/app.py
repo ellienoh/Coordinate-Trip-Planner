@@ -13,6 +13,7 @@ from routes.availability import availability_bp
 from routes.blocks import blocks_bp
 from routes.bug_reports import bug_reports_bp
 from routes.friends import friends_bp
+from routes.geocode import geocode_bp
 from routes.organizations import organizations_bp
 from routes.profile import profile_bp
 from routes.trips import trips_bp
@@ -48,6 +49,7 @@ def create_app() -> Flask:
     app.register_blueprint(users_bp)
     app.register_blueprint(wishlist_bp)
     app.register_blueprint(organizations_bp)
+    app.register_blueprint(geocode_bp)
 
     @app.errorhandler(413)
     def too_large(_error):

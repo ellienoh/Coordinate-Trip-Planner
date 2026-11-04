@@ -36,3 +36,5 @@ class Activity(db.Model):
     )
     position = db.Column(db.Integer, nullable=False, server_default="0")
     note = db.Column(db.String(500), nullable=True)
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
