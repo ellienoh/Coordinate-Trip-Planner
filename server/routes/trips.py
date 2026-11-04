@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 from auth_utils import login_required
 from extensions import db
 from models import Trip, TripInvitation, TripParticipant, TripSuggestion, User
-from permissions import (
+from utils.permissions import (
     can_edit_trip,
     can_view_trip,
     has_pending_invitation,
