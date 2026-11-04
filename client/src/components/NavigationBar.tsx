@@ -7,6 +7,7 @@ import AvatarMenu from "./AvatarMenu";
 
 export default function NavigationBar() {
   const [pending_count, set_pending_count] = useState(0);
+  const [is_admin, set_is_admin] = useState(false);
 
   useEffect(() => {
     async function fetchPending() {
@@ -23,7 +24,22 @@ export default function NavigationBar() {
       }
     }
 
+    async function fetchAdminStatus() {
+      try {
+        const res = await fetch(`${API_BASE}/api/bug-reports/is_admin`, {
+          credentials: "include",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          set_is_admin(data.is_admin === true);
+        }
+      } catch {
+        // silently fail — admin link is best-effort
+      }
+    }
+
     fetchPending();
+    fetchAdminStatus();
     window.addEventListener("focus", fetchPending);
     window.addEventListener("friend-request-changed", fetchPending);
     return () => {
@@ -52,6 +68,7 @@ export default function NavigationBar() {
         <NavLink to="/public-orgs">Discover Organizations</NavLink>
         <NavLink to="/my-orgs">My Organizations</NavLink>
         <NavLink to="/invitations">Invitations</NavLink>
+        {is_admin && <NavLink to="/admin">Admin Dashboard</NavLink>}
       </div>
 
       <div className="nav-actions">

@@ -17,6 +17,7 @@ class BugReport(db.Model):
         nullable=False,
         index=True,
     )
+    title = db.Column(db.String(150), nullable=False)
     description = db.Column(db.Text, nullable=False)
     created_at = db.Column(
         db.DateTime(timezone=True),
