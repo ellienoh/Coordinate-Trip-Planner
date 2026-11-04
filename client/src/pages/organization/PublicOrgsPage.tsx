@@ -14,6 +14,8 @@ export default function PublicOrgsPage() {
     const [error, set_error] = useState<string | null>(null);
     const [show_org, set_show_org] = useState(false);
     const [selected_org, set_selected_org] = useState<Organization | null>(null);
+    const [search_text, set_search_text] = useState("");
+    const [active_search, set_active_search] = useState("");
 
     useEffect(() => {
         async function loadOrgs() {
@@ -110,15 +112,40 @@ export default function PublicOrgsPage() {
         }
     }
 
+    async function handleSearch(e: React.FormEvent) {
+        e.preventDefault();
+        set_error(null);
+        const query = search_text.trim();
+        try {
+            const res = await fetch(`${API_BASE}/api/orgs/public_orgs?q=${encodeURIComponent(query)}`, { credentials: 'include' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not search organizations.');
+            set_public_orgs(data);
+            set_active_search(query);
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+
     return (
 
         <div className="org-menu-page">
             <h1 className="org-menu-title">Organizations</h1>
 
+            <form className="org-search" onSubmit={handleSearch}>
+                <input
+                    type="text"
+                    placeholder="Search public organizations by name"
+                    value={search_text}
+                    onChange={(e) => set_search_text(e.target.value)}
+                />
+                <button type="submit">Search</button>
+            </form>
+
             {loading && <p className="org-menu-loading">Loading...</p>}
             {error && <p className="org-menu-error">{error === "Authentication required" ? "Log in to view your organizations." : error}</p>}
             {!loading && !error && public_orgs.length === 0 && <p className="org-menu-empty">
-                No public organizations. Weird, right?!
+                {active_search ? `No public organizations match "${active_search}".` : "No public organizations. Weird, right?!"}
             </p>}
 
             <div className="org-list">
