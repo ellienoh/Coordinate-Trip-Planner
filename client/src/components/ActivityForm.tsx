@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ActivityInput } from "../types/Activity";
+import LocationPicker from "./LocationPicker";
 
 interface Props {
   heading: string;
@@ -12,7 +13,16 @@ interface Props {
   on_submit: (values: ActivityInput) => void;
 }
 
-const EMPTY: ActivityInput = { title: "", date: "", start_time: "", end_time: "", location: "", note: "" };
+const EMPTY: ActivityInput = {
+  title: "",
+  date: "",
+  start_time: "",
+  end_time: "",
+  location: "",
+  note: "",
+  latitude: null,
+  longitude: null,
+};
 
 export default function ActivityForm({
   heading, initial = EMPTY, min_date, max_date, submit_label, submitting, error, on_submit,
@@ -59,7 +69,7 @@ export default function ActivityForm({
           <input 
             id="activity-start-input" 
             type="time"
-            value={values.start_time} 
+            value={values.start_time ?? ""} 
             onChange={e => update("start_time", e.target.value)}
             />
         </div>
@@ -68,8 +78,8 @@ export default function ActivityForm({
           <input 
             id="activity-end-input" 
             type="time" 
-            min={values.start_time}
-            value={values.end_time} 
+            min={values.start_time ?? undefined}
+            value={values.end_time ?? ""}
             onChange={e => update("end_time", e.target.value)} 
             />
         </div>
@@ -77,13 +87,13 @@ export default function ActivityForm({
 
       <div className="section">
         <label htmlFor="activity-location-input" className="input-label">Location</label>
-        <input 
-          id="activity-location-input" 
-          type="text" 
-          placeholder="e.g. Louvre"
-          value={values.location} 
-          onChange={e => update("location", e.target.value)} 
-          required />
+        <LocationPicker
+          id="activity-location-input"
+          location={values.location}
+          latitude={values.latitude}
+          longitude={values.longitude}
+          on_change={next => set_values(prev => ({ ...prev, ...next }))}
+        />
       </div>
 
       <label>
