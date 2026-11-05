@@ -1,11 +1,93 @@
 """Shared pytest fixtures."""
 
-import pytest
-from sqlalchemy import delete, select
+# ===========================================================================
+# Test-database safety guard.
+# Must run BEFORE the Flask app is imported so that DATABASE_URL is pinned
+# to the test database before app.py's load_dotenv() can set it.
+# ===========================================================================
+import os
+import pathlib
 
-from app import create_app
-from extensions import db as _db
-from models import (
+
+def _resolve_and_pin_test_db() -> str:
+    """Read TEST_DATABASE_URL, validate it, and override DATABASE_URL.
+
+    Aborts with a clear message if:
+    - TEST_DATABASE_URL is missing
+    - it points to a non-local host (guards against hitting AWS RDS)
+    - it points to the same database as DATABASE_URL (guards against
+      accidentally running tests against the development database)
+    """
+    from dotenv import dotenv_values
+    from sqlalchemy.engine import make_url
+
+    _env = dotenv_values(pathlib.Path(__file__).parent.parent / ".env")
+
+    # Shell env takes precedence over .env file (consistent with dotenv behaviour)
+    test_url_str = os.environ.get("TEST_DATABASE_URL") or _env.get("TEST_DATABASE_URL")
+
+    if not test_url_str:
+        raise SystemExit(
+            "\n[pytest] ABORT: TEST_DATABASE_URL is not configured.\n"
+            "Add it to server/.env, e.g.:\n"
+            "  TEST_DATABASE_URL="
+            "postgresql+psycopg://coordinate:devpass@localhost:5432/coordb_test\n"
+        )
+
+    try:
+        parsed = make_url(test_url_str)
+    except Exception as exc:
+        raise SystemExit(
+            f"\n[pytest] ABORT: TEST_DATABASE_URL is not a valid URL: {exc}\n"
+        )
+
+    host = (parsed.host or "").lower()
+    db_name = parsed.database or ""
+
+    _local = {"localhost", "127.0.0.1", "::1"}
+    if host not in _local:
+        raise SystemExit(
+            f"\n[pytest] ABORT: TEST_DATABASE_URL host '{host}' is not local.\n"
+            "Tests may only target localhost / 127.0.0.1 / ::1 to protect\n"
+            "the development and production databases.\n"
+        )
+
+    # Compare against the DATABASE_URL in .env (the canonical dev URL).
+    # We read from the file rather than os.environ so that an already-set
+    # DATABASE_URL env var (e.g. from a previous shell export) cannot mask
+    # a misconfigured TEST_DATABASE_URL.
+    dev_url_str = _env.get("DATABASE_URL", "")
+    if dev_url_str:
+        try:
+            dev_db = make_url(dev_url_str).database or ""
+        except Exception:
+            dev_db = ""
+        if db_name and db_name == dev_db:
+            raise SystemExit(
+                f"\n[pytest] ABORT: TEST_DATABASE_URL points to '{db_name}', "
+                "which is the development database.\n"
+                "Use a separate test database (e.g. coordb_test).\n"
+            )
+
+    # Pin DATABASE_URL so that app.py's load_dotenv() cannot overwrite it.
+    os.environ["DATABASE_URL"] = test_url_str
+    return test_url_str
+
+
+_TEST_DB_URL: str = _resolve_and_pin_test_db()
+
+# ===========================================================================
+# Normal imports — app.py's module-level load_dotenv() runs as a side-effect
+# of "from app import create_app" below, but DATABASE_URL is already set so
+# load_dotenv() will leave it untouched.
+# ===========================================================================
+
+import pytest  # noqa: E402
+from sqlalchemy import delete, select  # noqa: E402
+
+from app import create_app  # noqa: E402
+from extensions import db as _db  # noqa: E402
+from models import (  # noqa: E402
     Activity,
     Trip,
     TripAvailability,
@@ -270,3 +352,41 @@ def participant_client(app, test_trip, client):
     assert res.status_code == 201, res.get_json()
     yield c
     _delete_test_user(app, _PARTICIPANT_USERNAME)
+
+
+# ===========================================================================
+# Session-level SQLAlchemy connection verification.
+# Runs once before any test body executes; aborts the entire session if the
+# live database connection is not pointing at the expected test database.
+# ===========================================================================
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _verify_db_connection():
+    """Confirm via SQLAlchemy that tests will run against the test database."""
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.engine import make_url
+
+    expected_db = (make_url(_TEST_DB_URL).database or "").lower()
+
+    engine = create_engine(_TEST_DB_URL, connect_args={"connect_timeout": 5})
+    try:
+        with engine.connect() as conn:
+            actual_db = (
+                conn.execute(text("SELECT current_database()")).scalar() or ""
+            ).lower()
+    except Exception as exc:
+        pytest.exit(
+            f"\n[pytest] ABORT: cannot connect to test database: {exc}\n",
+            returncode=1,
+        )
+    finally:
+        engine.dispose()
+
+    if actual_db != expected_db:
+        pytest.exit(
+            f"\n[pytest] ABORT: SQLAlchemy connected to '{actual_db}', "
+            f"expected '{expected_db}'.\n"
+            "Check TEST_DATABASE_URL in server/.env.\n",
+            returncode=1,
+        )
