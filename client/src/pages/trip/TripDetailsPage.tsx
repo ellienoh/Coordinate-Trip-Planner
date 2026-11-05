@@ -119,6 +119,20 @@ export default function TripDetailsPage() {
             .finally(() => set_suggestions_loading(false))
     }, [is_owner, trip_id])
 
+    async function handle_leave() {
+        if (!window.confirm('Leave this trip? Your availability and suggested changes will be removed.')) return
+        const res = await fetch(
+            `${API_BASE}/api/trips/${trip_id}/leave`,
+            { method: 'DELETE', credentials: 'include' }
+        )
+        if (res.ok) {
+            navigate('/trips')
+        } else {
+            const data = await res.json()
+            set_error(data.error || 'Failed to leave trip.')
+        }
+    }
+
     async function handle_remove(username: string) {
         if (!window.confirm(`Remove ${username} from this trip?`)) return
         const res = await fetch(
@@ -283,6 +297,11 @@ export default function TripDetailsPage() {
                             aria-label="Invite a user to this trip"
                         >
                             Invite User
+                        </button>
+                    )}
+                    {is_participant && !is_owner && (
+                        <button className="leave-trip-button" onClick={handle_leave}>
+                            Leave Trip
                         </button>
                     )}
                     <p className="trip-id">Trip ID: {trip.id}</p>

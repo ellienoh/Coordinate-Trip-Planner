@@ -50,6 +50,18 @@ export default function TripMenuPage() {
         }
     }
 
+    async function handleLeaveTrip(tripId: number) {
+        if (!window.confirm('Leave this trip? Your availability and suggested changes will be removed.')) return
+        try {
+            const res = await fetch(`${API_BASE}/api/trips/${tripId}/leave`, { method: 'DELETE' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not leave trip.');
+            set_trips(prevTrips => prevTrips.filter(trip => trip.id !== tripId));
+        } catch (err) {
+            set_error(err instanceof Error ? err.message : 'Something went wrong.');
+        }
+    }
+
     async function handleDeleteTrip(tripId: number) {
         try {
             const res = await fetch(`${API_BASE}/api/trips/${tripId}`, { method: 'DELETE' });
@@ -83,12 +95,12 @@ export default function TripMenuPage() {
     const organization_trips = sortTrips(trips.filter(trip => trip.organization_id !== null));
     const participant_trips = sortTrips(trips.filter(trip => !trip.is_owner && trip.organization_id === null));
     const trip_groups = [
-        { title: "My Trips", trips: owned_trips, can_manage: true },
-        { title: "Organization Shared Trips", trips: organization_trips, can_manage: false },
-        { title: "Participant Trips", trips: participant_trips, can_manage: false },
+        { title: "My Trips", trips: owned_trips, can_manage: true, can_leave: false },
+        { title: "Organization Shared Trips", trips: organization_trips, can_manage: false, can_leave: false },
+        { title: "Participant Trips", trips: participant_trips, can_manage: false, can_leave: true },
     ];
 
-    const render_trip = (item: Trip, can_manage: boolean) => (
+    const render_trip = (item: Trip, can_manage: boolean, can_leave: boolean = false) => (
         <div key={item.id} className="trip-item">
             <div className="trip-item-details">
                 <div className="trip-title-container">
@@ -115,6 +127,11 @@ export default function TripMenuPage() {
                             Delete Trip
                         </button>
                     </>
+                )}
+                {can_leave && (
+                    <button className="leave-trip-button" onClick={() => handleLeaveTrip(item.id)}>
+                        Leave Trip
+                    </button>
                 )}
             </div>
         </div>
@@ -170,7 +187,7 @@ export default function TripMenuPage() {
                 <section key={group.title} className="trip-group">
                     <h2>{group.title}</h2>
                     <div className="trip-list">
-                        {group.trips.map(item => render_trip(item, group.can_manage))}
+                        {group.trips.map(item => render_trip(item, group.can_manage, group.can_leave))}
                     </div>
                 </section>
             ))}

@@ -989,3 +989,173 @@ class TestTripParticipants:
         res = participant_client.get(f"/api/trips/{test_trip}/participants")
         assert res.status_code == 200
         assert "participants" in res.get_json()
+
+    def test_remove_participant_clears_their_availability(
+        self, client, participant_client, test_trip
+    ):
+        """Removing a participant also deletes their availability for that trip."""
+        res = participant_client.put(
+            f"/api/trips/{test_trip}/availability",
+            json={"ranges": [{"start_date": "2027-01-01", "end_date": "2027-01-05"}]},
+        )
+        assert res.status_code == 200
+
+        client.delete(f"/api/trips/{test_trip}/participants/s7_participant")
+
+        avail = client.get(f"/api/trips/{test_trip}/availability").get_json()
+        usernames = [entry["username"] for entry in avail["availability"]]
+        assert "s7_participant" not in usernames
+
+    def test_remove_participant_clears_their_suggestions(
+        self, client, participant_client, test_trip
+    ):
+        """Removing a participant also deletes their suggestions for that trip."""
+        res = participant_client.post(
+            f"/api/trips/{test_trip}/suggestions",
+            json={"note": "Move the trip dates to February."},
+        )
+        assert res.status_code == 201
+
+        client.delete(f"/api/trips/{test_trip}/participants/s7_participant")
+
+        suggestions = client.get(f"/api/trips/{test_trip}/suggestions").get_json()[
+            "suggestions"
+        ]
+        assert all(s["submitter_username"] != "s7_participant" for s in suggestions)
+
+    def test_remove_does_not_clear_other_participants_availability(
+        self, app, client, participant_client, test_trip
+    ):
+        """Removing participant A leaves participant B's availability intact."""
+        from tests.conftest import _delete_test_user, _signup_test_user
+
+        second = "s7_second_part"
+        _delete_test_user(app, second)
+        c2 = app.test_client()
+        _signup_test_user(c2, second, f"{second}@coord.test", "S7 Second")
+        client.post(f"/api/trips/{test_trip}/participants", json={"username": second})
+
+        c2.put(
+            f"/api/trips/{test_trip}/availability",
+            json={"ranges": [{"start_date": "2027-01-02", "end_date": "2027-01-07"}]},
+        )
+
+        client.delete(f"/api/trips/{test_trip}/participants/s7_participant")
+
+        avail = client.get(f"/api/trips/{test_trip}/availability").get_json()
+        usernames = [entry["username"] for entry in avail["availability"]]
+        assert second in usernames
+
+        _delete_test_user(app, second)
+
+    def test_remove_does_not_clear_other_participants_suggestions(
+        self, app, client, participant_client, test_trip
+    ):
+        """Removing participant A leaves participant B's suggestions intact."""
+        from tests.conftest import _delete_test_user, _signup_test_user
+
+        second = "s7_second_sugg"
+        _delete_test_user(app, second)
+        c2 = app.test_client()
+        _signup_test_user(c2, second, f"{second}@coord.test", "S7 Second S")
+        client.post(f"/api/trips/{test_trip}/participants", json={"username": second})
+
+        res = c2.post(
+            f"/api/trips/{test_trip}/suggestions",
+            json={"note": "Add a beach day."},
+        )
+        assert res.status_code == 201
+
+        client.delete(f"/api/trips/{test_trip}/participants/s7_participant")
+
+        suggestions = client.get(f"/api/trips/{test_trip}/suggestions").get_json()[
+            "suggestions"
+        ]
+        assert any(s["submitter_username"] == second for s in suggestions)
+
+        _delete_test_user(app, second)
+
+
+class TestLeaveTrip:
+    def test_participant_can_leave(self, participant_client, test_trip):
+        """DELETE /leave returns 200 and success for a valid participant."""
+        res = participant_client.delete(f"/api/trips/{test_trip}/leave")
+        assert res.status_code == 200
+        assert res.get_json()["success"] is True
+
+    def test_leave_revokes_trip_access(self, participant_client, test_trip):
+        """After leaving, the former participant cannot view the trip."""
+        assert participant_client.get(f"/api/trips/{test_trip}").status_code == 200
+        participant_client.delete(f"/api/trips/{test_trip}/leave")
+        assert participant_client.get(f"/api/trips/{test_trip}").status_code == 403
+
+    def test_leave_clears_availability(self, client, participant_client, test_trip):
+        """Leaving a trip deletes the participant's availability for that trip."""
+        participant_client.put(
+            f"/api/trips/{test_trip}/availability",
+            json={"ranges": [{"start_date": "2027-01-01", "end_date": "2027-01-05"}]},
+        )
+        participant_client.delete(f"/api/trips/{test_trip}/leave")
+
+        avail = client.get(f"/api/trips/{test_trip}/availability").get_json()
+        usernames = [entry["username"] for entry in avail["availability"]]
+        assert "s7_participant" not in usernames
+
+    def test_leave_clears_suggestions(self, client, participant_client, test_trip):
+        """Leaving a trip deletes the participant's suggestions for that trip."""
+        participant_client.post(
+            f"/api/trips/{test_trip}/suggestions",
+            json={"note": "Consider a shorter itinerary."},
+        )
+        participant_client.delete(f"/api/trips/{test_trip}/leave")
+
+        suggestions = client.get(f"/api/trips/{test_trip}/suggestions").get_json()[
+            "suggestions"
+        ]
+        assert all(s["submitter_username"] != "s7_participant" for s in suggestions)
+
+    def test_leave_does_not_clear_others_availability(
+        self, app, client, participant_client, test_trip
+    ):
+        """A participant leaving does not remove the owner's availability."""
+        from tests.conftest import _delete_test_user, _signup_test_user
+
+        second = "s7_leave_other"
+        _delete_test_user(app, second)
+        c2 = app.test_client()
+        _signup_test_user(c2, second, f"{second}@coord.test", "S7 Leave Other")
+        client.post(f"/api/trips/{test_trip}/participants", json={"username": second})
+
+        c2.put(
+            f"/api/trips/{test_trip}/availability",
+            json={"ranges": [{"start_date": "2027-01-03", "end_date": "2027-01-08"}]},
+        )
+
+        participant_client.delete(f"/api/trips/{test_trip}/leave")
+
+        avail = client.get(f"/api/trips/{test_trip}/availability").get_json()
+        usernames = [entry["username"] for entry in avail["availability"]]
+        assert second in usernames
+
+        _delete_test_user(app, second)
+
+    def test_owner_cannot_leave(self, client, test_trip):
+        """Trip owner receives 403 when attempting to leave their own trip."""
+        res = client.delete(f"/api/trips/{test_trip}/leave")
+        assert res.status_code == 403
+        assert "owner" in res.get_json()["error"].lower()
+
+    def test_non_participant_cannot_leave(self, diff_client, test_trip):
+        """A user who is not a participant receives 403."""
+        res = diff_client.delete(f"/api/trips/{test_trip}/leave")
+        assert res.status_code == 403
+
+    def test_logged_out_cannot_leave(self, logged_out_client, test_trip):
+        """An unauthenticated request receives 401."""
+        res = logged_out_client.delete(f"/api/trips/{test_trip}/leave")
+        assert res.status_code == 401
+
+    def test_nonexistent_trip_returns_404(self, participant_client):
+        """DELETE /leave on a non-existent trip ID returns 404."""
+        res = participant_client.delete("/api/trips/999999/leave")
+        assert res.status_code == 404
