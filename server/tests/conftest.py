@@ -172,7 +172,12 @@ def _signup_test_user(client, username, email, display_name="Test User"):
 @pytest.fixture(scope="module")
 def app():
     """Single application instance shared across a test module."""
-    return create_app()
+    return create_app(
+        {
+            "TESTING": True,
+            "PASSWORD_HASH_METHOD": "pbkdf2:sha256:1",
+        }
+    )
 
 
 @pytest.fixture()

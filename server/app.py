@@ -23,7 +23,7 @@ from routes.wishlist import wishlist_bp
 load_dotenv()
 
 
-def create_app() -> Flask:
+def create_app(test_config=None) -> Flask:
     """Create and configure the Flask application."""
     app = Flask(__name__)
     app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
@@ -34,6 +34,9 @@ def create_app() -> Flask:
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     # Reject huge request bodies early (10 MB picture + form overhead)
     app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024
+
+    if test_config:
+        app.config.update(test_config)
 
     db.init_app(app)
     migrate.init_app(app, db)

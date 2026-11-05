@@ -6,8 +6,9 @@ import re
 from flask import Blueprint, current_app, jsonify, request, session
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import check_password_hash
 
+from auth_utils import hash_password
 from extensions import db
 from models import User
 from utils.email_sender import send_email
@@ -82,7 +83,7 @@ def signup():
         username=username,
         display_name=display_name,
         email=email,
-        pswd_hash=generate_password_hash(password),
+        pswd_hash=hash_password(password),
     )
     db.session.add(user)
     try:
@@ -210,6 +211,6 @@ def reset_password():
             error="This reset link is invalid or has already been used."
         ), 400
 
-    user.pswd_hash = generate_password_hash(password)
+    user.pswd_hash = hash_password(password)
     db.session.commit()
     return jsonify(message="Your password has been updated. You can now log in."), 200
