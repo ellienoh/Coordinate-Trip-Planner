@@ -100,16 +100,24 @@ export default function TripMenuPage() {
         { title: "Participant Trips", trips: participant_trips, can_manage: false, can_leave: true },
     ];
 
-    const render_trip = (item: Trip, can_manage: boolean, can_leave: boolean = false) => (
+    const current_date = new Date().toISOString().split('T')[0];
+
+    const render_trip = (item: Trip, can_manage: boolean, can_leave: boolean = false, group: typeof trip_groups[0]) => (
         <div key={item.id} className="trip-item">
             <div className="trip-item-details">
                 <div className="trip-title-container">
-                    <h2 className="trip-title">{item.title}</h2>
-                    <h2 className="trip-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h2>
+                    <h5 className="trip-title"><strong>{item.title}</strong></h5>
+                    <h5 className="trip-title-is-archived">{item.is_archived ? '(Archived)' : ''}</h5>
                 </div>
                 <p className="trip-dates">
                     From <strong>{formatDate(item.start_date)}</strong> to <strong>{formatDate(item.end_date)}</strong>
                 </p>
+                <div className="trip-tags">
+                    {item.is_owner && <span className="trip-tag trip-tag-owner">My Trip</span>}
+                    {item.organization_id !== null && <span className="trip-tag trip-tag-organization">Organization Trip</span>}
+                    {item.start_date <= current_date && item.end_date >= current_date && <span className="trip-tag trip-tag-in-progress">In-progress</span>}
+                    {item.end_date < current_date && <span className="trip-tag trip-tag-completed">Completed</span>}
+                </div>
             </div>
             <div className="trip-item-actions">
                 <button
@@ -187,7 +195,7 @@ export default function TripMenuPage() {
                 <section key={group.title} className="trip-group">
                     <h2>{group.title}</h2>
                     <div className="trip-list">
-                        {group.trips.map(item => render_trip(item, group.can_manage, group.can_leave))}
+                        {group.trips.map(item => render_trip(item, group.can_manage, group.can_leave, group))}
                     </div>
                 </section>
             ))}

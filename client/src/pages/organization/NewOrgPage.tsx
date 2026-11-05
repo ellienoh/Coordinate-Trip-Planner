@@ -37,6 +37,10 @@ export default function NewOrgPage() {
         if (is_public == false || is_public == null) {
             set_request_to_join(false);
         }
+
+        if (member_limit == null || member_limit < 2) {
+            set_member_limit(2);
+        }
         
         try {
             // Send POST request to create a new trip
@@ -66,6 +70,8 @@ export default function NewOrgPage() {
         }
     };
 
+    const title_max_length = 30;
+    const about_max_length = 200;
     
     return (
         <div className="new-org-page">
@@ -86,9 +92,10 @@ export default function NewOrgPage() {
                                 placeholder="Enter organization title"
                                 value={title}
                                 onChange={(e) => set_title(e.target.value)}
-                                maxLength={50}
+                                maxLength={title_max_length}
                                 required
                             />
+                            <div className="char-count">{title.length}/{title_max_length}</div>
                         </div>
                         <div className="section">
                             <label htmlFor="new-org-about-input" className="input-label">About</label>
@@ -96,16 +103,17 @@ export default function NewOrgPage() {
                                 id="new-org-about-input"
                                 placeholder="Enter organization description"
                                 value={about}
-                                maxLength={200}
+                                maxLength={about_max_length}
                                 onChange={(e) => set_about(e.target.value)}
                                 required
                             />
+                            <div className="char-count">{about.length}/{about_max_length}</div>
                         </div>
                         <div className="section">
                             <label htmlFor="new-org-type-select" className="input-label">Organization Type</label>
                             <select
                                 id="new-org-type-select"
-                                className="type-select"
+                                className="dropdown"
                                 value={org_type}
                                 onChange={(e) => set_org_type(e.target.value)}
                             >
@@ -117,13 +125,12 @@ export default function NewOrgPage() {
                             </select>
                         </div>
                         <div className="section">
-                            <label htmlFor="new-org-member-limit-input" className="input-label">Member Limit</label>
+                            <label htmlFor="new-org-member-limit-input" className="input-label">Member Limit (Max 100)</label>
                             <input
                                 id="new-org-member-limit-input"
                                 className="member-limit-input"
                                 type="number"
                                 placeholder="Enter member limit"
-                                value={member_limit !== null ? member_limit : ''}
                                 onChange={(e) => set_member_limit(e.target.value ? parseInt(e.target.value) : null)}
                                 min={2}
                                 max={100}
@@ -131,14 +138,16 @@ export default function NewOrgPage() {
                             />
                         </div>
                         <div className="section">
-                            <label htmlFor="new-org-public-checkbox" className="input-label">Make public</label>
-                            <input
-                                id="new-org-public-checkbox"
-                                className="public-checkbox"
-                                type="checkbox"
-                                checked={is_public}
-                                onChange={(e) => set_is_public(e.target.checked)}
-                            />
+                            <div className="checkbox-and-label">
+                                <label htmlFor="new-org-public-checkbox" className="checkbox-label">Make public</label>
+                                <input
+                                    id="new-org-public-checkbox"
+                                    className="checkbox"
+                                    type="checkbox"
+                                    checked={is_public}
+                                    onChange={(e) => set_is_public(e.target.checked)}
+                                />
+                            </div>
                             {is_public && (
                                 <div className="request-to-join-section">
                                     <label htmlFor="new-org-request-to-join-dropdown" className="input-label">Require request to join</label>

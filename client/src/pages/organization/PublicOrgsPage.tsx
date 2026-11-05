@@ -135,11 +135,12 @@ export default function PublicOrgsPage() {
             <form className="org-search" onSubmit={handleSearch}>
                 <input
                     type="text"
+                    className="org-search-input"
                     placeholder="Search public organizations by name"
                     value={search_text}
                     onChange={(e) => set_search_text(e.target.value)}
                 />
-                <button type="submit">Search</button>
+                <button className="org-search-button" type="submit">Search</button>
             </form>
 
             {loading && <p className="org-menu-loading">Loading...</p>}

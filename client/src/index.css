@@ -111,7 +111,7 @@ code {
 
 /* App Layout (Pages with the NavBar) */
 
-/* New Trip Form Page */
+/* New Trip and New Organization Form Page */
 
 .new-trip-page, .new-org-page {
   min-height: 100vh;
@@ -139,6 +139,26 @@ code {
   margin-bottom: 24px;
 }
 
+.input-label {
+  margin-bottom: 6px;
+  margin-right: 8px;
+}
+
+.checkbox-and-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.budget-input-wrapper {
+  display: flex;
+  align-items: center;
+}
+
+.budget-input-wrapper .budget-input-prefix {
+  margin-right: 8px;
+}
+
 .title-input, .date-input, .budget-input {
   font: inherit;
   width: 100%;
@@ -148,6 +168,20 @@ code {
   background: var(--bg);
   color: var(--text);
   box-sizing: border-box;
+}
+
+.checkbox-and-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.char-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: right;
+  margin-top: 4px;
+  margin-bottom: 0px;
 }
 
 .row {
@@ -1017,9 +1051,8 @@ code {
 .view-trip-details-button, .view-org-details-button, .archive-button, .delete-button {
   font: inherit;
   font-size: 15px;
-  padding: 10px 20px;
+  padding: 5px 20px;
   border-radius: 4px;
-  margin: 0px 0px 12px 12px;
 }
 
 .view-org-details-button, .view-trip-details-button {
@@ -1037,31 +1070,70 @@ code {
 .org-list, .trip-list {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 10px;
   margin-top: 20px;
 }
 
 .trip-item, .org-item {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: row;
+  gap: 32px;
   flex-wrap: wrap;
   padding: 12px 16px;
   border-radius: 6px;
-  width: 31%;
+  width: fit-content;
   margin-top: 5px;
   margin-left: 5px;
   margin-right: 5px;
   margin-bottom: 20px;
   transition: all 0.3s;
   background: var(--panel-bg);
+}
 
+.trip-tags {
+  display: flex;
+  gap: 6px;
+}
+
+.trip-tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.trip-tag-owner {
+  color: var(--brand);
+  border: 2px solid var(--brand);
+}
+
+.trip-tag-organization {
+  color: var(--text);
+  border: 2px solid var(--text);
+}
+
+.trip-tag-in-progress {
+  color: #F28C28;
+  border: 2px solid #F28C28;
+}
+
+.trip-tag-completed {
+  color: #50C878;
+  border: 2px solid #50C878;
 }
 
 .org-title-container, .trip-title-container {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.trip-item-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .trip-item:hover, .org-item:hover {
@@ -1108,6 +1180,36 @@ code {
   font: inherit;
   width: 100%;
   height: 100px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  box-sizing: border-box;
+}
+
+.org-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.org-search-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 14px 20px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.org-search-input {
+  font: inherit;
+  width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 4px;
