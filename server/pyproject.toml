@@ -40,3 +40,24 @@ ignore-module = true
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["."]
+omit = [
+    "tests/*",
+    "migrations/*",
+    ".venv/*",
+    "conftest.py",
+]
+
+[tool.coverage.report]
+omit = [
+    "tests/*",
+    "migrations/*",
+    ".venv/*",
+    "conftest.py",
+]
+show_missing = true
+
+[tool.coverage.html]
+directory = "htmlcov"
