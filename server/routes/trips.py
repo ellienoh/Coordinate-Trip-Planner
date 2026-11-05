@@ -3,12 +3,19 @@
 from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import selectinload
 
 from auth_utils import login_required
 from extensions import db
-from models import Trip, TripInvitation, TripParticipant, TripSuggestion, User
+from models import (
+    Trip,
+    TripAvailability,
+    TripInvitation,
+    TripParticipant,
+    TripSuggestion,
+    User,
+)
 from utils.permissions import (
     can_edit_trip,
     can_manage_trip,
@@ -419,6 +426,18 @@ def remove_trip_participant(trip_id, username):
     if participant is None:
         return jsonify(error="Participant not found"), 404
 
+    db.session.execute(
+        delete(TripAvailability).where(
+            TripAvailability.trip_id == trip_id,
+            TripAvailability.user_id == user.id,
+        )
+    )
+    db.session.execute(
+        delete(TripSuggestion).where(
+            TripSuggestion.trip_id == trip_id,
+            TripSuggestion.user_id == user.id,
+        )
+    )
     db.session.delete(participant)
     db.session.commit()
 
@@ -607,3 +626,45 @@ def update_participant_permissions(trip_id, username):
     return jsonify(
         id=user.id, username=user.username, can_edit=participant.can_edit
     ), 200
+
+
+@trips_bp.delete("/<int:trip_id>/leave")
+@login_required
+def leave_trip(trip_id):
+    """Remove the current user from a trip they participate in.
+
+    Owners cannot leave their own trips. Also clears the departing
+    participant's availability entries and suggestions for this trip.
+    """
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return jsonify(error="Trip not found"), 404
+
+    if g.current_user.id == trip.owner_id:
+        return jsonify(error="Trip owner cannot leave their own trip"), 403
+
+    participant = db.session.execute(
+        select(TripParticipant).where(
+            TripParticipant.trip_id == trip_id,
+            TripParticipant.user_id == g.current_user.id,
+        )
+    ).scalar_one_or_none()
+    if participant is None:
+        return jsonify(error="You are not a participant on this trip"), 403
+
+    db.session.execute(
+        delete(TripAvailability).where(
+            TripAvailability.trip_id == trip_id,
+            TripAvailability.user_id == g.current_user.id,
+        )
+    )
+    db.session.execute(
+        delete(TripSuggestion).where(
+            TripSuggestion.trip_id == trip_id,
+            TripSuggestion.user_id == g.current_user.id,
+        )
+    )
+    db.session.delete(participant)
+    db.session.commit()
+
+    return jsonify(success=True), 200
