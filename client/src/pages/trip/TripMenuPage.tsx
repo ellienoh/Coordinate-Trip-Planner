@@ -126,7 +126,7 @@ export default function TripMenuPage() {
                 >
                     View Trip
                 </button>
-                {(can_manage || (item.is_archived && item.is_owner)) && (
+                {(can_manage || (item.is_archived && item.is_owner && item.organization_id === null)) && (
                     <>
                         <button className="archive-button" onClick={() => {handleToggleArchiveTrip(item.id); }}>
                             {item.is_archived ? 'Unarchive Trip' : 'Archive Trip'}

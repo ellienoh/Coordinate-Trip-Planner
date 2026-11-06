@@ -513,11 +513,11 @@ class TestToggleArchive:
         assert res.status_code == 401
         assert res.get_json()["error"] == "Authentication required"
 
-    # def test_toggle_archive_not_owner(self, diff_client, test_trip):
-    #     """POST returns error 403 if the user is not the trip owner."""
-    #     res = diff_client.post(f"/api/trips/{test_trip}/archive")
-    #     assert res.status_code == 403
-    #     assert res.get_json()["error"] == "Permission denied"
+    def test_toggle_archive_not_owner(self, diff_client, test_trip):
+        """POST returns error 403 if the user is not the trip owner."""
+        res = diff_client.post(f"/api/trips/{test_trip}/archive")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
 
     def test_toggle_archive_not_found(self, client):
         """POST for a nonexistent trip returns error 404."""
