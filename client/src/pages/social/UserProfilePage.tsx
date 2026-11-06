@@ -29,6 +29,11 @@ interface FriendEntry {
     display_name: string | null;
 }
 
+function section_error_message(err: unknown): string {
+    if (err instanceof TypeError) return "Could not load — try refreshing.";
+    return err instanceof Error ? err.message : "Something went wrong.";
+}
+
 export default function UserProfilePage() {
     const { username } = useParams();
     const navigate = useNavigate();
@@ -64,6 +69,10 @@ export default function UserProfilePage() {
     const [friends_private, set_friends_private] = useState(false);
     const [friends_error, set_friends_error] = useState("");
 
+    const [wishlist_retry, set_wishlist_retry] = useState(0);
+    const [trips_retry, set_trips_retry] = useState(0);
+    const [friends_retry, set_friends_retry] = useState(0);
+
     // Fetch profile header
     useEffect(() => {
         set_profile(null);
@@ -76,7 +85,7 @@ export default function UserProfilePage() {
                 if (!res.ok) throw new Error(data.error || "Couldn't load this profile.");
                 set_profile(data);
             })
-            .catch(err => set_error(err.message));
+            .catch(err => set_error(section_error_message(err)));
     }, [username]);
 
     // Fetch block status
@@ -117,25 +126,14 @@ export default function UserProfilePage() {
         });
     }, []);
 
-    // Fetch all three profile sections in parallel
+    // Fetch each profile section independently so retry reloads only that section
     useEffect(() => {
         set_wishlist_items(null);
         set_wishlist_loading(true);
         set_wishlist_private(false);
         set_wishlist_error("");
 
-        set_past_trips(null);
-        set_trips_loading(true);
-        set_trips_private(false);
-        set_trips_error("");
-
-        set_friends_list(null);
-        set_friends_loading(true);
-        set_friends_private(false);
-        set_friends_error("");
-
         const name = encodeURIComponent(username ?? "");
-
         fetch(`${API_BASE}/api/users/${name}/wishlist`, { credentials: "include" })
             .then(res => res.json().catch(() => ({})).then(data => ({ res, data })))
             .then(({ res, data }) => {
@@ -143,9 +141,17 @@ export default function UserProfilePage() {
                 if (!res.ok) throw new Error(data.error || "Couldn't load wish-list.");
                 set_wishlist_items(data.items);
             })
-            .catch(err => set_wishlist_error(err.message))
+            .catch(err => set_wishlist_error(section_error_message(err)))
             .finally(() => set_wishlist_loading(false));
+    }, [username, wishlist_retry]);
 
+    useEffect(() => {
+        set_past_trips(null);
+        set_trips_loading(true);
+        set_trips_private(false);
+        set_trips_error("");
+
+        const name = encodeURIComponent(username ?? "");
         fetch(`${API_BASE}/api/users/${name}/trips`, { credentials: "include" })
             .then(res => res.json().catch(() => ({})).then(data => ({ res, data })))
             .then(({ res, data }) => {
@@ -153,9 +159,17 @@ export default function UserProfilePage() {
                 if (!res.ok) throw new Error(data.error || "Couldn't load past trips.");
                 set_past_trips(data.trips);
             })
-            .catch(err => set_trips_error(err.message))
+            .catch(err => set_trips_error(section_error_message(err)))
             .finally(() => set_trips_loading(false));
+    }, [username, trips_retry]);
 
+    useEffect(() => {
+        set_friends_list(null);
+        set_friends_loading(true);
+        set_friends_private(false);
+        set_friends_error("");
+
+        const name = encodeURIComponent(username ?? "");
         fetch(`${API_BASE}/api/users/${name}/friends`, { credentials: "include" })
             .then(res => res.json().catch(() => ({})).then(data => ({ res, data })))
             .then(({ res, data }) => {
@@ -163,9 +177,9 @@ export default function UserProfilePage() {
                 if (!res.ok) throw new Error(data.error || "Couldn't load friends list.");
                 set_friends_list(data.friends);
             })
-            .catch(err => set_friends_error(err.message))
+            .catch(err => set_friends_error(section_error_message(err)))
             .finally(() => set_friends_loading(false));
-    }, [username]);
+    }, [username, friends_retry]);
 
     async function toggle_block() {
         set_block_error("");
@@ -217,7 +231,12 @@ export default function UserProfilePage() {
                     ) : wishlist_private ? (
                         <p className="friends-empty">This user&apos;s wish-list is private.</p>
                     ) : wishlist_error ? (
-                        <p className="friends-empty">{wishlist_error}</p>
+                        <p className="friends-empty">
+                            {wishlist_error}{" "}
+                            <button type="button" onClick={() => set_wishlist_retry(c => c + 1)}>
+                                Try again
+                            </button>
+                        </p>
                     ) : !wishlist_items || wishlist_items.length === 0 ? (
                         <p className="friends-empty">No destinations yet.</p>
                     ) : (
@@ -238,7 +257,12 @@ export default function UserProfilePage() {
                     ) : trips_private ? (
                         <p className="friends-empty">This user&apos;s past trips are private.</p>
                     ) : trips_error ? (
-                        <p className="friends-empty">{trips_error}</p>
+                        <p className="friends-empty">
+                            {trips_error}{" "}
+                            <button type="button" onClick={() => set_trips_retry(c => c + 1)}>
+                                Try again
+                            </button>
+                        </p>
                     ) : !past_trips || past_trips.length === 0 ? (
                         <p className="friends-empty">No past trips.</p>
                     ) : (
@@ -262,7 +286,12 @@ export default function UserProfilePage() {
                     ) : friends_private ? (
                         <p className="friends-empty">This user&apos;s friends list is private.</p>
                     ) : friends_error ? (
-                        <p className="friends-empty">{friends_error}</p>
+                        <p className="friends-empty">
+                            {friends_error}{" "}
+                            <button type="button" onClick={() => set_friends_retry(c => c + 1)}>
+                                Try again
+                            </button>
+                        </p>
                     ) : !friends_list || friends_list.length === 0 ? (
                         <p className="friends-empty">No friends yet.</p>
                     ) : (

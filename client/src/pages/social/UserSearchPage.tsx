@@ -33,7 +33,8 @@ export default function UserSearchPage() {
             if (friends?.friends) set_friend_set(new Set(friends.friends.map((f: { username: string }) => f.username)));
             if (outgoing?.requests) set_outgoing_set(new Set(outgoing.requests.map((r: { requestee_username: string }) => r.requestee_username)));
             if (incoming?.requests) set_incoming_set(new Set(incoming.requests.map((r: { requester_username: string }) => r.requester_username)));
-        });
+        // Friend-status badges are non-critical — search still works if this fails
+        }).catch(() => {});
     }, []);
 
     useEffect(() => {
@@ -61,7 +62,11 @@ export default function UserSearchPage() {
                 set_error("");
             } catch (err) {
                 if (err instanceof DOMException && err.name === "AbortError") return;
-                set_error(err instanceof Error ? err.message : "Search failed.");
+                set_error(
+                    err instanceof TypeError
+                        ? "Search failed — check your connection and try again."
+                        : err instanceof Error ? err.message : "Search failed."
+                );
             }
         }, 300);
 
