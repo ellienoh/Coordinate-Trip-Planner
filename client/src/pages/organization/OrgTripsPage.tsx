@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { API_BASE } from "@/config";
+import styles from "./OrgTripsPage.module.css";
 
 type OrganizationTrip = {
     id: number;
@@ -127,42 +128,70 @@ export function OrgTripsPage() {
 
     return (
         <main>
-            <h2>Official Trips</h2>
-            {can_manage && (
-                <button onClick={() => { set_editing_id(null); set_form(empty_form); set_show_form(true); }}>
-                    Create Official Trip
+            <div className={styles.actions}>
+                {can_manage && (
+                    <button 
+                        className={styles.create_button}
+                        onClick={() => { set_editing_id(null); set_form(empty_form); set_show_form(true); }}
+                    >
+                        Create Official Trip
+                    </button>
+                )}
+                <button 
+                    onClick={() => set_show_archived(value => !value)}
+                    className={styles.toggle_button}
+                >
+                    {show_archived ? "View Current Trips" : "View Archived Trips"}
                 </button>
-            )}
-            <button onClick={() => set_show_archived(value => !value)}>
-                {show_archived ? "View Current Trips" : "View Archived Trips"}
-            </button>
+            </div>
             {error && <p className="error">{error}</p>}
             {show_form && can_manage && (
-                <form onSubmit={save_trip}>
-                    <h3>{editing_id ? "Edit Official Trip" : "Create Official Trip"}</h3>
-                    <label>Name <input required value={form.title} onChange={e => set_form({ ...form, title: e.target.value })} /></label>
-                    <label>Start date <input required type="date" value={form.start_date} onChange={e => set_form({ ...form, start_date: e.target.value })} /></label>
-                    <label>End date <input required type="date" min={form.start_date} value={form.end_date} onChange={e => set_form({ ...form, end_date: e.target.value })} /></label>
-                    <button disabled={saving} type="submit">{saving ? "Saving..." : "Save"}</button>
-                    <button type="button" onClick={() => set_show_form(false)}>Cancel</button>
-                </form>
+                <div>
+                    <form className={styles.trip_form} onSubmit={save_trip}>
+                        <h3>{editing_id ? "Edit Official Trip" : "Create Official Trip"}</h3>
+                        <div className={styles.form_fields}>
+                            <div className={styles.form_field}>
+                                <label>Name </label><input required value={form.title} onChange={e => set_form({ ...form, title: e.target.value })} />
+                            </div>
+                            <div className={styles.form_field}>
+                                <label>Start date </label><input required type="date" value={form.start_date} onChange={e => set_form({ ...form, start_date: e.target.value })} />
+                            </div>
+                            <div className={styles.form_field}>
+                                <label>End date </label><input required type="date" min={form.start_date} value={form.end_date} onChange={e => set_form({ ...form, end_date: e.target.value })} />
+                            </div>
+                            <div className={styles.form_actions}>
+                                <button className={styles.save_button} disabled={saving} type="submit"><strong>{saving ? "Saving..." : "Save"}</strong></button>
+                                <button className={styles.cancel_button} type="button" onClick={() => set_show_form(false)}><strong>Cancel</strong></button>
+                            </div>
+                        </div>
+                    </form>
+                    <hr className={styles.divider} />
+                </div>
             )}
             {loading && <p>Loading trips...</p>}
             {!loading && trips.length === 0 && <p>No {show_archived ? "archived" : "current"} official trips.</p>}
             {trips.map(trip => (
-                <article key={trip.id}>
-                    <h3>{trip.title} {trip.is_archived && "(Archived)"}</h3>
-                    <p>{trip.start_date} to {trip.end_date}</p>
-                    <button
-                        onClick={() => navigate(`/trips/${trip.id}`, {
-                            state: { back_to: `/orgs/${org_id}/trips` },
-                        })}
-                    >
-                        View details and itinerary
-                    </button>
-                    {trip.can_manage && !trip.is_archived && <button onClick={() => begin_edit(trip)}>Edit</button>}
-                    {trip.can_manage && !trip.is_archived && <button onClick={() => archive_trip(trip)}>Archive</button>}
-                    {trip.can_manage && !trip.is_archived && <button onClick={() => delete_trip(trip)}>Delete</button>}
+                <article className={styles.trip_item} key={trip.id}>
+                    <div className={styles.trip_item_header}>
+                        <h3 className={styles.trip_title}><strong>{trip.title}</strong> {trip.is_archived && "(Archived)"}</h3>
+                        <p className={styles.trip_dates}><strong>{trip.start_date}</strong> to <strong>{trip.end_date}</strong></p>
+                    </div>
+                    <div className={styles.org_item_actions}>
+                        <button
+                            className={styles.view_details_button}
+                            onClick={() => navigate(`/trips/${trip.id}`, {
+                                state: { back_to: `/orgs/${org_id}/trips` },
+                            })}
+                        >
+                            View details and itinerary
+                        </button>
+                        <div className={styles.org_item_actions_owner_organizer}>
+                            {trip.can_manage && !trip.is_archived && <button className={styles.edit_button} onClick={() => begin_edit(trip)}>Edit</button>}
+                            {trip.can_manage && !trip.is_archived && <button className={styles.archive_button} onClick={() => archive_trip(trip)}>Archive</button>}
+                            {trip.can_manage && !trip.is_archived && <button className={styles.delete_button} onClick={() => delete_trip(trip)}>Delete</button>}
+                            {trip.can_manage && trip.is_archived && <button className={styles.restore_button} onClick={() => archive_trip(trip)}>Unarchive</button>}
+                        </div>
+                    </div>
                 </article>
             ))}
         </main>

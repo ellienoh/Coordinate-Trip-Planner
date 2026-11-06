@@ -55,3 +55,21 @@
   align-items: center;
   gap: 1rem;
 }
+
+.about {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--text);
+  inline-size: 100%;
+  overflow-wrap: break-word;
+}
+
+.editButton {
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}

@@ -60,6 +60,8 @@ export default function NewTripPage() {
         }
     };
 
+    const title_max_length = 30;
+
     
     return (
         <div className="new-trip-page">
@@ -79,9 +81,11 @@ export default function NewTripPage() {
                                 type="text"
                                 placeholder="Enter trip title"
                                 value={title}
+                                maxLength={title_max_length}
                                 onChange={(e) => set_title(e.target.value)}
                                 required
                             />
+                            <div className="char-count">{title.length}/{title_max_length}</div>
                         </div>
                         <div className="row section">
                             <div className="row-element">
@@ -109,28 +113,46 @@ export default function NewTripPage() {
                             </div>
                             <div className="row-element">
                                 <label htmlFor="new-trip-budget-input" className="input-label">Budget</label>
-                                <input 
-                                    id="new-trip-budget-input"
-                                    className="budget-input" 
-                                    type="number" 
-                                    placeholder="Enter budget" 
-                                    value={budget}
-                                    min="0"
-                                    step="0.01"
-                                    onChange={(e) => set_budget(e.target.value)}
-                                />
+                                <div className="budget-input-wrapper">
+                                    <span className="budget-input-prefix">$</span>
+                                    <input 
+                                        id="new-trip-budget-input"
+                                        className="budget-input" 
+                                        type="number" 
+                                        placeholder="Enter budget" 
+                                        value={budget}
+                                        min="0"
+                                        max="9999999.99"
+                                        onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
+                                        step="0.01"
+                                        onChange={(e) => {
+                                            const validated = e.target.value.match(/^(\d*\.{0,1}\d{0,2}$)/);
+                                            if ((validated && Number(e.target.value) <= 9999999.99 
+                                                && Number(e.target.value) >= 0
+                                                && (e.target.value)) || e.target.value === '') {
+                                                set_budget(e.target.value);
+                                            }
+                                        }}
+                                    />
+                                    <div 
+                                        className="char-count"
+                                        style={{ display: budget.length > 0 && Number(budget) > 9999999.99 ? 'block' : 'none' }}
+                                    >This is over the maximum allowed</div>
+                                </div>
                             </div>
                         </div>
 
                         <div className="section checkbox-and-label">
+                            <label 
+                                htmlFor="participants-can-edit-checkbox"
+                                className="checkbox-label"
+                            >Allow participants to edit trip details</label>
                             <input 
                                 className="checkbox"
                                 type="checkbox"
                                 checked={participants_can_edit}
                                 onChange={(e) => set_participants_can_edit(e.target.checked)}
                             />
-                            <label htmlFor="participants-can-edit-checkbox"
-                            className="checkbox-label">Allow participants to edit trip details</label>
                         </div>
 
                         {error && <p className="error section">{error}</p>}

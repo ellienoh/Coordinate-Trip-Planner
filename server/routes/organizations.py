@@ -216,13 +216,38 @@ def get_organization(org_id: int):
         request_to_join=organization.request_to_join,
         member_limit=organization.member_limit,
         member_count=organization.member_count,
-        owner={"id": organization.owner.id, "username": organization.owner.username},
+        owner={
+            "id": organization.owner.id,
+            "username": organization.owner.username,
+            "display_name": organization.owner.display_name,
+            "profile_picture_url": organization.owner.profile_picture_url,
+        },
         organizers=[
-            {"id": o.id, "username": o.username} for o in organization.organizers
+            {
+                "id": o.id,
+                "username": o.username,
+                "display_name": o.display_name,
+                "profile_picture_url": o.profile_picture_url,
+            }
+            for o in organization.organizers
         ],
-        members=[{"id": m.id, "username": m.username} for m in organization.members],
+        members=[
+            {
+                "id": m.id,
+                "username": m.username,
+                "display_name": m.display_name,
+                "profile_picture_url": m.profile_picture_url,
+            }
+            for m in organization.members
+        ],
         join_requests=[
-            {"id": r.id, "username": r.username} for r in organization.join_requests
+            {
+                "id": r.id,
+                "username": r.username,
+                "display_name": r.display_name,
+                "profile_picture_url": r.profile_picture_url,
+            }
+            for r in organization.join_requests
         ],
     ), 200
 
@@ -348,8 +373,8 @@ def archive_organization_trip(org_id: int, trip_id: int):
     trip = _get_organization_trip(org_id, trip_id)
     if trip is None:
         return jsonify(error="Organization trip not found"), 404
-    if trip.is_archived:
-        return jsonify(error="Archived trips are view-only"), 403
+    # if trip.is_archived:
+    #     return jsonify(error="Archived trips are view-only"), 403
     trip.is_archived = not trip.is_archived
     db.session.commit()
     return jsonify(
@@ -882,7 +907,12 @@ def invite_user(org_id):
     )
     db.session.commit()
 
-    return jsonify(id=invitee.id, username=invitee.username), 201
+    return jsonify(
+        id=invitee.id,
+        username=invitee.username,
+        display_name=invitee.display_name,
+        profile_picture_url=invitee.profile_picture_url,
+    ), 201
 
 
 @organizations_bp.get("/<int:org_id>/invitations")

@@ -1,0 +1,129 @@
+.create_button {
+    background: var(--brand);
+    color: var(--bg);
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    font-size: 15px;
+    padding: 10px 20px;
+}
+
+.toggle_button {
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    font-size: 15px;
+    padding: 10px 20px;
+}
+
+.trip_form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.form_fields_container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.form_fields {
+    display: flex;
+    flex-direction: row;
+    gap: 30px;
+}
+
+.form_field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.form_actions {
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 0;
+    width: 100%;
+    flex-wrap: wrap;
+}
+
+.save_button, .cancel_button {
+    border-radius: 5px;
+}
+
+.org_item_actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.org_item_actions_owner_organizer {
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.trip_item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    padding: 20px;
+    border-radius: 5px;
+    background: var(--panel-bg);
+    transition: all 0.5s;
+}
+
+.trip_item:hover {
+    transform: scale(1.03);
+}
+
+.trip_item_header {
+    flex: 1;
+}
+
+.trip_dates {
+    margin: 0;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.view_details_button, .edit_button, .archive_button, .delete_button {
+    color: var(--bg);
+    background: var(--text);
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    font-size: 15px;
+    padding: 5px 20px;
+}
+
+.view_details_button:hover, .edit_button:hover, .archive_button:hover, .delete_button:hover, .create_button:hover, .toggle_button:hover {
+    opacity: 0.70;
+}
+
+.divider {
+    border: none;
+    border-top: 2px solid var(--border);
+    margin-bottom: 40px;
+}
+
+.view_details_button {
+    background: var(--brand);
+}
