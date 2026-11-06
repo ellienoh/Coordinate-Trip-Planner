@@ -76,6 +76,27 @@ def _resolve_and_pin_test_db() -> str:
 
 _TEST_DB_URL: str = _resolve_and_pin_test_db()
 
+
+def _ensure_test_db_exists(url_str: str) -> None:
+    """Create the test database on the local server if it does not exist yet."""
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.engine import make_url
+
+    url = make_url(url_str)
+    # Connect to the built-in "postgres" DB, since the test DB may not exist yet.
+    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            exists = conn.execute(
+                text("SELECT 1 FROM pg_database WHERE datname = :name"),
+                {"name": url.database},
+            ).scalar()
+            if not exists:
+                conn.execute(text(f'CREATE DATABASE "{url.database}"'))
+    finally:
+        admin.dispose()
+
+
 # ===========================================================================
 # Normal imports — app.py's module-level load_dotenv() runs as a side-effect
 # of "from app import create_app" below, but DATABASE_URL is already set so
@@ -172,7 +193,12 @@ def _signup_test_user(client, username, email, display_name="Test User"):
 @pytest.fixture(scope="module")
 def app():
     """Single application instance shared across a test module."""
-    return create_app()
+    return create_app(
+        {
+            "TESTING": True,
+            "PASSWORD_HASH_METHOD": "pbkdf2:sha256:1",
+        }
+    )
 
 
 @pytest.fixture()
@@ -371,6 +397,7 @@ def _verify_db_connection():
 
     engine = create_engine(_TEST_DB_URL, connect_args={"connect_timeout": 5})
     try:
+        _ensure_test_db_exists(_TEST_DB_URL)
         with engine.connect() as conn:
             actual_db = (
                 conn.execute(text("SELECT current_database()")).scalar() or ""
@@ -390,3 +417,20 @@ def _verify_db_connection():
             "Check TEST_DATABASE_URL in server/.env.\n",
             returncode=1,
         )
+
+
+# ===========================================================================
+# Session-level schema setup.
+# Runs once after the connection check; applies any pending migrations so
+# the test database always matches the current models.
+# ===========================================================================
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _migrate_test_db(_verify_db_connection):
+    """Bring the test database up to the latest migration before any test."""
+    from flask_migrate import upgrade
+
+    app = create_app()
+    with app.app_context():
+        upgrade(directory=str(pathlib.Path(__file__).parent.parent / "migrations"))

@@ -2,7 +2,8 @@
 
 from functools import wraps
 
-from flask import g, jsonify, session
+from flask import current_app, g, jsonify, session
+from werkzeug.security import generate_password_hash
 
 from extensions import db
 from models import Organization, User
@@ -26,6 +27,11 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return wrapped
+
+
+def hash_password(password):
+    method = current_app.config.get("PASSWORD_HASH_METHOD", "scrypt")
+    return generate_password_hash(password, method=method)
 
 
 def membership_required(view):
