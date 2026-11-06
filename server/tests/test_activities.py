@@ -6,6 +6,9 @@ from sqlalchemy import delete
 from extensions import db as _db
 from models import Activity, Trip
 
+# Coordinates of a picked search result; a location must come with these.
+PIN = {"latitude": 40.4248, "longitude": -86.9109}
+
 
 @pytest.fixture()
 def test_activity(client, app, test_trip):
@@ -18,6 +21,7 @@ def test_activity(client, app, test_trip):
             "start_time": "09:00",
             "end_time": "12:00",
             "location": "Trailhead",
+            **PIN,
         },
     )
     assert res.status_code == 201, res.get_json()
@@ -37,6 +41,7 @@ def make_activity(client, trip_id, **overrides):
         "start_time": "19:00",
         "end_time": "21:00",
         "location": "The Restaurant",
+        **PIN,
     }
     body.update(overrides)
     return client.post(f"/api/trips/{trip_id}/activities", json=body)
@@ -173,6 +178,7 @@ class TestCreateActivity:
                 "start_time": "19:00",
                 "end_time": "21:00",
                 "location": "The Restaurant",
+                **PIN,
             },
         )
         assert res.status_code == 201, res.get_data(as_text=True)
@@ -196,6 +202,7 @@ class TestCreateActivity:
                 "start_time": "10:00",
                 "end_time": "13:00",
                 "location": "Art Museum",
+                **PIN,
             },
         )
         assert res.status_code == 201
@@ -219,6 +226,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -232,6 +240,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -240,7 +249,7 @@ class TestCreateActivity:
         """An activity with no times is created."""
         res = client.post(
             f"/api/trips/{test_trip}/activities",
-            json={"title": "Walk", "date": "2027-01-03", "location": "Park"},
+            json={"title": "Walk", "date": "2027-01-03", "location": "Park", **PIN},
         )
         assert res.status_code == 201
         body = res.get_json()
@@ -256,6 +265,7 @@ class TestCreateActivity:
                 "date": "2027-01-03",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 201
@@ -272,6 +282,7 @@ class TestCreateActivity:
                 "date": "2027-01-03",
                 "start_time": "09:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 201
@@ -287,6 +298,7 @@ class TestCreateActivity:
                 "title": "Walk",
                 "date": "2027-01-03",
                 "location": "Park",
+                **PIN,
                 "start_time": "",
                 "end_time": "",
             },
@@ -302,6 +314,7 @@ class TestCreateActivity:
                 "title": "Walk",
                 "date": "2027-01-03",
                 "location": "Park",
+                **PIN,
                 "start_time": "11:00",
                 "end_time": "10:00",
             },
@@ -309,7 +322,7 @@ class TestCreateActivity:
         assert res.status_code == 400
 
     def test_create_missing_location(self, client, test_trip):
-        """Missing location returns 400."""
+        """An activity without a location is created with no location or pin."""
         res = client.post(
             f"/api/trips/{test_trip}/activities",
             json={
@@ -319,7 +332,11 @@ class TestCreateActivity:
                 "end_time": "10:00",
             },
         )
-        assert res.status_code == 400
+        assert res.status_code == 201
+        body = res.get_json()
+        assert body["location"] is None
+        assert body["latitude"] is None
+        assert body["longitude"] is None
 
     def test_create_empty_title(self, client, test_trip):
         """Whitespace-only title returns 400."""
@@ -331,12 +348,13 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
 
     def test_create_empty_location(self, client, test_trip):
-        """Whitespace-only location returns 400."""
+        """A whitespace-only location counts as no location."""
         res = client.post(
             f"/api/trips/{test_trip}/activities",
             json={
@@ -346,6 +364,23 @@ class TestCreateActivity:
                 "end_time": "10:00",
                 "location": "  ",
             },
+        )
+        assert res.status_code == 201
+        assert res.get_json()["location"] is None
+
+    def test_create_location_without_coordinates(self, client, test_trip):
+        """Typed text that wasn't picked from search is rejected."""
+        res = client.post(
+            f"/api/trips/{test_trip}/activities",
+            json={"title": "Walk", "date": "2027-01-03", "location": "Park"},
+        )
+        assert res.status_code == 400
+
+    def test_create_coordinates_without_location(self, client, test_trip):
+        """Coordinates with no location name are rejected."""
+        res = client.post(
+            f"/api/trips/{test_trip}/activities",
+            json={"title": "Walk", "date": "2027-01-03", **PIN},
         )
         assert res.status_code == 400
 
@@ -359,6 +394,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -374,6 +410,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "x" * 501,
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -389,6 +426,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "y" * 500,
+                **PIN,
             },
         )
         assert res.status_code == 201
@@ -403,6 +441,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -417,6 +456,7 @@ class TestCreateActivity:
                 "start_time": "9am",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -431,6 +471,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10pm",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -445,6 +486,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 404
@@ -459,6 +501,7 @@ class TestCreateActivity:
                 "start_time": "09:00",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -473,6 +516,7 @@ class TestCreateActivity:
                 "start_time": "14:00",
                 "end_time": "09:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -487,6 +531,7 @@ class TestCreateActivity:
                 "start_time": "10:00",
                 "end_time": "10:00",
                 "location": "Park",
+                **PIN,
             },
         )
         assert res.status_code == 400
@@ -542,13 +587,33 @@ class TestUpdateActivity:
         assert res.status_code == 400
 
     def test_update_location(self, client, test_activity):
-        """PATCH with a new location returns 200."""
+        """PATCH with a new picked location returns 200."""
+        res = client.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"location": "New Spot", **PIN},
+        )
+        assert res.status_code == 200
+        assert res.get_json()["location"] == "New Spot"
+
+    def test_update_location_text_only_rejected(self, client, app, test_activity):
+        """Changing the text without picking a place returns 400 and changes nothing."""
         res = client.patch(
             f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
             json={"location": "New Spot"},
         )
-        assert res.status_code == 200
-        assert res.get_json()["location"] == "New Spot"
+        assert res.status_code == 400
+        with app.app_context():
+            assert (
+                _db.session.get(Activity, test_activity["id"]).location == "Trailhead"
+            )
+
+    def test_update_remove_pin_only_rejected(self, client, test_activity):
+        """Removing the pin but keeping the text returns 400."""
+        res = client.patch(
+            f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
+            json={"latitude": None, "longitude": None},
+        )
+        assert res.status_code == 400
 
     def test_update_all_fields(self, client, test_activity):
         """PATCH with all five fields updates everything."""
@@ -560,6 +625,7 @@ class TestUpdateActivity:
                 "start_time": "20:00",
                 "end_time": "22:00",
                 "location": "City Park",
+                **PIN,
             },
         )
         assert res.status_code == 200
@@ -652,12 +718,15 @@ class TestUpdateActivity:
         assert res.status_code == 400
 
     def test_update_empty_location(self, client, test_activity):
-        """PATCH with empty location string returns 400."""
+        """PATCH with an empty location removes the location and its pin."""
         res = client.patch(
             f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
             json={"location": ""},
         )
-        assert res.status_code == 400
+        assert res.status_code == 200
+        body = res.get_json()
+        assert body["location"] is None
+        assert body["latitude"] is None
 
     def test_update_title_too_long(self, client, test_activity):
         """PATCH with a title over 200 characters returns 400."""
@@ -681,7 +750,7 @@ class TestUpdateActivity:
         """PATCH with a 200-character title and 500-character location works."""
         res = client.patch(
             f"/api/trips/{test_activity['trip_id']}/activities/{test_activity['id']}",
-            json={"title": "x" * 200, "location": "y" * 500},
+            json={"title": "x" * 200, "location": "y" * 500, **PIN},
         )
         assert res.status_code == 200
 
@@ -862,6 +931,7 @@ class TestActivityNote:
                 "title": "Updated",
                 "date": "2027-01-05",
                 "location": "Updated location",
+                **PIN,
                 "start_time": "10:30",
                 "end_time": "11:30",
             },

@@ -54,9 +54,9 @@ export default function LocationPicker({ id, location, latitude, longitude, on_c
             }));
             set_results(mapped);
             if (mapped.length === 0)
-                set_message("No matching places found. The activity can still be saved without a map pin.");
+                set_message("No matching places found. Try a different search, or clear the location.");
         } catch {
-            set_message("Location search failed. You can still save without a map pin.");
+            set_message("Location search failed. Try again, or clear the location to save without one.");
         } finally {
             set_searching(false);
         }
@@ -82,7 +82,6 @@ export default function LocationPicker({ id, location, latitude, longitude, on_c
                         }
                     }}
                     placeholder="e.g. Purdue Memorial Fountain"
-                    required
                 />
                 <button type="button" onClick={search} disabled={searching || !can_search}>
                     {searching ? "Searching…" : "Search"}
@@ -113,13 +112,17 @@ export default function LocationPicker({ id, location, latitude, longitude, on_c
                 <p className={styles.hint}>
                     📍 Will appear on the map.{" "}
                     <button type="button" className={styles.link}
-                        onClick={() => on_change({ location, latitude: null, longitude: null })}>
-                        Remove pin
+                        onClick={() => {
+                            on_change({ location: "", latitude: null, longitude: null });
+                            set_results([]);
+                            set_message("");
+                        }}>
+                        Clear
                     </button>
                 </p>
-            ) : (
-                <p className={styles.hint}>Not on the map. Search and pick a place to add a pin.</p>
-            )}
+            ) : location.trim() ? (
+                <p className={styles.hint}>Search and pick a result to use this location.</p>
+            ) : null}
         </div>
     );
 }
