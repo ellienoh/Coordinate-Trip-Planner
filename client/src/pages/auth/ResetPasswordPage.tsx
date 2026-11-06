@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { API_BASE } from "@/config";
+import PasswordInput from "@/components/PasswordInput";
 
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
@@ -100,23 +101,23 @@ export default function ResetPasswordPage() {
 
             <form className="auth-card" onSubmit={handleSubmit}>
                 <label htmlFor="new_password">New Password</label>
-                <input
+                <PasswordInput
                     id="new_password"
-                    type="password"
                     autoComplete="new-password"
                     value={new_password}
                     onChange={(e) => set_new_password(e.target.value)}
                     disabled={submitting}
+                    label="new password"
                 />
 
                 <label htmlFor="confirm_password">Confirm Password</label>
-                <input
+                <PasswordInput
                     id="confirm_password"
-                    type="password"
                     autoComplete="new-password"
                     value={confirm_password}
                     onChange={(e) => set_confirm_password(e.target.value)}
                     disabled={submitting}
+                    label="confirm password"
                 />
 
                 <p className="auth-error">{error}</p>

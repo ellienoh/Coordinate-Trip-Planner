@@ -177,6 +177,8 @@ def get_user_friends(username):
         return jsonify(error="User not found."), 404
 
     is_self = g.current_user.id == target.id
+    if not is_self and not target.is_public:
+        return jsonify(error="This profile is private."), 403
     if not is_self:
         visibility = target.friends_list_visibility
         if visibility == "nobody":
