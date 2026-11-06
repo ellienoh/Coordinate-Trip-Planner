@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { API_BASE } from "../config";
 import styles from "./DeleteAccountModal.module.css";
+import PasswordInput from "./PasswordInput";
 
 type Props = {
     on_cancel: () => void;
@@ -59,12 +60,11 @@ export default function DeleteAccountModal({ on_cancel }: Props) {
                 </p>
 
                 <label htmlFor="delete-password">Enter your password to confirm</label>
-                <input
+                <PasswordInput
                     id="delete-password"
-                    type="password"
                     autoComplete="current-password"
                     value={password}
-                    onChange={e => set_password(e.target.value)}
+                    onChange={(e) => set_password(e.target.value)}
                     disabled={submitting}
                     autoFocus
                 />

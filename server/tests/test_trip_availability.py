@@ -270,7 +270,7 @@ class TestSetAvailability:
         """Availability ranges are not constrained to the trip's scheduled dates."""
         res = client.put(
             f"/api/trips/{test_trip}/availability",
-            json={"ranges": [{"start_date": "2025-06-01", "end_date": "2025-06-30"}]},
+            json={"ranges": [{"start_date": "2027-06-01", "end_date": "2027-06-30"}]},
         )
         assert res.status_code == 200
 
@@ -279,7 +279,7 @@ class TestSetAvailability:
         before = client.get(f"/api/trips/{test_trip}").get_json()
         client.put(
             f"/api/trips/{test_trip}/availability",
-            json={"ranges": [{"start_date": "2025-01-01", "end_date": "2025-12-31"}]},
+            json={"ranges": [{"start_date": "2027-01-01", "end_date": "2027-12-31"}]},
         )
         after = client.get(f"/api/trips/{test_trip}").get_json()
         assert after["start_date"] == before["start_date"]
@@ -384,6 +384,41 @@ class TestSetAvailability:
         res = client.get(f"/api/trips/{test_trip}/availability")
         usernames = {e["username"] for e in res.get_json()["availability"]}
         assert len(usernames) == 2
+
+    def test_past_start_date_rejected(self, client, test_trip):
+        """A range with start_date in the past returns 422."""
+        res = client.put(
+            f"/api/trips/{test_trip}/availability",
+            json={"ranges": [{"start_date": "2020-01-01", "end_date": "2020-01-10"}]},
+        )
+        assert res.status_code == 422
+        assert "past" in res.get_json()["error"]
+
+    def test_today_start_date_accepted(self, client, test_trip):
+        """A range whose start_date is today is valid."""
+        from datetime import date
+
+        today = date.today().isoformat()
+        tomorrow = date.fromordinal(date.today().toordinal() + 1).isoformat()
+        res = client.put(
+            f"/api/trips/{test_trip}/availability",
+            json={"ranges": [{"start_date": today, "end_date": tomorrow}]},
+        )
+        assert res.status_code == 200
+
+    def test_past_date_in_second_range_rejected(self, client, test_trip):
+        """A past date in any range (not just the first) is rejected."""
+        res = client.put(
+            f"/api/trips/{test_trip}/availability",
+            json={
+                "ranges": [
+                    {"start_date": "2027-01-01", "end_date": "2027-01-05"},
+                    {"start_date": "2019-06-01", "end_date": "2019-06-30"},
+                ]
+            },
+        )
+        assert res.status_code == 422
+        assert "past" in res.get_json()["error"]
 
 
 class TestClearAvailability:

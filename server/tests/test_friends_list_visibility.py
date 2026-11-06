@@ -159,3 +159,34 @@ def test_updating_other_fields_does_not_reset_friends_list_visibility(logged_in_
     data = logged_in_client.get("/api/profile").get_json()
     assert data["friends_list_visibility"] == "nobody"
     assert data["display_name"] == "New Name"
+
+
+# ---------------------------------------------------------------------------
+# Private profile blocks friends list access
+# ---------------------------------------------------------------------------
+
+
+def test_private_profile_blocks_friends_list_for_other_user(
+    logged_in_client, diff_client
+):
+    """GET /api/users/{username}/friends returns 403 when the profile is private."""
+    logged_in_client.patch("/api/profile", json={"is_public": False})
+    res = diff_client.get(f"/api/users/{USERNAME}/friends")
+    assert res.status_code == 403
+    assert "private" in res.get_json()["error"].lower()
+
+
+def test_public_profile_allows_friends_list_access(logged_in_client, diff_client):
+    """GET /api/users/{username}/friends returns 200 for a public profile."""
+    logged_in_client.patch("/api/profile", json={"is_public": True})
+    res = diff_client.get(f"/api/users/{USERNAME}/friends")
+    assert res.status_code == 200
+    assert "friends" in res.get_json()
+
+
+def test_owner_can_view_own_friends_list_on_private_profile(logged_in_client):
+    """Profile owner can always view their own friends list regardless of is_public."""
+    logged_in_client.patch("/api/profile", json={"is_public": False})
+    res = logged_in_client.get(f"/api/users/{USERNAME}/friends")
+    assert res.status_code == 200
+    assert "friends" in res.get_json()

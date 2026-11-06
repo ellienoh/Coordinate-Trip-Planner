@@ -444,14 +444,16 @@ class TestFriendsVisibility:
         _login(c, OWNER)
         assert c.get(f"/api/users/{OWNER}/friends").status_code == 200
 
-    def test_independent_of_is_public(self, app, owner_user, stranger_user):
-        """friends_list_visibility='everyone' lets strangers see a private profile's
-        friends list."""
+    def test_private_profile_blocks_friends_regardless_of_visibility(
+        self, app, owner_user, stranger_user
+    ):
+        """is_public=False blocks friends list access even when friends_list_visibility
+        is 'everyone', consistent with wishlist and trips endpoints."""
         _set_owner(app, is_public=False, friends_list_visibility="everyone")
         c = app.test_client()
         _login(c, STRANGER)
         res = c.get(f"/api/users/{OWNER}/friends")
-        assert res.status_code == 200
+        assert res.status_code == 403
 
     def test_returns_confirmed_friend_in_list(self, app, owner_user, friend_user):
         c = app.test_client()

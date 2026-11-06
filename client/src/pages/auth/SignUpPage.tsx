@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { API_BASE } from "@/config";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function SignUpPage() {
     const navigate = useNavigate();
@@ -74,9 +75,8 @@ export default function SignUpPage() {
                 />
 
                 <label htmlFor="password">Password</label>
-                <input
+                <PasswordInput
                     id="password"
-                    type="password"
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => set_password(e.target.value)}

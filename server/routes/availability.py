@@ -1,6 +1,6 @@
 """Trip availability endpoints."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import delete, select
@@ -132,6 +132,11 @@ def set_availability(trip_id):
             return (
                 jsonify(error=f"ranges[{i}].start_date cannot be after end_date"),
                 400,
+            )
+        if start < date.today():
+            return (
+                jsonify(error=f"ranges[{i}].start_date cannot be in the past"),
+                422,
             )
         parsed.append((start, end, bool(item.get("preferred", False))))
 

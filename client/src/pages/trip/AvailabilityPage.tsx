@@ -224,6 +224,8 @@ export default function AvailabilityPage() {
         set_save_ok(false)
     }
 
+    const today_iso = new Date().toISOString().slice(0, 10)
+
     async function handle_save() {
         set_save_error('')
         set_save_ok(false)
@@ -232,6 +234,10 @@ export default function AvailabilityPage() {
         for (const r of filled) {
             if (!r.start_date) { set_save_error('Each range needs a start date.'); return }
             if (!r.end_date) { set_save_error('Each range needs an end date.'); return }
+            if (r.start_date < today_iso) {
+                set_save_error('Start date cannot be in the past.')
+                return
+            }
             if (r.start_date > r.end_date) {
                 set_save_error('Start date cannot be after end date.')
                 return
@@ -319,6 +325,7 @@ export default function AvailabilityPage() {
                                         type="date"
                                         className="availability-date-input"
                                         value={r.start_date}
+                                        min={today_iso}
                                         onChange={e => update_range(r._key, 'start_date', e.target.value)}
                                     />
                                 </label>
@@ -328,6 +335,7 @@ export default function AvailabilityPage() {
                                         type="date"
                                         className="availability-date-input"
                                         value={r.end_date}
+                                        min={today_iso}
                                         onChange={e => update_range(r._key, 'end_date', e.target.value)}
                                     />
                                 </label>
