@@ -99,11 +99,6 @@ def create_activity(trip_id):
             jsonify(error=f"title must be at most {MAX_TITLE_LENGTH} characters"),
             400,
         )
-    if location and len(location) > MAX_LOCATION_LENGTH:
-        return (
-            jsonify(error=f"location must be at most {MAX_LOCATION_LENGTH} characters"),
-            400,
-        )
     if len(note) > MAX_NOTE_LENGTH:
         return (
             jsonify(error=f"note must be at most {MAX_NOTE_LENGTH} characters"),
@@ -132,11 +127,6 @@ def create_activity(trip_id):
                 ),
                 409,
             )
-
-    try:
-        latitude, longitude = parse_coordinates(data)
-    except ValueError as e:
-        return jsonify(error=str(e)), 400
 
     activity = Activity(
         trip_id=trip_id,
@@ -252,8 +242,9 @@ def update_activity(trip_id, activity_id):
         location_changed = location != activity.location
         activity.location = location
 
+    coordinates_changed = "latitude" in data or "longitude" in data
     try:
-        if "latitude" in data or "longitude" in data:
+        if coordinates_changed:
             activity.latitude, activity.longitude = parse_coordinates(data)
         elif location_changed:
             # New text without a picked place: old pin no longer matches
@@ -262,9 +253,14 @@ def update_activity(trip_id, activity_id):
         db.session.rollback()
         return jsonify(error=str(e)), 400
 
-    if (activity.location is None) != (activity.latitude is None):
-        db.session.rollback()
-        return jsonify(error="location must be picked from search results"), 400
+    # Only enforce XOR when this request touched location or coordinates.
+    # Pre-existing activities may have location without coordinates (created
+    # before coordinates were required), so an unconditional check would break
+    # unrelated PATCHes (e.g. title-only) on those legacy rows.
+    if location_changed or coordinates_changed:
+        if (activity.location is None) != (activity.latitude is None):
+            db.session.rollback()
+            return jsonify(error="location must be picked from search results"), 400
 
     if activity.start_time is not None and activity.end_time is not None:
         conflicts = find_trip_conflicts(

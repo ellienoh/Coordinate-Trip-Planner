@@ -626,7 +626,6 @@ class TestUpdateActivity:
                 "end_time": "22:00",
                 "location": "City Park",
                 **PIN,
-                **PIN,
             },
         )
         assert res.status_code == 200
@@ -932,7 +931,6 @@ class TestActivityNote:
                 "title": "Updated",
                 "date": "2027-01-05",
                 "location": "Updated location",
-                **PIN,
                 **PIN,
                 "start_time": "10:30",
                 "end_time": "11:30",
