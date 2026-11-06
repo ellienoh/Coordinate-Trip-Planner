@@ -20,7 +20,7 @@ def set_can_edit(c, trip_id, username, value):
 def create_activity(c, trip_id, title="Tour", day=DAY):
     return c.post(
         f"/api/trips/{trip_id}/activities",
-        json={"title": title, "date": day, "location": "Somewhere"},
+        json={"title": title, "date": day},
     )
 
 
@@ -36,7 +36,7 @@ def edit_requests(trip_id, activity_id):
         (
             "post",
             f"{base}/activities",
-            {"title": "New", "date": OTHER_DAY, "location": "X"},
+            {"title": "New", "date": OTHER_DAY},
         ),
         ("patch", f"{base}/activities/{activity_id}", {"title": "Renamed"}),
         ("patch", f"{base}/activities/{activity_id}/note", {"note": "hello"}),

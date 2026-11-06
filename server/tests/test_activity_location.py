@@ -4,10 +4,11 @@ import pytest
 
 DAY = "2027-01-03"
 PURDUE = {"latitude": 40.4248, "longitude": -86.9109}
+PICKED = {"location": "Purdue Memorial Union", **PURDUE}
 
 
 def create(client, trip_id, **extra):
-    body = {"title": "Tour", "date": DAY, "location": "Purdue Memorial Union", **extra}
+    body = {"title": "Tour", "date": DAY, **extra}
     return client.post(f"/api/trips/{trip_id}/activities", json=body)
 
 
@@ -16,18 +17,24 @@ def patch(client, trip_id, activity_id, body):
 
 
 class TestCreateCoordinates:
-    def test_create_with_coordinates(self, client, test_trip):
-        res = create(client, test_trip, **PURDUE)
+    def test_create_with_picked_location(self, client, test_trip):
+        res = create(client, test_trip, **PICKED)
         assert res.status_code == 201
         body = res.get_json()
         assert body["latitude"] == pytest.approx(40.4248)
         assert body["longitude"] == pytest.approx(-86.9109)
 
-    def test_create_without_coordinates(self, client, test_trip):
+    def test_create_without_location(self, client, test_trip):
         res = create(client, test_trip)
         assert res.status_code == 201
-        assert res.get_json()["latitude"] is None
-        assert res.get_json()["longitude"] is None
+        body = res.get_json()
+        assert body["location"] is None
+        assert body["latitude"] is None
+        assert body["longitude"] is None
+
+    def test_create_text_without_coordinates_rejected(self, client, test_trip):
+        res = create(client, test_trip, location="Purdue Memorial Union")
+        assert res.status_code == 400
 
     @pytest.mark.parametrize(
         "coords",
@@ -41,13 +48,14 @@ class TestCreateCoordinates:
         ],
     )
     def test_create_invalid_coordinates(self, client, test_trip, coords):
-        assert create(client, test_trip, **coords).status_code == 400
+        res = create(client, test_trip, location="Purdue Memorial Union", **coords)
+        assert res.status_code == 400
 
 
 class TestUpdateCoordinates:
     @pytest.fixture()
     def pinned(self, client, test_trip):
-        res = create(client, test_trip, **PURDUE)
+        res = create(client, test_trip, **PICKED)
         assert res.status_code == 201
         return res.get_json()
 
@@ -56,13 +64,13 @@ class TestUpdateCoordinates:
         assert res.status_code == 200
         assert res.get_json()["latitude"] == pytest.approx(PURDUE["latitude"])
 
-    def test_location_change_without_coordinates_clears_pin(
-        self, client, test_trip, pinned
-    ):
+    def test_location_text_only_rejected(self, client, test_trip, pinned):
         res = patch(client, test_trip, pinned["id"], {"location": "Somewhere else"})
-        assert res.status_code == 200
-        assert res.get_json()["latitude"] is None
-        assert res.get_json()["longitude"] is None
+        assert res.status_code == 400
+        after = client.get(f"/api/trips/{test_trip}/activities").get_json()
+        a = next(a for a in after["activities"] if a["id"] == pinned["id"])
+        assert a["location"] == "Purdue Memorial Union"
+        assert a["latitude"] == pytest.approx(PURDUE["latitude"])
 
     def test_location_change_with_coordinates_moves_pin(
         self, client, test_trip, pinned
@@ -80,15 +88,27 @@ class TestUpdateCoordinates:
         assert res.status_code == 200
         assert res.get_json()["latitude"] == pytest.approx(40.4193)
 
-    def test_explicit_null_coordinates_remove_pin(self, client, test_trip, pinned):
+    def test_removing_pin_but_keeping_text_rejected(self, client, test_trip, pinned):
         res = patch(
             client, test_trip, pinned["id"], {"latitude": None, "longitude": None}
         )
+        assert res.status_code == 400
+
+    def test_clearing_location_removes_pin(self, client, test_trip, pinned):
+        res = patch(
+            client,
+            test_trip,
+            pinned["id"],
+            {"location": "", "latitude": None, "longitude": None},
+        )
         assert res.status_code == 200
-        assert res.get_json()["latitude"] is None
+        body = res.get_json()
+        assert body["location"] is None
+        assert body["latitude"] is None
 
     def test_same_location_text_keeps_pin(self, client, test_trip, pinned):
         res = patch(client, test_trip, pinned["id"], {"location": pinned["location"]})
+        assert res.status_code == 200
         assert res.get_json()["latitude"] == pytest.approx(PURDUE["latitude"])
 
     def test_deleted_activity_not_returned(self, client, test_trip, pinned):

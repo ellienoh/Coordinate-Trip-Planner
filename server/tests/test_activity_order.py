@@ -15,7 +15,7 @@ OTHER_DAY = "2027-01-04"
 def create(client, trip_id, title, day=DAY, **times):
     res = client.post(
         f"/api/trips/{trip_id}/activities",
-        json={"title": title, "date": day, "location": "Somewhere", **times},
+        json={"title": title, "date": day, **times},
     )
     assert res.status_code == 201, res.get_json()
     return res.get_json()
@@ -204,7 +204,6 @@ class TestConflictsWithOptionalTimes:
             json={
                 "title": "second",
                 "date": DAY,
-                "location": "x",
                 "start_time": "09:30",
                 "end_time": "10:30",
             },
