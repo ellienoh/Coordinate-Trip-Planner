@@ -189,6 +189,7 @@ export function OrgTripsPage() {
                             {trip.can_manage && !trip.is_archived && <button className={styles.edit_button} onClick={() => begin_edit(trip)}>Edit</button>}
                             {trip.can_manage && !trip.is_archived && <button className={styles.archive_button} onClick={() => archive_trip(trip)}>Archive</button>}
                             {trip.can_manage && !trip.is_archived && <button className={styles.delete_button} onClick={() => delete_trip(trip)}>Delete</button>}
+                            {trip.can_manage && trip.is_archived && <button className={styles.restore_button} onClick={() => archive_trip(trip)}>Unarchive</button>}
                         </div>
                     </div>
                 </article>

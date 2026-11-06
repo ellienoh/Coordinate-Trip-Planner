@@ -1281,7 +1281,7 @@ code {
   flex-direction: column;
   gap: 8px;
   padding: 12px 16px;
-  background: var(--text);
+  background: #2a2a2a;
   color: var(--bg);
   border-radius: 6px;
   width: 100%;
@@ -1420,12 +1420,6 @@ code {
   flex-direction: column;
 }
 
-.member-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .member-role {
   display: inline-flex;
   align-items: center;
@@ -1442,13 +1436,6 @@ code {
 .organizer {
   background: var(--border);
   border: 2px solid var(--text-muted);
-}
-
-.member-username {
-  font-size: 28px;
-  font-weight: 500;
-  color: var(--text);
-  margin: 0;
 }
 
 .member-role > h5 {

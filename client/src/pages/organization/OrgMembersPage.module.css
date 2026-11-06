@@ -1,0 +1,84 @@
+.invite_form {
+    display: flex;
+    align-items: center;
+    margin-bottom: 20px;
+    gap: 10px;
+}
+
+.pending_invitations {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.divider {
+    border: 2px solid var(--text-muted);
+    margin: 20px 0;
+}
+
+.member_info {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 15px;
+}
+
+.member_header {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+}
+
+.member_display_name {
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--text);
+  margin: 0;
+}
+
+.member_username {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--text);
+  margin: 0;
+}
+
+.member_buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.remove_button, .promote_button, .demote_button, .transfer_button, .cancel_button, .invite_button,
+.join-request-accept, .join-request-reject {
+    border: none;
+    border-radius: 5px;
+    font-size: 16px;
+    padding: 10px 20px;
+}
+
+.invite_button, .transfer_button, .join_request_accept {
+    background-color: var(--brand);
+    color: var(--bg);
+}
+
+.invite_button {
+    padding: 5px 15px;
+}
+
+.cancel_button, .remove_button, .join-request-reject {
+    background-color: var(--danger);
+    color: var(--bg);
+    padding: 5px 15px;
+}
+
+.promote_button, .demote_button {
+    background-color: var(--text);
+    color: var(--bg);
+}
+
+.remove_button:hover, .promote_button:hover, .demote_button:hover, .transfer_button:hover, .cancel_button:hover, .invite_button:hover {
+    opacity: 0.8;
+    cursor: pointer;
+}

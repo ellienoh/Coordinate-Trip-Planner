@@ -2,10 +2,14 @@ import { useState, useEffect } from "react";
 import { API_BASE } from "@/config";
 import { useNavigate } from "react-router";
 import ConfirmTransferOwnerModal from "@/components/ConfirmTransferOwnerModal";
+import styles from "./OrgMembersPage.module.css";
+import Avatar from "@/components/Avatar";
 
 type Org_Member = {
     id: number;
     username: string;
+    display_name: string;
+    profile_picture_url?: string | null;
     role: string;
 };
 
@@ -121,7 +125,7 @@ export default function OrgMembersPage() {
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not send invitation.');
-            set_invitations(prevInvitations => [...prevInvitations, { id: data.id, username: data.username, role: 'member' }]);
+            set_invitations(prevInvitations => [...prevInvitations, { id: data.id, username: data.username, display_name: data.display_name, profile_picture_url: data.profile_picture_url, role: 'member' }]);
             set_invite_username("");
         } catch (error) {
             set_action_error(error instanceof Error ? error.message : 'Could not send invitation.');
@@ -169,57 +173,84 @@ export default function OrgMembersPage() {
             {loading && <p>Loading members...</p>}
             {error && <p>{error}</p>}
             {!loading && !error && (
-                <div className="members-list">
+                <div className="member-list">
                     {can_manage && (
-                        <div className="invite-section">
-                            <form onSubmit={handleInvite}>
-                                <input
-                                    type="text"
-                                    placeholder="Username to invite"
-                                    value={invite_username}
-                                    onChange={(e) => set_invite_username(e.target.value)}
-                                />
-                                <button type="submit">Invite</button>
-                            </form>
-                            {invitations.length > 0 && <h4>Pending invitations</h4>}
-                            {invitations.map((invitation) => (
-                                <div className="invitation-div" key={invitation.id}>
-                                    <span>{invitation.username}</span>
-                                    <button onClick={() => { handleCancelInvite(invitation.id); }}>
-                                        Cancel
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
+                        <>
+                        <form className={styles.invite_form} onSubmit={handleInvite}>
+                            <input
+                                type="text"
+                                placeholder="Username to invite"
+                                value={invite_username}
+                                onChange={(e) => set_invite_username(e.target.value)}
+                            />
+                            <button className={styles.invite_button} type="submit">Invite</button>
+                        </form>
+                        {invitations.length > 0 &&
+                            <div className={styles.pending_invitations}>
+                                <h4>Pending Invitations</h4>
+                                {invitations.map((invitation) => (
+                                    <div className="invitation-div" key={invitation.id}>
+                                        <div className={styles.member_info}>
+                                            <Avatar name={invitation.display_name} size={75} src={invitation.profile_picture_url} />
+                                            <div className={styles.member_details}>
+                                                <div className={styles.member_header}>
+                                                    <h5 className={styles.member_display_name}>{invitation.display_name}</h5>
+                                                </div>
+                                                <p className={styles.member_username}>@{invitation.username}</p>
+                                            </div>
+                                            <button className={styles.cancel_button} onClick={() => { handleCancelInvite(invitation.id); }}>
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                                <hr className={styles.divider} />
+                            </div>
+                        }
+                        </>
                     )}
                     {action_error && <p className="action-error">{action_error}</p>}
                     {owner && 
                         <div className="owner-div">
-                            <div className="member-info">
-                                <h4 className="member-username">{owner.username}</h4>
-                                <div className="member-role owner">
-                                    <h5>Owner</h5>
+                            <div className={styles.member_info}>
+                                <Avatar name={owner.display_name} size={75} src={owner.profile_picture_url} />
+                                <div className={styles.member_details}>
+                                    <div className={styles.member_header}>
+                                        <h5 className={styles.member_display_name}>{owner.display_name}</h5>
+                                        <div className="member-role owner">
+                                            <h5>Owner</h5>
+                                        </div>
+                                    </div>
+                                    <p className={styles.member_username}>@{owner.username}</p>
                                 </div>
                             </div>
                         </div>}
                     {organizers.map((member) => (
                         <div className="organizer-div" key={member.id}>
-                            <div className="member-info">
-                                <h4 className="member-username">{member.username}</h4>
-                                <div className="member-role organizer">
-                                    <h5>Organizer</h5>
+                            <div className={styles.member_info}>
+                                <div className={styles.member_header}>
+                                    <Avatar name={member.username} size={75} src={member.profile_picture_url} />
+                                    <div className={styles.member_details}>
+                                        <div className={styles.member_header}>
+                                            <h5 className={styles.member_display_name}>{member.display_name}</h5>
+                                            <div className="member-role organizer">
+                                                <h5>Organizer</h5>
+                                            </div>
+                                        </div>
+                                        <p className={styles.member_username}>@{member.username}</p>
+                                    </div>
                                 </div>
                             </div>
-                            <div className="member-buttons">
+                            <div className={styles.member_buttons}>
                                 { my_id === owner?.id && (
                                     <>
-                                        <button className="demote-button" onClick={() => { handleDemoteToMember(member.id); }}>
+                                        <button className={styles.demote_button} onClick={() => { handleDemoteToMember(member.id); }}>
                                             Demote
                                         </button>
-                                        <button className="transfer-button" onClick={() => { set_will_transfer(true); set_user_to_transfer(member); }}>
+                                        <button className={styles.transfer_button} onClick={() => { set_will_transfer(true); set_user_to_transfer(member); }}>
                                             Transfer Ownership
                                         </button>
-                                        <button className="remove-button" onClick={() => { handleRemoveMember(member.id); }}>
+                                        <button className={styles.remove_button} onClick={() => { handleRemoveMember(member.id); }}>
                                             Remove
                                         </button>
                                     </>
@@ -230,17 +261,25 @@ export default function OrgMembersPage() {
                     ))}
                     {members.map((member) => (
                         <div className="member-div" key={member.id}>
-                            <div className="member-info">
-                                <h4 className="member-username">{member.username}</h4>
-                            </div>
-                            <div className="member-buttons">
+                            <div className={styles.member_info}>
+                                <div className={styles.member_header}>
+                                    <Avatar name={member.username} size={75} src={member.profile_picture_url} />
+                                    <div className={styles.member_details}>
+                                        <div className={styles.member_header}>
+                                            <h5 className={styles.member_display_name}>{member.display_name}</h5>
+                                        </div>
+                                        <p className={styles.member_username}>@{member.username}</p>
+                                    </div>
+                                </div>
+                            </div>                                    
+                            <div className={styles.member_buttons}>
                                 { my_id === owner?.id && (
-                                    <button className="promote-button" onClick={() => { handlePromoteToOrganizer(member.id); }}>
+                                    <button className={styles.promote_button} onClick={() => { handlePromoteToOrganizer(member.id); }}>
                                         Promote
                                     </button>
                                 )}
                                 { can_manage && (
-                                    <button className="remove-button" onClick={() => { handleRemoveMember(member.id); }}>
+                                    <button className={styles.remove_button} onClick={() => { handleRemoveMember(member.id); }}>
                                         Remove
                                     </button>
                                 )}

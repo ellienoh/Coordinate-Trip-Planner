@@ -1,10 +1,14 @@
 import { useState, useEffect } from "react";
 import { API_BASE } from "@/config";
 import { useNavigate } from "react-router";
+import styles from "./OrgMembersPage.module.css";
+import Avatar from "@/components/Avatar";
 
 type Join_Request = {
     id: number;
     username: string;
+    display_name: string;
+    profile_picture_url: string | null;
 };
 
 export default function OrgInvitesPage() {
@@ -76,16 +80,22 @@ export default function OrgInvitesPage() {
             {error && <p>{error}</p>}
             {!loading && !error && (
                 <div className="join-requests-list">
+                    {member_limit === member_count && <p className="join-request-limit">Reached member limit, can't accept more members!</p>}
                     {join_requests.length > 0 ? (
                         join_requests.map((request) => (
                             <div className="join-request-div" key={request.id}>
-                                <div className="join-request-info">
-                                    <h4 className="join-request-username">{request.username}</h4>
-                                    {member_limit === member_count && <p className="join-request-limit">Reached member limit, can't accept more members!</p>}
+                                <div className={styles.member_info}>
+                                    <Avatar name={request.display_name} size={75} src={request.profile_picture_url} />
+                                    <div className={styles.member_details}>
+                                        <div className={styles.member_header}>
+                                            <h5 className={styles.member_display_name}>{request.display_name}</h5>
+                                        </div>
+                                        <p className={styles.member_username}>@{request.username}</p>
+                                    </div>
                                     {member_limit !== null && member_count !== null && member_count < member_limit && (
-                                        <button className="join-request-accept" onClick={() => handleAcceptJoinRequest(request.id)}>Accept</button>
+                                        <button className={styles.join_request_accept} onClick={() => handleAcceptJoinRequest(request.id)}>Accept</button>
                                     )}
-                                    <button className="join-request-reject" onClick={() => handleRejectJoinRequest(request.id)}>Reject</button>
+                                    <button className={styles.join_request_reject} onClick={() => handleRejectJoinRequest(request.id)}>Reject</button>
                                 </div>
                             </div>
                         ))

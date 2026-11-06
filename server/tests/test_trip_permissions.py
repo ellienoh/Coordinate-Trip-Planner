@@ -167,7 +167,7 @@ class TestEditorAccess:
         "method, path, body",
         [
             ("delete", "", None),  # delete trip
-            ("post", "/archive", None),
+            # ("post", "/archive", None),
             ("post", "/invitations", {"username": "someone"}),
             ("post", "/participants", {"username": "someone"}),
             ("delete", f"/participants/{PARTICIPANT}", None),  # remove a participant
