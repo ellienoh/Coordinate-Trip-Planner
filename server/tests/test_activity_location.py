@@ -1,6 +1,11 @@
 """Tests for activity coordinates and location search (Story #16)."""
 
+from datetime import date
+
 import pytest
+
+from extensions import db as _db
+from models import Activity
 
 DAY = "2027-01-03"
 PURDUE = {"latitude": 40.4248, "longitude": -86.9109}
@@ -138,3 +143,82 @@ class TestLocationSearch:
         res = client.get("/api/geocode/search?q=asdfgh")
         assert res.status_code == 200
         assert res.get_json()["results"] == []
+
+
+class TestLegacyActivityCompat:
+    """Backward-compat: activities created before coordinates were required.
+
+    These rows have location != NULL but latitude = NULL. Any PATCH — even a
+    title-only change — must succeed without touching the location or pin.
+    """
+
+    @pytest.fixture()
+    def legacy(self, app, test_trip):
+        """Insert a legacy activity directly (bypasses the API's new XOR rule)."""
+        with app.app_context():
+            a = Activity(
+                trip_id=test_trip,
+                title="Old Tour",
+                date=date(2027, 1, 3),
+                location="Old Trailhead",
+                latitude=None,
+                longitude=None,
+            )
+            _db.session.add(a)
+            _db.session.commit()
+            activity_id = a.id
+
+        yield {"id": activity_id, "trip_id": test_trip, "location": "Old Trailhead"}
+
+    def test_title_only_patch_succeeds(self, client, test_trip, legacy):
+        res = patch(client, test_trip, legacy["id"], {"title": "New Title"})
+        assert res.status_code == 200
+        assert res.get_json()["title"] == "New Title"
+
+    def test_title_only_patch_preserves_location_and_pin(
+        self, client, test_trip, legacy
+    ):
+        patch(client, test_trip, legacy["id"], {"title": "New Title"})
+        acts = client.get(f"/api/trips/{test_trip}/activities").get_json()["activities"]
+        a = next(x for x in acts if x["id"] == legacy["id"])
+        assert a["location"] == "Old Trailhead"
+        assert a["latitude"] is None
+
+    def test_sending_same_location_text_succeeds(self, client, test_trip, legacy):
+        # Frontend may echo back the existing location string; that must not fail.
+        res = patch(
+            client,
+            test_trip,
+            legacy["id"],
+            {"title": "New Title", "location": "Old Trailhead"},
+        )
+        assert res.status_code == 200
+        assert res.get_json()["location"] == "Old Trailhead"
+        assert res.get_json()["latitude"] is None
+
+    def test_changing_location_text_still_requires_coordinates(
+        self, client, test_trip, legacy
+    ):
+        res = patch(client, test_trip, legacy["id"], {"location": "New Place"})
+        assert res.status_code == 400
+
+    def test_upgrading_legacy_activity_with_new_pin(self, client, test_trip, legacy):
+        res = patch(
+            client,
+            test_trip,
+            legacy["id"],
+            {"location": "Purdue Memorial Union", **PURDUE},
+        )
+        assert res.status_code == 200
+        body = res.get_json()
+        assert body["location"] == "Purdue Memorial Union"
+        assert body["latitude"] == pytest.approx(PURDUE["latitude"])
+
+    def test_no_location_activity_can_be_edited(self, client, test_trip):
+        res = create(client, test_trip)
+        assert res.status_code == 201
+        activity_id = res.get_json()["id"]
+        res2 = patch(client, test_trip, activity_id, {"title": "Retitled"})
+        assert res2.status_code == 200
+        assert res2.get_json()["title"] == "Retitled"
+        assert res2.get_json()["location"] is None
