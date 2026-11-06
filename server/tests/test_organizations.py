@@ -686,24 +686,28 @@ class TestOrganizationTrips:
         response = client.post(f"/api/orgs/{test_organization}/trips/{trip_id}/archive")
         assert response.status_code == 200
 
-    # def test_archive_organization_trip_errors(self, client, test_organization):
-    #     """POST returns errors for invalid input or permissions."""
-    #     endpoint = f"/api/orgs/{test_organization}/trips/999999/archive"
-    #     assert client.post(endpoint).status_code == 404
+    def test_archive_organization_trip_toggle(
+        self, client, diff_client, test_organization
+    ):
+        """Organizer can archive and unarchive; non-organizer receives 403."""
+        trip_id = self.create_trip(client, test_organization).get_json()["id"]
 
-    #     trip_id = self.create_trip(client, test_organization).get_json()["id"]
-    #     assert (
-    #         client.post(
-    #             f"/api/orgs/{test_organization}/trips/{trip_id}/archive"
-    #         ).status_code
-    #         == 200
-    #     )
-    #     assert (
-    #         client.post(
-    #             f"/api/orgs/{test_organization}/trips/{trip_id}/archive"
-    #         ).status_code
-    #         == 403
-    #     )
+        archive_res = client.post(
+            f"/api/orgs/{test_organization}/trips/{trip_id}/archive"
+        )
+        assert archive_res.status_code == 200
+        assert archive_res.get_json()["is_archived"] is True
+
+        unarchive_res = client.post(
+            f"/api/orgs/{test_organization}/trips/{trip_id}/archive"
+        )
+        assert unarchive_res.status_code == 200
+        assert unarchive_res.get_json()["is_archived"] is False
+
+        non_organizer_res = diff_client.post(
+            f"/api/orgs/{test_organization}/trips/{trip_id}/archive"
+        )
+        assert non_organizer_res.status_code == 403
 
     def test_delete_organization_trip_errors_and_success(
         self, client, test_organization
