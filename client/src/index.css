@@ -1008,6 +1008,12 @@ code {
   gap: 8px;
 }
 
+.public-org-title-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 /* TODO: fix overflow */
 .org-title {
   overflow-wrap: break-word;
@@ -1030,7 +1036,28 @@ code {
   transition: opacity 0.15s;
 }
 
+.archive-button-owner {
+  background: var(--panel-bg);
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 20px;
+  height: 100%;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
 .delete-button {
+  background: var(--danger);
+  height: 100%;
+  color: var(--bg);
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.leave-trip-button {
   background: var(--danger);
   height: 100%;
   color: var(--bg);
@@ -1048,7 +1075,12 @@ code {
   opacity: 0.70;
 }
 
-.view-trip-details-button, .view-org-details-button, .archive-button, .delete-button {
+.leave-trip-button:hover {
+  opacity: 0.70;
+}
+
+.view-trip-details-button, .view-org-details-button, .archive-button, 
+.delete-button, .leave-trip-button {
   font: inherit;
   font-size: 15px;
   padding: 5px 20px;
@@ -1075,7 +1107,7 @@ code {
   margin-top: 20px;
 }
 
-.trip-item, .org-item {
+.trip-item {
   display: flex;
   flex-direction: row;
   gap: 32px;
@@ -1120,8 +1152,8 @@ code {
 }
 
 .trip-tag-completed {
-  color: #50C878;
-  border: 2px solid #50C878;
+  color: #3fb065;
+  border: 2px solid #3fb065;
 }
 
 .org-title-container, .trip-title-container {
@@ -1136,9 +1168,20 @@ code {
   gap: 5px;
 }
 
-.trip-item:hover, .org-item:hover {
+.org-item-actions {
+  display: flex;
+  flex-direction: row;
+  gap: 5px;
+}
+
+.trip-item:hover, .org-item-public:hover {
   transition: all 0.5s;
   transform: scale(1.075);
+}
+
+.org-item:hover, .org-item-owner:hover {
+  transition: all 0.5s;
+  transform: scale(1.03);
 }
 
 .trip-menu-controls, .org-menu-controls {
@@ -1216,6 +1259,57 @@ code {
   background: var(--bg);
   color: var(--text);
   box-sizing: border-box;
+}
+
+.org-item-public {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  width: 48.75%;
+  margin-top: 5px;
+  margin-left: 5px;
+  margin-right: 5px;
+  margin-bottom: 20px;
+  transition: all 0.3s;
+  background: var(--panel-bg);
+}
+
+.org-item-owner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 6px;
+  width: 100%;
+  margin-top: 5px;
+  margin-left: 5px;
+  margin-right: 5px;
+  margin-bottom: 20px;
+  transition: all 0.3s;
+}
+
+.org-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--panel-bg);
+  border-radius: 6px;
+  width: 100%;
+  margin-top: 5px;
+  margin-left: 5px;
+  margin-right: 5px;
+  margin-bottom: 20px;
+  transition: all 0.3s;
+}
+
+.org-about {
+  inline-size: 100%;
+  overflow-wrap: break-word;
 }
 
 /* Friends Page */

@@ -60,12 +60,12 @@ export default function OrgLayout() {
                             <button onClick={() => navigate(`/orgs/${org_id}/edit-org`)} className={styles.editButton}>Edit Details</button>
                         )}
                     </div>
-                    <p>{org_about}</p>
+                    <p className={styles.about}>{org_about}</p>
                 </div>
             )}
 			<nav className={styles.tabs}>
                 {/* TODO: add to organization details in future user stories */}
-                {/* <NavLink to="." end>Details</NavLink> */}
+                <NavLink to="." end>Details</NavLink>
                 <NavLink to="./trips" end>Trips</NavLink>
 				<NavLink to="./members" end>Members</NavLink>
                 {(is_owner || is_organizer) && is_request_to_join && is_public && <NavLink to="./join-requests" end>Join Requests</NavLink>}

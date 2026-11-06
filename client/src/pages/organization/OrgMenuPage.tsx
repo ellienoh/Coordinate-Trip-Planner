@@ -179,7 +179,7 @@ export default function OrgMenuPage() {
 
             <div className="org-list">
                 {owned_orgs.map((item) => (
-                    <div key={item.id} className="org-item">
+                    <div key={item.id} className="org-item-owner">
                         <div className="org-item-details">
                             <div className="org-title-container">
                                 <h3 className="org-title">{item.title}</h3>
@@ -191,7 +191,7 @@ export default function OrgMenuPage() {
                             <button className="view-org-details-button" onClick={() => {navigate(`/orgs/${item.id}`); }}>
                                 View More
                             </button>
-                            <button className="archive-button" onClick={() => {handleToggleArchiveOrg(item.id); }}>
+                            <button className="archive-button-owner" onClick={() => {handleToggleArchiveOrg(item.id); }}>
                                 {item.is_archived ? 'Unarchive' : 'Archive'}
                             </button>
                             <button className="delete-button" onClick={() => {set_pending_id(item.id); set_will_delete(true); }}>

@@ -168,20 +168,18 @@ export default function PublicOrgsPage() {
             )}
             <div className="org-list">
                 {public_orgs.map((item) => (
-                    <div key={item.id} className="org-item">
+                    <div key={item.id} className="org-item-public">
                         <div className="org-item-details">
-                            <div className="org-title-container">
-                                <h2 className="org-title">{item.title}</h2>
+                            <div className="public-org-title-container">
+                                <h5 className="org-title"><strong>{item.title}</strong></h5>
+                                <button 
+                                    className="view-org-details-button" 
+                                    onClick={() => {set_selected_org(item); set_show_org(true); }}
+                                >
+                                    View
+                                </button>
                             </div>
                             <p className="org-about">{item.about}</p>
-                        </div>
-                        <div className="org-item-actions">
-                            <button 
-                                className="view-org-details-button" 
-                                onClick={() => {set_selected_org(item); set_show_org(true); }}
-                            >
-                                View
-                            </button>
                         </div>
                     </div>
                 ))}
