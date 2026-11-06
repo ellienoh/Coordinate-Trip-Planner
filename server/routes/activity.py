@@ -71,23 +71,35 @@ def create_activity(trip_id):
     title = (_v if isinstance(_v, str) else "").strip()
     _v = data.get("date")
     date_str = (_v if isinstance(_v, str) else "").strip()
-    _v = data.get("location")
-    location = (_v if isinstance(_v, str) else "").strip()
     _v = data.get("note")
     note = (_v if isinstance(_v, str) else "").strip()
+    _v = data.get("location")
+    location = (
+        _v if isinstance(_v, str) else ""
+    ).strip() or None  # "" counts as no location
+    if location and len(location) > MAX_LOCATION_LENGTH:
+        return jsonify(
+            error=f"location must be at most {MAX_LOCATION_LENGTH} characters"
+        ), 400
+
+    try:
+        latitude, longitude = parse_coordinates(data)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+
+    if (location is None) != (latitude is None):
+        return jsonify(error="location must be picked from search results"), 400
 
     if not title:
         return jsonify(error="title is required"), 400
     if not date_str:
         return jsonify(error="date is required"), 400
-    if not location:
-        return jsonify(error="location is required"), 400
     if len(title) > MAX_TITLE_LENGTH:
         return (
             jsonify(error=f"title must be at most {MAX_TITLE_LENGTH} characters"),
             400,
         )
-    if len(location) > MAX_LOCATION_LENGTH:
+    if location and len(location) > MAX_LOCATION_LENGTH:
         return (
             jsonify(error=f"location must be at most {MAX_LOCATION_LENGTH} characters"),
             400,
@@ -232,16 +244,11 @@ def update_activity(trip_id, activity_id):
     location_changed = False
     if "location" in data:
         _v = data["location"]
-        location = (_v if isinstance(_v, str) else "").strip()
-        if not location:
-            return jsonify(error="location must not be empty"), 400
-        if len(location) > MAX_LOCATION_LENGTH:
-            return (
-                jsonify(
-                    error=f"location must be at most {MAX_LOCATION_LENGTH} characters"
-                ),
-                400,
-            )
+        location = (_v if isinstance(_v, str) else "").strip() or None
+        if location and len(location) > MAX_LOCATION_LENGTH:
+            return jsonify(
+                error=f"location must be at most {MAX_LOCATION_LENGTH} characters"
+            ), 400
         location_changed = location != activity.location
         activity.location = location
 
@@ -249,10 +256,15 @@ def update_activity(trip_id, activity_id):
         if "latitude" in data or "longitude" in data:
             activity.latitude, activity.longitude = parse_coordinates(data)
         elif location_changed:
-            # New location text without a picked place: drop the old, now-wrong pin
+            # New text without a picked place: old pin no longer matches
             activity.latitude, activity.longitude = None, None
     except ValueError as e:
+        db.session.rollback()
         return jsonify(error=str(e)), 400
+
+    if (activity.location is None) != (activity.latitude is None):
+        db.session.rollback()
+        return jsonify(error="location must be picked from search results"), 400
 
     if activity.start_time is not None and activity.end_time is not None:
         conflicts = find_trip_conflicts(

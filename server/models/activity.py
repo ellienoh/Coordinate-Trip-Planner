@@ -28,7 +28,7 @@ class Activity(db.Model):
     date = db.Column(db.Date, nullable=False)
     start_time = db.Column(db.Time, nullable=True)
     end_time = db.Column(db.Time, nullable=True)
-    location = db.Column(db.String(500), nullable=False)
+    location = db.Column(db.String(500), nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
