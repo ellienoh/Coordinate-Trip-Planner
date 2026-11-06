@@ -102,7 +102,7 @@ export default function TripMenuPage() {
 
     const current_date = new Date().toISOString().split('T')[0];
 
-    const render_trip = (item: Trip, can_manage: boolean, can_leave: boolean = false, group: typeof trip_groups[0]) => (
+    const render_trip = (item: Trip, can_manage: boolean, can_leave: boolean = false) => (
         <div key={item.id} className="trip-item">
             <div className="trip-item-details">
                 <div className="trip-title-container">
@@ -195,7 +195,7 @@ export default function TripMenuPage() {
                 <section key={group.title} className="trip-group">
                     <h2>{group.title}</h2>
                     <div className="trip-list">
-                        {group.trips.map(item => render_trip(item, group.can_manage, group.can_leave, group))}
+                        {group.trips.map(item => render_trip(item, group.can_manage, group.can_leave))}
                     </div>
                 </section>
             ))}
