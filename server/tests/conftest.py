@@ -110,6 +110,7 @@ from app import create_app  # noqa: E402
 from extensions import db as _db  # noqa: E402
 from models import (  # noqa: E402
     Activity,
+    Notification,
     Trip,
     TripAvailability,
     TripInvitation,
@@ -166,6 +167,7 @@ def _delete_test_user(app, username):
         _db.session.execute(
             delete(TripAvailability).where(TripAvailability.user_id == user.id)
         )
+        _db.session.execute(delete(Notification).where(Notification.user_id == user.id))
         _db.session.execute(
             delete(TripParticipant).where(TripParticipant.user_id == user.id)
         )
