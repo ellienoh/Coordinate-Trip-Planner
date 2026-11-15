@@ -277,6 +277,17 @@ def test_trip(client):
 
 
 @pytest.fixture()
+def test_notif(client):
+    """Create a notification as the logged-in user"""
+    res = client.post(
+        "/api/notifs",
+        json={"message": "Your request has been accepted"},
+    )
+    assert res.status_code == 201, res.get_json()
+    return res.get_json()["id"]
+
+
+@pytest.fixture()
 def test_user(client):
     """Return the authenticated test user's public data."""
     return client.get("/api/auth/me").get_json()
