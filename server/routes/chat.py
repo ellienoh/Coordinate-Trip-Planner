@@ -1,5 +1,6 @@
 import os
 
+import click
 from flask import Blueprint, g, jsonify
 from stream_chat import StreamChat
 
@@ -19,3 +20,13 @@ def chat_token():
     uid = str(user.id)
     chat.upsert_user({"id": uid, "name": user.display_name})
     return jsonify(api_key=STREAM_API_KEY, token=chat.create_token(uid)), 200
+
+
+@chat_bp.cli.command("setup-permissions")
+def setup_permissions():
+    """Restrict Stream so only the backend can create DMs or change members."""
+    remove = {"create-channel", "update-channel-members-owner"}
+    ct = chat.get_channel_type("messaging")
+    grants = [p for p in ct["grants"]["user"] if p not in remove]
+    chat.update_channel_type("messaging", grants={"user": grants})
+    click.echo("Stream messaging permissions updated.")
