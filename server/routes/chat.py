@@ -5,6 +5,9 @@ from flask import Blueprint, g, jsonify
 from stream_chat import StreamChat
 
 from auth_utils import login_required
+from extensions import db
+from models import User
+from utils.privacy import can_send_message
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
 
@@ -20,6 +23,25 @@ def chat_token():
     uid = str(user.id)
     chat.upsert_user({"id": uid, "name": user.display_name})
     return jsonify(api_key=STREAM_API_KEY, token=chat.create_token(uid)), 200
+
+
+@chat_bp.post("/dm/<int:user_id>")
+@login_required
+def start_dm(user_id):
+    """Get or create a direct conversation between the current user and another user."""
+    me = g.current_user
+    other = db.session.get(User, user_id)
+    if other is None:
+        return jsonify(error="User not found."), 404
+
+    allowed, reason = can_send_message(me, other)
+    if not allowed:
+        return jsonify(error=reason), 403
+
+    chat.upsert_user({"id": str(other.id), "name": other.display_name})
+    channel = chat.channel("messaging", data={"members": [str(me.id), str(other.id)]})
+    resp = channel.create(str(me.id))
+    return jsonify(channel_id=resp["channel"]["id"], cid=resp["channel"]["cid"]), 200
 
 
 @chat_bp.cli.command("setup-permissions")
