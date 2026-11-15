@@ -69,6 +69,7 @@ export default function NavigationBar() {
         <NavLink to="/public-orgs">Discover Organizations</NavLink>
         <NavLink to="/my-orgs">My Organizations</NavLink>
         <NavLink to="/invitations">Invitations</NavLink>
+        <NavLink to="/notifications">Notifications</NavLink>
         {is_admin && <NavLink to="/admin">Admin Dashboard</NavLink>}
         <NavLink to="/messages" aria-label="Messages" title="Messages">
           <MessageCircle size={22} />

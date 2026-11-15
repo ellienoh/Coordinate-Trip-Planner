@@ -19,6 +19,7 @@ import PublicOrgsPage from './pages/organization/PublicOrgsPage'
 import FriendsPage from './pages/social/FriendsPage'
 import ProfilePage from './pages/profile/ProfilePage'
 import Messages from "./pages/Messages";
+import NotifCenterPage from './pages/NotifCenterPage'
 
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/trip/itinerary/ItineraryPage'
@@ -39,7 +40,7 @@ import OrgLayout from './layouts/OrgLayout'
 import OrgDetailsPage from './pages/organization/OrgDetailsPage'
 import OrgMembersPage from './pages/organization/OrgMembersPage'
 import OrgInvitesPage from './pages/organization/OrgInvitesPage'
-import { OrgTripsPage } from './pages/organization/OrgTripsPage'
+import OrgTripsPage from './pages/organization/OrgTripsPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -61,6 +62,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="search" element={<UserSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
           <Route path="public-orgs" element={<PublicOrgsPage />} />
+          <Route path="notifications" element={<NotifCenterPage />} />
         </Route>
 
         <Route element={<AppLayout />}>
