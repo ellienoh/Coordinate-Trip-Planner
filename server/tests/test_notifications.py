@@ -68,31 +68,66 @@ class TestDeleteNotif:
         assert res.get_json()["error"] == "Permission denied"
 
 
-class TestToggleReadNotif:
-    def test_toggle_read_notif_success(self, client, test_notif):
+class TestReadNotif:
+    def test_read_notif_success(self, client, test_notif):
         """Return 200 and change the status of is_read"""
-        res = client.put(f"/api/notifs/{test_notif}/toggle_read")
+        res = client.put(f"/api/notifs/{test_notif}/read")
         assert res.status_code == 200
         data = res.get_json()
-        assert data["success"] is True
+        assert data["is_read"] is True
 
-    def test_toggle_read_notif_logged_out(self, logged_out_client, test_notif):
+    def test_read_notif_logged_out(self, logged_out_client, test_notif):
         """Return 401 if user not logged out"""
-        res = logged_out_client.put(f"/api/notifs/{test_notif}/toggle_read")
+        res = logged_out_client.put(f"/api/notifs/{test_notif}/read")
         assert res.status_code == 401
         assert res.get_json()["error"] == "Authentication required"
 
-    def test_toggle_read_notif_not_same_user(self, diff_client, test_notif):
+    def test_read_notif_not_same_user(self, diff_client, test_notif):
         """Return 403 if user does not own the notification"""
-        res = diff_client.put(f"/api/notifs/{test_notif}/toggle_read")
+        res = diff_client.put(f"/api/notifs/{test_notif}/read")
         assert res.status_code == 403
         assert res.get_json()["error"] == "Permission denied"
 
-    def test_toggle_read_notif_not_found(self, client):
+    def test_read_notif_not_found(self, client):
         """Return 404 if notification doesn't exist"""
-        res = client.put("/api/notifs/999999/toggle_read")
+        res = client.put("/api/notifs/999999/read")
         assert res.status_code == 404
         assert res.get_json()["error"] == "Notification not found"
+
+    def test_read_notif_already_read(self, client, test_notif):
+        """Return 400 if notication already read"""
+        res = client.put(f"/api/notifs/{test_notif}/read")
+        assert res.status_code == 200
+        res = client.put(f"/api/notifs/{test_notif}/read")
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "Already read"
+
+
+class TestGetNotif:
+    def test_get_notif_success(self, client, test_notif):
+        """Return 200 and the specified notification"""
+        res = client.get(f"/api/notifs/{test_notif}")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["id"] == test_notif
+
+    def test_get_notif_logged_out(self, logged_out_client, test_notif):
+        """Return 401 if logged out"""
+        res = logged_out_client.get(f"/api/notifs/{test_notif}")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+    def test_get_notif_not_found(self, client):
+        """Return 404 if notification doesn't exist"""
+        res = client.get("/api/notifs/999999")
+        assert res.status_code == 404
+        assert res.get_json()["error"] == "Notification not found"
+
+    def test_get_notif_not_same_user(self, diff_client, test_notif):
+        """Return 403 if user doesn't own the notification"""
+        res = diff_client.get(f"/api/notifs/{test_notif}")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Permission denied"
 
 
 class TestListMyNotifs:
@@ -119,3 +154,41 @@ class TestListMyNotifs:
         data = res.get_json()
         assert data["read"] == []
         assert data["not_read"] == []
+
+
+class TestDeleteAllMyNotifs:
+    def test_delete_all_my_notifs_success(self, client):
+        """Return 200 and successfully delete all notifications from user"""
+        res = client.delete("/api/notifs")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["success"] is True
+        res = client.get("/api/notifs")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["read"] == []
+        assert data["not_read"] == []
+
+    def test_delete_all_my_notifs_logged_out(self, logged_out_client):
+        """Return 401 if logged out"""
+        res = logged_out_client.delete("/api/notifs")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+
+
+class TestReadAllMyNotifs:
+    def test_read_all_my_notifs_success(self, client):
+        """Return 200 and all user's notifications are read"""
+        res = client.put("/api/notifs/read_all")
+        assert res.status_code == 200
+        assert res.get_json()["success"] is True
+        res = client.get("/api/notifs")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["not_read"] == []
+
+    def test_read_all_my_notifs_logged_out(self, logged_out_client):
+        """Return 401 if logged out"""
+        res = logged_out_client.put("/api/notifs/read_all")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"

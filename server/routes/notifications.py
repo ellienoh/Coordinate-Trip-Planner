@@ -3,11 +3,11 @@
 from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import and_, select
+from sqlalchemy import and_, select, update
 
 from auth_utils import login_required
 from extensions import db
-from models import Notification
+from models import Notification, User
 
 notifs_bp = Blueprint("notifs", __name__, url_prefix="/api/notifs")
 
@@ -67,10 +67,10 @@ def delete_notif(notif_id):
     return jsonify(success=True), 200
 
 
-@notifs_bp.put("/<int:notif_id>/toggle_read")
+@notifs_bp.put("/<int:notif_id>/read")
 @login_required
-def toggle_read_notif(notif_id):
-    """Delete a notification by id"""
+def read_notif(notif_id):
+    """Toggle is_read on a notification"""
     user_id = g.current_user.id
     notif = db.session.get(Notification, notif_id)
 
@@ -80,10 +80,29 @@ def toggle_read_notif(notif_id):
     if notif.user_id != user_id:
         return jsonify(error="Permission denied"), 403
 
-    notif.is_read = not notif.is_read
+    if notif.is_read:
+        return jsonify(error="Already read"), 400
+
+    notif.is_read = True
     db.session.commit()
 
-    return jsonify(success=True), 200
+    return jsonify(is_read=notif.is_read), 200
+
+
+@notifs_bp.get("<int:notif_id>")
+@login_required
+def get_notif(notif_id):
+    """Get a specified notification"""
+    user_id = g.current_user.id
+    notif = db.session.get(Notification, notif_id)
+
+    if not notif:
+        return jsonify(error="Notification not found"), 404
+
+    if notif.user_id != user_id:
+        return jsonify(error="Permission denied"), 403
+
+    return _serialize_notif(notif), 200
 
 
 @notifs_bp.get("")
@@ -103,3 +122,28 @@ def list_my_notifs():
         return [_serialize_notif(n) for n in rows]
 
     return jsonify(read=fetch(True), not_read=fetch(False)), 200
+
+
+@notifs_bp.delete("")
+@login_required
+def delete_all_my_notifs():
+    """Delete all of the user's notifications"""
+    user = db.session.get(User, g.current_user.id)
+    user.notifications.clear()
+    db.session.commit()
+    return jsonify(success=True), 200
+
+
+@notifs_bp.put("/read_all")
+@login_required
+def read_all_my_notifs():
+    """Read all of the user's notifcations"""
+    user_id = g.current_user.id
+    stmt = (
+        update(Notification)
+        .where(and_(Notification.user_id == user_id), Notification.is_read.is_(False))
+        .values(is_read=True)
+    )
+    db.session.execute(stmt)
+    db.session.commit()
+    return jsonify(success=True), 200
