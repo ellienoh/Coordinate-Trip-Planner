@@ -194,7 +194,6 @@ def update_trip(trip_id):
         destination = destination.strip() or None
     start_date_str = data.get("start_date", "").strip()
     end_date_str = data.get("end_date", "").strip()
-    budget = data.get("budget")
 
     if not title:
         return jsonify(error="title cannot be empty"), 400
@@ -202,8 +201,6 @@ def update_trip(trip_id):
         return jsonify(error="start_date cannot be empty"), 400
     if not end_date_str:
         return jsonify(error="end_date cannot be empty"), 400
-    if not budget:
-        budget = None
 
     trip.title = title
     if "destination" in data:
@@ -223,7 +220,10 @@ def update_trip(trip_id):
     if trip.start_date > trip.end_date:
         return jsonify(error="start_date cannot be after end_date"), 400
 
-    trip.budget = budget
+    if "budget" in data:
+        if g.current_user.id != trip.owner_id:
+            return jsonify(error="Only the trip owner can update the budget"), 403
+        trip.budget = data.get("budget") or None
 
     if "participants_can_edit" in data:
         if g.current_user.id != trip.owner_id:
