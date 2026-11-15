@@ -84,3 +84,48 @@ Prompt: Please fix My Trips so that when a user accepts a trip invitation, the t
 
 Date: 10-16-2026
 Prompt: Please update the Add Friend button so it takes the user to the Friends page with that username already filled in. Clicking it shouldn't send a request automatically; the user should still submit it from the Friends page, with all the current validation and request behavior unchanged. Run frontend build/lint and commit locally. Don't push or deploy until I approve.
+
+Date: 10-21-2026
+Prompt: Let's implement Story 2 Tasks 1 and 2. Add a Forgot Password link to the login page and create pages for requesting a password reset and entering a new password. Match the existing authentication styling, include appropriate validation and navigation, and add relevant tests. Don't commit or push yet.
+
+Date: 10-21-2026
+Prompt: Now implement Story 2 Task 3. Add the backend functionality to generate secure, expiring password reset links and send them to users through email. Connect the forgot-password page to the backend, handle invalid requests and email failures safely, and add tests. Don't commit or push.
+
+Date: 10-21-2026
+Prompt: Let's finish Story 2 Tasks 4 and 5. Implement the password reset endpoint and connect it to the frontend so users can securely update their passwords through the emailed link. Make sure expired or previously used links are rejected, add any missing tests, and run the relevant checks. Don't commit or push.
+
+Date: 10-22-2026
+Prompt: Let's implement Story 8 Tasks 1, 2, and 4. Add functionality for invited users to view trip details before accepting an invitation and suggest changes to the itinerary. Store suggestions in the database, create the necessary backend endpoints, and add the frontend interface. Make sure invited users cannot directly modify the trip and add appropriate tests. Don't commit or push.
+
+Date: 10-22-2026
+Prompt: Continue Story 8 Task 3. Add a notification badge on the trip details page showing the number of pending suggestions. Allow trip owners to view the suggestions and their details while keeping them hidden from other participants. Run the relevant tests and checks. Don't commit or push.
+
+Date: 10-22-2026
+Prompt: Fix two bugs found while testing Story 8. Invited users are incorrectly seeing a login error when trying to view a trip, and the invitation banner and Suggest Change button disappear when switching tabs. Fix the permission handling and make sure invitation controls remain visible when navigating between tabs or opening the trip directly. Add regression tests and run the relevant checks.
+
+Date: 10-22-2026
+Prompt: Let's implement Story 9 Task 2. Add database support and backend endpoints for participants to submit and manage their availability for a trip, including preferred date ranges. Make sure users can only modify their own availability. Also update the participants section to display the trip owner first with an Owner label. Add tests and run the relevant checks. Don't commit or push.
+
+Date: 10-22-2026
+Prompt: Continue Story 9 Tasks 1 and 3. Create an Availability tab where trip owners and participants can add, edit, and remove available date ranges. Display everyone's availability, highlight overlapping dates and preferred ranges, and connect the page to the backend. Add appropriate validation and run the tests and frontend checks. Don't commit or push.
+
+Date: 11-02-2026
+Prompt: Fix the login page so entering an incorrect password displays an appropriate invalid credentials message instead of a generic error. Check how the frontend handles authentication responses, preserve normal login functionality, and add regression tests for successful and unsuccessful logins.
+
+Date: 11-02-2026
+Prompt: Let's implement Story 4 and Story 37 Tasks 1 and 2. Add a friends list visibility setting with Everyone, Friends, and Nobody options. Store the setting in the database, update the profile API, and add a dropdown to the existing privacy settings page. Include tests for updating and saving the setting. Don't commit or push.
+
+Date: 11-02-2026
+Prompt: Continue Story 4 and Story 37 Task 3. Add backend endpoints for viewing another user's wishlist, past trips, and friends list. Enforce the existing profile privacy setting and the new friends list visibility preference, allowing users to access only information they have permission to see. Add tests for different privacy settings and user relationships.
+
+Date: 11-02-2026
+Prompt: Continue Story 4 and Story 37 Task 4. Add Wishlist, Past Trips, and Friends List sections to user profiles, using the new backend endpoints and displaying appropriate messages when information is private or unavailable. Also add an Add Friend button that opens the friends page with the selected username already entered. Run the relevant tests and frontend checks.
+
+Date: 11-02-2026
+Prompt: Let's implement Story 48, Bug Reporting. Create a database model and backend endpoints for users to submit bug reports, with access restricted to authorized developers when viewing submitted reports. Add a bug reporting page with a description field, character counter, and submission confirmation, along with a navigation link. Include validation, permissions, and tests. Don't commit or push.
+
+Date: 11-04-2026
+Prompt: Fix a permissions bug found in Story 20's pull request where owners cannot unarchive or delete their archived personal trips. Preserve the intended restrictions for organization trips while restoring the correct permissions for personal trip owners. Add regression tests and run the backend test suite.
+
+Date: 11-04-2026
+Prompt: Fix the authentication issue on the organization pages where logged-in users are incorrectly asked to log in again. Update the affected frontend requests to include authentication credentials, check other organization pages for the same issue, and run the frontend checks. Don't modify unrelated backend code.
