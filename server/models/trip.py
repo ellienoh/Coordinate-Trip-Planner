@@ -38,3 +38,6 @@ class Trip(db.Model):
     organization_shared_with = db.relationship(
         "Organization", back_populates="trips_shared"
     )
+    expenses = db.relationship(
+        "TripExpense", back_populates="trip", cascade="all, delete-orphan"
+    )

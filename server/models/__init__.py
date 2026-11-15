@@ -2,6 +2,7 @@
 
 from models.activity import Activity
 from models.bug_report import BugReport
+from models.expense import TripExpense
 from models.friend_request import FriendRequest
 from models.notification import Notification
 from models.organization import Organization
@@ -28,6 +29,7 @@ __all__ = [
     "ProfilePicture",
     "Trip",
     "TripAvailability",
+    "TripExpense",
     "TripInvitation",
     "TripParticipant",
     "TripSuggestion",
