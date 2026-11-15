@@ -8,6 +8,7 @@ from sqlalchemy import select
 from auth_utils import login_required
 from extensions import db
 from models import Trip, TripExpense
+from utils.notifications import notify_over_budget
 from utils.permissions import (
     can_edit_trip,
     is_org_member,
@@ -79,7 +80,7 @@ def _parse_amount(raw):
         value = Decimal(str(raw))
         if not value.is_finite():
             raise InvalidOperation
-    except InvalidOperation, ValueError, TypeError:
+    except (InvalidOperation, ValueError, TypeError):  # fmt: skip
         return None, (jsonify(error="amount must be a valid number"), 400)
     if value <= 0:
         return None, (jsonify(error="amount must be a positive number"), 400)
@@ -147,6 +148,8 @@ def create_expense(trip_id):
     if err:
         return err
 
+    was_over = _build_summary(_fetch_expenses(trip_id), trip)["is_over_budget"]
+
     expense = TripExpense(
         trip_id=trip_id,
         created_by=g.current_user.id,
@@ -158,10 +161,10 @@ def create_expense(trip_id):
     db.session.commit()
 
     expenses = _fetch_expenses(trip_id)
-    return jsonify(
-        expense=_expense_to_dict(expense),
-        **_build_summary(expenses, trip),
-    ), 201
+    summary = _build_summary(expenses, trip)
+    if not was_over and summary["is_over_budget"]:
+        notify_over_budget(trip_id, g.current_user.id)
+    return jsonify(expense=_expense_to_dict(expense), **summary), 201
 
 
 @expenses_bp.patch("/expenses/<int:expense_id>")
@@ -177,6 +180,8 @@ def update_expense(trip_id, expense_id):
     expense = db.session.get(TripExpense, expense_id)
     if expense is None or expense.trip_id != trip_id:
         return jsonify(error="Expense not found"), 404
+
+    was_over = _build_summary(_fetch_expenses(trip_id), trip)["is_over_budget"]
 
     data = request.get_json(silent=True) or {}
 
@@ -201,10 +206,10 @@ def update_expense(trip_id, expense_id):
     db.session.commit()
 
     expenses = _fetch_expenses(trip_id)
-    return jsonify(
-        expense=_expense_to_dict(expense),
-        **_build_summary(expenses, trip),
-    ), 200
+    summary = _build_summary(expenses, trip)
+    if not was_over and summary["is_over_budget"]:
+        notify_over_budget(trip_id, g.current_user.id)
+    return jsonify(expense=_expense_to_dict(expense), **summary), 200
 
 
 @expenses_bp.delete("/expenses/<int:expense_id>")

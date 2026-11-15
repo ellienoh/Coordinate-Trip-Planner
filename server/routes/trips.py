@@ -1,9 +1,10 @@
 """Trip, invitation, and participant routes."""
 
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from auth_utils import login_required
@@ -11,11 +12,13 @@ from extensions import db
 from models import (
     Trip,
     TripAvailability,
+    TripExpense,
     TripInvitation,
     TripParticipant,
     TripSuggestion,
     User,
 )
+from utils.notifications import notify_over_budget
 from utils.permissions import (
     can_edit_trip,
     can_manage_trip,
@@ -220,10 +223,22 @@ def update_trip(trip_id):
     if trip.start_date > trip.end_date:
         return jsonify(error="start_date cannot be after end_date"), 400
 
+    _notify_over_budget = False
     if "budget" in data:
         if g.current_user.id != trip.owner_id:
             return jsonify(error="Only the trip owner can update the budget"), 403
-        trip.budget = data.get("budget") or None
+        new_budget = data.get("budget") or None
+        if new_budget is not None:
+            exp_sum = db.session.execute(
+                select(func.sum(TripExpense.amount)).where(
+                    TripExpense.trip_id == trip_id
+                )
+            ).scalar()
+            total = Decimal(str(exp_sum)) if exp_sum else Decimal("0")
+            old_b = Decimal(str(trip.budget)) if trip.budget is not None else None
+            was_over = old_b is not None and total > old_b
+            _notify_over_budget = not was_over and total > Decimal(str(new_budget))
+        trip.budget = new_budget
 
     if "participants_can_edit" in data:
         if g.current_user.id != trip.owner_id:
@@ -233,6 +248,9 @@ def update_trip(trip_id):
         trip.participants_can_edit = bool(data["participants_can_edit"])
 
     db.session.commit()
+
+    if _notify_over_budget:
+        notify_over_budget(trip.id, g.current_user.id)
 
     return (
         jsonify(

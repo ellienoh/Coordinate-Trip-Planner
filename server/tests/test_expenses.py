@@ -1,5 +1,7 @@
 """Tests for trip expense endpoints (Story #11, Task 2)."""
 
+from unittest.mock import patch
+
 import pytest
 
 from tests.conftest import _delete_test_user, _signup_test_user
@@ -730,3 +732,216 @@ class TestBudgetOwnerOnly:
             },
         )
         assert res.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Over-budget threshold: strict > check and state transitions
+# ---------------------------------------------------------------------------
+
+
+class TestOverBudgetThreshold:
+    """is_over_budget uses strict >; transitions are reflected immediately."""
+
+    def test_exactly_at_budget_is_not_over(self, client, budgeted_trip):
+        """Total equal to the budget is NOT over-budget (threshold is strictly >)."""
+        res = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1000.00"},
+        )
+        assert res.status_code == 201
+        assert res.get_json()["is_over_budget"] is False
+
+    def test_one_cent_over_is_over_budget(self, client, budgeted_trip):
+        """Total exceeding budget by $0.01 sets is_over_budget."""
+        res = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1000.01"},
+        )
+        assert res.status_code == 201
+        assert res.get_json()["is_over_budget"] is True
+
+    def test_edit_increase_tips_balance(self, client, budgeted_trip):
+        """Increasing an amount to exceed the budget sets is_over_budget in response."""
+        exp = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "900.00"},
+        ).get_json()["expense"]
+        res = client.patch(
+            f"/api/trips/{budgeted_trip}/expenses/{exp['id']}",
+            json={"amount": "1100.00"},
+        )
+        assert res.status_code == 200
+        assert res.get_json()["is_over_budget"] is True
+
+    def test_edit_decrease_brings_back_under(self, client, budgeted_trip):
+        """Decreasing an over-budget expense below the budget clears is_over_budget."""
+        exp = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1200.00"},
+        ).get_json()["expense"]
+        res = client.patch(
+            f"/api/trips/{budgeted_trip}/expenses/{exp['id']}",
+            json={"amount": "800.00"},
+        )
+        assert res.status_code == 200
+        assert res.get_json()["is_over_budget"] is False
+
+    def test_delete_brings_back_under(self, client, budgeted_trip):
+        """Deleting the over-budget expense clears is_over_budget in delete response."""
+        exp = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1200.00"},
+        ).get_json()["expense"]
+        res = client.delete(f"/api/trips/{budgeted_trip}/expenses/{exp['id']}")
+        assert res.status_code == 200
+        assert res.get_json()["is_over_budget"] is False
+
+    def test_budget_lowered_below_total_triggers_over(self, client, budgeted_trip):
+        """Lowering budget below the existing total reflects is_over_budget on GET."""
+        client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "600.00"},
+        )
+        client.post(
+            f"/api/trips/{budgeted_trip}",
+            json={
+                "title": "S11 Budgeted Trip",
+                "start_date": "2027-03-01",
+                "end_date": "2027-03-10",
+                "budget": "500.00",
+            },
+        )
+        res = client.get(f"/api/trips/{budgeted_trip}/expenses")
+        data = res.get_json()
+        assert data["is_over_budget"] is True
+        assert data["remaining"] == "-100.00"
+
+    def test_budget_raised_above_total_clears_over(self, client, budgeted_trip):
+        """Raising budget above total clears is_over_budget on GET."""
+        client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1200.00"},
+        )
+        client.post(
+            f"/api/trips/{budgeted_trip}",
+            json={
+                "title": "S11 Budgeted Trip",
+                "start_date": "2027-03-01",
+                "end_date": "2027-03-10",
+                "budget": "2000.00",
+            },
+        )
+        res = client.get(f"/api/trips/{budgeted_trip}/expenses")
+        assert res.get_json()["is_over_budget"] is False
+
+
+# ---------------------------------------------------------------------------
+# Over-budget notification stub: called only on False → True transitions
+# ---------------------------------------------------------------------------
+
+
+class TestOverBudgetNotificationStub:
+    """notify_over_budget stub is called only on False→True transitions."""
+
+    def test_called_once_on_create_that_tips_balance(self, client, budgeted_trip):
+        """Creating an expense that pushes total over budget triggers notification."""
+        with patch("routes.expenses.notify_over_budget") as mock_fn:
+            client.post(
+                f"/api/trips/{budgeted_trip}/expenses",
+                json={"name": "X", "category": "Y", "amount": "1001.00"},
+            )
+            mock_fn.assert_called_once()
+            assert mock_fn.call_args[0][0] == budgeted_trip
+
+    def test_not_called_when_create_stays_under_budget(self, client, budgeted_trip):
+        """Creating an expense that stays under budget does not trigger notification."""
+        with patch("routes.expenses.notify_over_budget") as mock_fn:
+            client.post(
+                f"/api/trips/{budgeted_trip}/expenses",
+                json={"name": "X", "category": "Y", "amount": "999.99"},
+            )
+            mock_fn.assert_not_called()
+
+    def test_not_called_when_already_over_budget(self, client, budgeted_trip):
+        """Second expense added while already over budget does not re-notify."""
+        client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1001.00"},
+        )
+        with patch("routes.expenses.notify_over_budget") as mock_fn:
+            client.post(
+                f"/api/trips/{budgeted_trip}/expenses",
+                json={"name": "Y", "category": "Y", "amount": "100.00"},
+            )
+            mock_fn.assert_not_called()
+
+    def test_called_once_on_edit_that_tips_balance(self, client, budgeted_trip):
+        """Editing expense amount to push total over budget triggers notification."""
+        exp = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "900.00"},
+        ).get_json()["expense"]
+        with patch("routes.expenses.notify_over_budget") as mock_fn:
+            client.patch(
+                f"/api/trips/{budgeted_trip}/expenses/{exp['id']}",
+                json={"amount": "1100.00"},
+            )
+            mock_fn.assert_called_once()
+
+    def test_not_called_on_edit_that_stays_under_budget(self, client, budgeted_trip):
+        """Editing an expense that stays under budget does not trigger notification."""
+        exp = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "900.00"},
+        ).get_json()["expense"]
+        with patch("routes.expenses.notify_over_budget") as mock_fn:
+            client.patch(
+                f"/api/trips/{budgeted_trip}/expenses/{exp['id']}",
+                json={"amount": "950.00"},
+            )
+            mock_fn.assert_not_called()
+
+    def test_called_when_budget_lowered_below_total(self, client, budgeted_trip):
+        """Lowering the budget below the existing total triggers notification."""
+        client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "600.00"},
+        )
+        with patch("routes.trips.notify_over_budget") as mock_fn:
+            client.post(
+                f"/api/trips/{budgeted_trip}",
+                json={
+                    "title": "S11 Budgeted Trip",
+                    "start_date": "2027-03-01",
+                    "end_date": "2027-03-10",
+                    "budget": "500.00",
+                },
+            )
+            mock_fn.assert_called_once()
+
+    def test_not_called_when_budget_raised_above_total(self, client, budgeted_trip):
+        """Raising budget above total (from over-budget state) does not notify."""
+        client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1200.00"},
+        )
+        with patch("routes.trips.notify_over_budget") as mock_fn:
+            client.post(
+                f"/api/trips/{budgeted_trip}",
+                json={
+                    "title": "S11 Budgeted Trip",
+                    "start_date": "2027-03-01",
+                    "end_date": "2027-03-10",
+                    "budget": "2000.00",
+                },
+            )
+            mock_fn.assert_not_called()
+
+    def test_not_called_when_trip_has_no_budget(self, client, no_budget_trip):
+        """Expenses on a budget-free trip never trigger the notification."""
+        with patch("routes.expenses.notify_over_budget") as mock_fn:
+            client.post(
+                f"/api/trips/{no_budget_trip}/expenses",
+                json={"name": "X", "category": "Y", "amount": "99999.99"},
+            )
+            mock_fn.assert_not_called()
