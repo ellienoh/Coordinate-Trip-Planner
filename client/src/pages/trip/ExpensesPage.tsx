@@ -3,6 +3,24 @@ import { useParams } from 'react-router'
 import { API_BASE } from '@/config'
 import ConfirmDeleteModal from '@/components/ConfirmDeleteModal'
 
+const CATEGORIES = [
+    'Transportation',
+    'Accommodation',
+    'Food & Dining',
+    'Activities & Entertainment',
+    'Shopping',
+    'Fees & Tickets',
+    'Other',
+] as const
+
+function is_predefined(category: string): boolean {
+    return (CATEGORIES as readonly string[]).slice(0, -1).includes(category)
+}
+
+function get_effective_category(sel: string, custom: string): string {
+    return sel === 'Other' ? custom.trim() : sel
+}
+
 type TripInfo = {
     id: number
     title: string
@@ -52,7 +70,8 @@ export default function ExpensesPage() {
 
     // Add form state
     const [add_name, set_add_name] = useState('')
-    const [add_category, set_add_category] = useState('')
+    const [add_cat_sel, set_add_cat_sel] = useState('')
+    const [add_cat_custom, set_add_cat_custom] = useState('')
     const [add_amount, set_add_amount] = useState('')
     const [add_error, set_add_error] = useState('')
     const [add_busy, set_add_busy] = useState(false)
@@ -60,7 +79,8 @@ export default function ExpensesPage() {
     // Inline edit state
     const [editing_id, set_editing_id] = useState<number | null>(null)
     const [edit_name, set_edit_name] = useState('')
-    const [edit_category, set_edit_category] = useState('')
+    const [edit_cat_sel, set_edit_cat_sel] = useState('')
+    const [edit_cat_custom, set_edit_cat_custom] = useState('')
     const [edit_amount, set_edit_amount] = useState('')
     const [edit_error, set_edit_error] = useState('')
     const [edit_busy, set_edit_busy] = useState(false)
@@ -131,10 +151,14 @@ export default function ExpensesPage() {
     async function handle_add(e: React.FormEvent) {
         e.preventDefault()
         const name = add_name.trim()
-        const category = add_category.trim()
         const amount = add_amount.trim()
         if (!name) { set_add_error('Name is required.'); return }
-        if (!category) { set_add_error('Category is required.'); return }
+        if (!add_cat_sel) { set_add_error('Please select a category.'); return }
+        if (add_cat_sel === 'Other' && !add_cat_custom.trim()) {
+            set_add_error('Please enter a custom category.')
+            return
+        }
+        const category = get_effective_category(add_cat_sel, add_cat_custom)
         if (!amount) { set_add_error('Amount is required.'); return }
 
         set_add_busy(true)
@@ -155,7 +179,8 @@ export default function ExpensesPage() {
             set_expenses(prev => [...prev, expense])
             set_summary(new_summary)
             set_add_name('')
-            set_add_category('')
+            set_add_cat_sel('')
+            set_add_cat_custom('')
             set_add_amount('')
         } catch {
             set_add_error('Network error. Please try again.')
@@ -167,7 +192,8 @@ export default function ExpensesPage() {
     function start_edit(expense: Expense) {
         set_editing_id(expense.id)
         set_edit_name(expense.name)
-        set_edit_category(expense.category)
+        set_edit_cat_sel(is_predefined(expense.category) ? expense.category : 'Other')
+        set_edit_cat_custom(is_predefined(expense.category) ? '' : expense.category)
         set_edit_amount(expense.amount)
         set_edit_error('')
     }
@@ -179,10 +205,14 @@ export default function ExpensesPage() {
 
     async function handle_edit_save(expense_id: number) {
         const name = edit_name.trim()
-        const category = edit_category.trim()
         const amount = edit_amount.trim()
         if (!name) { set_edit_error('Name cannot be empty.'); return }
-        if (!category) { set_edit_error('Category cannot be empty.'); return }
+        if (!edit_cat_sel) { set_edit_error('Please select a category.'); return }
+        if (edit_cat_sel === 'Other' && !edit_cat_custom.trim()) {
+            set_edit_error('Please enter a custom category.')
+            return
+        }
+        const category = get_effective_category(edit_cat_sel, edit_cat_custom)
         if (!amount) { set_edit_error('Amount cannot be empty.'); return }
 
         set_edit_busy(true)
@@ -443,15 +473,40 @@ export default function ExpensesPage() {
                                 <label className="expenses-field-label" htmlFor="add-category">
                                     Category
                                 </label>
-                                <input
+                                <select
                                     id="add-category"
-                                    type="text"
                                     className="expenses-input"
-                                    value={add_category}
-                                    onChange={e => set_add_category(e.target.value)}
+                                    value={add_cat_sel}
+                                    onChange={e => {
+                                        set_add_cat_sel(e.target.value)
+                                        if (e.target.value !== 'Other') set_add_cat_custom('')
+                                    }}
                                     disabled={add_busy}
-                                    placeholder="e.g. Accommodation"
-                                />
+                                >
+                                    <option value="" disabled>Select a category</option>
+                                    {CATEGORIES.map(c => (
+                                        <option key={c} value={c}>{c}</option>
+                                    ))}
+                                </select>
+                                {add_cat_sel === 'Other' && (
+                                    <div className="expenses-custom-category">
+                                        <label
+                                            className="expenses-field-label"
+                                            htmlFor="add-cat-custom"
+                                        >
+                                            Custom Category
+                                        </label>
+                                        <input
+                                            id="add-cat-custom"
+                                            type="text"
+                                            className="expenses-input"
+                                            value={add_cat_custom}
+                                            onChange={e => set_add_cat_custom(e.target.value)}
+                                            disabled={add_busy}
+                                            placeholder="e.g. Souvenirs"
+                                        />
+                                    </div>
+                                )}
                             </div>
                             <div className="expenses-field">
                                 <label className="expenses-field-label" htmlFor="add-amount">
@@ -518,14 +573,40 @@ export default function ExpensesPage() {
                                                 >
                                                     Category
                                                 </label>
-                                                <input
+                                                <select
                                                     id={`edit-category-${expense.id}`}
-                                                    type="text"
                                                     className="expenses-input"
-                                                    value={edit_category}
-                                                    onChange={e => set_edit_category(e.target.value)}
+                                                    value={edit_cat_sel}
+                                                    onChange={e => {
+                                                        set_edit_cat_sel(e.target.value)
+                                                        if (e.target.value !== 'Other') set_edit_cat_custom('')
+                                                    }}
                                                     disabled={edit_busy}
-                                                />
+                                                >
+                                                    <option value="" disabled>Select a category</option>
+                                                    {CATEGORIES.map(c => (
+                                                        <option key={c} value={c}>{c}</option>
+                                                    ))}
+                                                </select>
+                                                {edit_cat_sel === 'Other' && (
+                                                    <div className="expenses-custom-category">
+                                                        <label
+                                                            className="expenses-field-label"
+                                                            htmlFor={`edit-cat-custom-${expense.id}`}
+                                                        >
+                                                            Custom Category
+                                                        </label>
+                                                        <input
+                                                            id={`edit-cat-custom-${expense.id}`}
+                                                            type="text"
+                                                            className="expenses-input"
+                                                            value={edit_cat_custom}
+                                                            onChange={e => set_edit_cat_custom(e.target.value)}
+                                                            disabled={edit_busy}
+                                                            placeholder="e.g. Souvenirs"
+                                                        />
+                                                    </div>
+                                                )}
                                             </div>
                                             <div className="expenses-field">
                                                 <label

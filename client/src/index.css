@@ -1802,3 +1802,10 @@ code {
   display: flex;
   gap: 8px;
 }
+
+.expenses-custom-category {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
