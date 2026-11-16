@@ -945,3 +945,108 @@ class TestOverBudgetNotificationStub:
                 json={"name": "X", "category": "Y", "amount": "99999.99"},
             )
             mock_fn.assert_not_called()
+
+    def test_not_called_on_edit_that_goes_under(self, client, budgeted_trip):
+        """Reducing an over-budget expense below the budget does not notify."""
+        exp = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1200.00"},
+        ).get_json()["expense"]
+        with patch("routes.expenses.notify_over_budget") as mock_fn:
+            client.patch(
+                f"/api/trips/{budgeted_trip}/expenses/{exp['id']}",
+                json={"amount": "800.00"},
+            )
+            mock_fn.assert_not_called()
+
+    def test_not_called_on_delete_that_goes_under(self, client, budgeted_trip):
+        """Deleting an over-budget expense (bringing total under) does not notify."""
+        exp = client.post(
+            f"/api/trips/{budgeted_trip}/expenses",
+            json={"name": "X", "category": "Y", "amount": "1200.00"},
+        ).get_json()["expense"]
+        with patch("routes.expenses.notify_over_budget") as mock_fn:
+            client.delete(f"/api/trips/{budgeted_trip}/expenses/{exp['id']}")
+            mock_fn.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Archived trip: mutations blocked, reads allowed
+# ---------------------------------------------------------------------------
+
+
+class TestArchivedTripExpenses:
+    """Archiving a trip blocks expense mutations; reads remain accessible."""
+
+    def test_archived_trip_blocks_create(self, client, test_trip):
+        """POST is blocked (403) on an archived trip."""
+        client.post(f"/api/trips/{test_trip}/archive")
+        res = client.post(
+            f"/api/trips/{test_trip}/expenses",
+            json={"name": "Hotel", "category": "Accommodation", "amount": "100.00"},
+        )
+        assert res.status_code == 403
+        # Restore so other tests using test_trip are unaffected
+        client.post(f"/api/trips/{test_trip}/archive")
+
+    def test_archived_trip_blocks_edit(self, client, test_trip, expense):
+        """PATCH is blocked (403) on an archived trip."""
+        client.post(f"/api/trips/{test_trip}/archive")
+        res = client.patch(
+            f"/api/trips/{test_trip}/expenses/{expense['id']}",
+            json={"name": "Updated"},
+        )
+        assert res.status_code == 403
+        client.post(f"/api/trips/{test_trip}/archive")
+
+    def test_archived_trip_blocks_delete(self, client, test_trip, expense):
+        """DELETE is blocked (403) on an archived trip."""
+        client.post(f"/api/trips/{test_trip}/archive")
+        res = client.delete(f"/api/trips/{test_trip}/expenses/{expense['id']}")
+        assert res.status_code == 403
+        client.post(f"/api/trips/{test_trip}/archive")
+
+    def test_archived_trip_allows_get(self, client, test_trip):
+        """GET expenses is still accessible (200) on an archived trip."""
+        client.post(f"/api/trips/{test_trip}/archive")
+        res = client.get(f"/api/trips/{test_trip}/expenses")
+        assert res.status_code == 200
+        client.post(f"/api/trips/{test_trip}/archive")
+
+
+# ---------------------------------------------------------------------------
+# Trip deletion cascades to expenses
+# ---------------------------------------------------------------------------
+
+
+class TestExpenseCascadeDeletion:
+    """Deleting a trip removes all its expenses at the database level."""
+
+    def test_expenses_deleted_with_trip(self, client):
+        """Creating a trip, adding expenses, deleting the trip removes expenses."""
+        trip_id = client.post(
+            "/api/trips",
+            json={
+                "title": "Cascade Test Trip",
+                "start_date": "2027-07-01",
+                "end_date": "2027-07-05",
+            },
+        ).get_json()["id"]
+
+        exp = client.post(
+            f"/api/trips/{trip_id}/expenses",
+            json={"name": "Hotel", "category": "Accommodation", "amount": "100.00"},
+        ).get_json()["expense"]
+
+        client.delete(f"/api/trips/{trip_id}")
+
+        # The trip is gone so the expense endpoint returns 404
+        res = client.get(f"/api/trips/{trip_id}/expenses")
+        assert res.status_code == 404
+
+        # Also verify the expense ID no longer exists via the PATCH endpoint
+        res = client.patch(
+            f"/api/trips/{trip_id}/expenses/{exp['id']}",
+            json={"name": "Ghost"},
+        )
+        assert res.status_code == 404
