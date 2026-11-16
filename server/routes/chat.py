@@ -1,7 +1,8 @@
 import os
+from functools import lru_cache
 
 import click
-from flask import Blueprint, g, jsonify
+from flask import Blueprint, current_app, g, jsonify
 from stream_chat import StreamChat
 
 from auth_utils import login_required
@@ -11,8 +12,14 @@ from utils.privacy import can_send_message
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
 
-STREAM_API_KEY = os.environ["STREAM_API_KEY"]
-chat = StreamChat(api_key=STREAM_API_KEY, api_secret=os.environ["STREAM_API_SECRET"])
+
+@lru_cache(maxsize=1)
+def get_chat() -> StreamChat:
+    """Create the Stream client on first use, so the app runs without Stream keys."""
+    return StreamChat(
+        api_key=os.environ["STREAM_API_KEY"],
+        api_secret=os.environ["STREAM_API_SECRET"],
+    )
 
 
 @chat_bp.get("/token")
@@ -21,8 +28,37 @@ def chat_token():
     """Issue a Stream Chat token for the logged-in user."""
     user = g.current_user
     uid = str(user.id)
-    chat.upsert_user({"id": uid, "name": user.display_name})
-    return jsonify(api_key=STREAM_API_KEY, token=chat.create_token(uid)), 200
+    get_chat().upsert_user({"id": uid, "name": user.display_name})
+    return jsonify(
+        api_key=os.environ["STREAM_API_KEY"],
+        token=get_chat().create_token(uid),
+        user_id=uid,
+        name=user.display_name,
+    ), 200
+
+
+def set_dm_frozen(user_a_id, user_b_id, frozen):
+    """Freeze or unfreeze the direct conversation between two users, if one exists."""
+    a, b = str(user_a_id), str(user_b_id)
+    try:
+        resp = get_chat().query_channels(
+            {"type": "messaging", "members": {"$in": [a]}}, limit=30
+        )
+        found = 0
+        for item in resp["channels"]:
+            member_ids = {m["user_id"] for m in item["members"]}
+            if member_ids == {a, b}:
+                get_chat().channel("messaging", item["channel"]["id"]).update_partial(
+                    to_set={"frozen": frozen}
+                )
+                found += 1
+        current_app.logger.info(
+            "DM freeze=%s for %s/%s: updated %d channel(s)", frozen, a, b, found
+        )
+    except Exception:
+        current_app.logger.exception(
+            "Could not update DM freeze for users %s and %s", a, b
+        )
 
 
 @chat_bp.post("/dm/<int:user_id>")
@@ -38,8 +74,10 @@ def start_dm(user_id):
     if not allowed:
         return jsonify(error=reason), 403
 
-    chat.upsert_user({"id": str(other.id), "name": other.display_name})
-    channel = chat.channel("messaging", data={"members": [str(me.id), str(other.id)]})
+    get_chat().upsert_user({"id": str(other.id), "name": other.display_name})
+    channel = get_chat().channel(
+        "messaging", data={"members": [str(me.id), str(other.id)]}
+    )
     resp = channel.create(str(me.id))
     return jsonify(channel_id=resp["channel"]["id"], cid=resp["channel"]["cid"]), 200
 
@@ -48,7 +86,7 @@ def start_dm(user_id):
 def setup_permissions():
     """Restrict Stream so only the backend can create DMs or change members."""
     remove = {"create-channel", "update-channel-members-owner"}
-    ct = chat.get_channel_type("messaging")
+    ct = get_chat().get_channel_type("messaging")
     grants = [p for p in ct["grants"]["user"] if p not in remove]
-    chat.update_channel_type("messaging", grants={"user": grants})
+    get_chat().update_channel_type("messaging", grants={"user": grants})
     click.echo("Stream messaging permissions updated.")
