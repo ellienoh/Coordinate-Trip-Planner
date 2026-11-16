@@ -18,8 +18,7 @@ import OrgMenuPage from './pages/organization/OrgMenuPage'
 import PublicOrgsPage from './pages/organization/PublicOrgsPage'
 import FriendsPage from './pages/social/FriendsPage'
 import ProfilePage from './pages/profile/ProfilePage'
-import Messages from "./pages/Messages";
-import NotifCenterPage from './pages/NotifCenterPage'
+import NotifCenter from './pages/NotifCenter'
 
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/trip/itinerary/ItineraryPage'
@@ -41,6 +40,7 @@ import OrgDetailsPage from './pages/organization/OrgDetailsPage'
 import OrgMembersPage from './pages/organization/OrgMembersPage'
 import OrgInvitesPage from './pages/organization/OrgInvitesPage'
 import OrgTripsPage from './pages/organization/OrgTripsPage'
+import { ToastContainer } from 'react-toastify'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -62,7 +62,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="search" element={<UserSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
           <Route path="public-orgs" element={<PublicOrgsPage />} />
-          <Route path="notifications" element={<NotifCenterPage />} />
+          <Route path="notifications" element={<NotifCenter />} />
         </Route>
 
         <Route element={<AppLayout />}>
@@ -100,5 +100,6 @@ createRoot(document.getElementById('root')!).render(
         
       </Routes>
     </BrowserRouter>
+    <ToastContainer />
   </StrictMode>,
 )
