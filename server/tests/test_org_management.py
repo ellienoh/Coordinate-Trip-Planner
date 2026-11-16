@@ -1061,3 +1061,257 @@ class TestStaleInvitations:
 
         mine = member_client.get("/api/orgs/my_invitations").get_json()
         assert mine["invitations"] == []
+
+
+def _post_announcement(c, org_id, title="Meeting", message="We meet on Friday."):
+    return c.post(
+        f"/api/orgs/{org_id}/announcements",
+        json={"title": title, "message": message},
+    )
+
+
+def _org_with_organizer(client, organizer_client):
+    """Create an org where organizer_client has joined and been promoted."""
+    org_id = _new_org(client)
+    organizer_client.post(f"/api/orgs/{org_id}/join")
+    res = client.post(f"/api/orgs/{org_id}/promote/{_user_id(organizer_client)}")
+    assert res.status_code == 200
+    return org_id
+
+
+class TestCreateAnnouncement:
+    def test_owner_can_post(self, client):
+        """The owner can post an announcement with a title and message."""
+        org_id = _new_org(client)
+        res = _post_announcement(client, org_id)
+        assert res.status_code == 201
+        data = res.get_json()
+        assert data["title"] == "Meeting"
+        assert data["message"] == "We meet on Friday."
+        assert data["author"]["id"] == _user_id(client)
+        assert data["created_at"]
+        assert data["updated_at"] is None
+
+    def test_organizer_can_post(self, client, member_client):
+        """An organizer can post an announcement."""
+        org_id = _org_with_organizer(client, member_client)
+        assert _post_announcement(member_client, org_id).status_code == 201
+
+    def test_member_cannot_post(self, client, member_client):
+        """A regular member cannot post an announcement."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        res = _post_announcement(member_client, org_id)
+        assert res.status_code == 403
+        listed = client.get(f"/api/orgs/{org_id}/announcements").get_json()
+        assert listed["announcements"] == []
+
+    def test_non_member_cannot_post(self, client, diff_client):
+        """A user outside the organization cannot post an announcement."""
+        org_id = _new_org(client)
+        assert _post_announcement(diff_client, org_id).status_code == 403
+
+    def test_logged_out(self, client, logged_out_client):
+        """POST returns 401 if the user is not logged in."""
+        org_id = _new_org(client)
+        assert _post_announcement(logged_out_client, org_id).status_code == 401
+
+    def test_organization_not_found(self, client):
+        """POST returns 404 if the organization does not exist."""
+        assert _post_announcement(client, 999999).status_code == 404
+
+    def test_title_and_message_required(self, client):
+        """POST returns 400 if the title or message is missing or blank."""
+        org_id = _new_org(client)
+        assert _post_announcement(client, org_id, title="  ").status_code == 400
+        assert _post_announcement(client, org_id, message="").status_code == 400
+        res = client.post(f"/api/orgs/{org_id}/announcements", json={})
+        assert res.status_code == 400
+
+    def test_title_and_message_length_limits(self, client):
+        """POST returns 400 if the title or message is too long."""
+        org_id = _new_org(client)
+        assert _post_announcement(client, org_id, title="a" * 201).status_code == 400
+        assert _post_announcement(client, org_id, message="a" * 2001).status_code == 400
+
+    def test_archived_organization_is_view_only(self, client):
+        """POST returns 403 once the organization is archived."""
+        org_id = _new_org(client)
+        client.post(f"/api/orgs/{org_id}/archive")
+        assert _post_announcement(client, org_id).status_code == 403
+
+
+class TestListAnnouncements:
+    def test_members_see_newest_first_with_author_and_date(self, client, member_client):
+        """Members see announcements newest first, with the author and date."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        _post_announcement(client, org_id, title="First")
+        _post_announcement(client, org_id, title="Second")
+
+        res = member_client.get(f"/api/orgs/{org_id}/announcements")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert [a["title"] for a in data["announcements"]] == ["Second", "First"]
+        assert data["announcements"][0]["author"]["id"] == _user_id(client)
+        assert data["announcements"][0]["created_at"]
+        assert data["can_manage"] is False
+
+    def test_organizer_can_manage_flag(self, client):
+        """The owner's list response says they can manage announcements."""
+        org_id = _new_org(client)
+        res = client.get(f"/api/orgs/{org_id}/announcements")
+        assert res.get_json()["can_manage"] is True
+
+    def test_non_member_denied(self, client, diff_client):
+        """A user outside the organization cannot read its announcements."""
+        org_id = _new_org(client)
+        _post_announcement(client, org_id)
+        res = diff_client.get(f"/api/orgs/{org_id}/announcements")
+        assert res.status_code == 403
+
+    def test_logged_out(self, client, logged_out_client):
+        """GET returns 401 if the user is not logged in."""
+        org_id = _new_org(client)
+        res = logged_out_client.get(f"/api/orgs/{org_id}/announcements")
+        assert res.status_code == 401
+
+    def test_removed_member_loses_access(self, client, member_client):
+        """A member who is removed can no longer read announcements."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        client.post(f"/api/orgs/{org_id}/remove/{_user_id(member_client)}")
+        res = member_client.get(f"/api/orgs/{org_id}/announcements")
+        assert res.status_code == 403
+
+    def test_archived_organization_is_still_readable(self, client):
+        """Members can still read announcements after the org is archived."""
+        org_id = _new_org(client)
+        _post_announcement(client, org_id)
+        client.post(f"/api/orgs/{org_id}/archive")
+        res = client.get(f"/api/orgs/{org_id}/announcements")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert len(data["announcements"]) == 1
+        assert data["can_manage"] is False
+
+
+class TestUpdateAnnouncement:
+    def test_owner_can_edit(self, client):
+        """The owner can edit an announcement and it records the edit time."""
+        org_id = _new_org(client)
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        res = client.patch(
+            f"/api/orgs/{org_id}/announcements/{ann_id}",
+            json={"title": "New title", "message": "New message"},
+        )
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["title"] == "New title"
+        assert data["message"] == "New message"
+        assert data["updated_at"] is not None
+
+    def test_organizer_can_edit(self, client, member_client):
+        """An organizer can edit an announcement posted by the owner."""
+        org_id = _org_with_organizer(client, member_client)
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        res = member_client.patch(
+            f"/api/orgs/{org_id}/announcements/{ann_id}",
+            json={"title": "Edited", "message": "Edited message"},
+        )
+        assert res.status_code == 200
+
+    def test_member_cannot_edit(self, client, member_client):
+        """A regular member cannot edit an announcement."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        res = member_client.patch(
+            f"/api/orgs/{org_id}/announcements/{ann_id}",
+            json={"title": "Hacked", "message": "Hacked"},
+        )
+        assert res.status_code == 403
+        listed = client.get(f"/api/orgs/{org_id}/announcements").get_json()
+        assert listed["announcements"][0]["title"] == "Meeting"
+
+    def test_not_found(self, client):
+        """PATCH returns 404 if the announcement does not exist."""
+        org_id = _new_org(client)
+        res = client.patch(
+            f"/api/orgs/{org_id}/announcements/999999",
+            json={"title": "A", "message": "B"},
+        )
+        assert res.status_code == 404
+
+    def test_announcement_of_another_org_not_found(self, client):
+        """An announcement cannot be edited through a different organization."""
+        org_id = _new_org(client)
+        other_org_id = _new_org(client)
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        res = client.patch(
+            f"/api/orgs/{other_org_id}/announcements/{ann_id}",
+            json={"title": "A", "message": "B"},
+        )
+        assert res.status_code == 404
+
+    def test_invalid_values(self, client):
+        """PATCH returns 400 if the new title or message is blank."""
+        org_id = _new_org(client)
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        res = client.patch(
+            f"/api/orgs/{org_id}/announcements/{ann_id}",
+            json={"title": " ", "message": "B"},
+        )
+        assert res.status_code == 400
+
+    def test_archived_organization_is_view_only(self, client):
+        """PATCH returns 403 once the organization is archived."""
+        org_id = _new_org(client)
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        client.post(f"/api/orgs/{org_id}/archive")
+        res = client.patch(
+            f"/api/orgs/{org_id}/announcements/{ann_id}",
+            json={"title": "A", "message": "B"},
+        )
+        assert res.status_code == 403
+
+
+class TestDeleteAnnouncement:
+    def test_owner_can_delete(self, client):
+        """The owner can delete an announcement."""
+        org_id = _new_org(client)
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        res = client.delete(f"/api/orgs/{org_id}/announcements/{ann_id}")
+        assert res.status_code == 200
+        listed = client.get(f"/api/orgs/{org_id}/announcements").get_json()
+        assert listed["announcements"] == []
+
+    def test_organizer_can_delete(self, client, member_client):
+        """An organizer can delete an announcement."""
+        org_id = _org_with_organizer(client, member_client)
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        res = member_client.delete(f"/api/orgs/{org_id}/announcements/{ann_id}")
+        assert res.status_code == 200
+
+    def test_member_cannot_delete(self, client, member_client):
+        """A regular member cannot delete an announcement."""
+        org_id = _new_org(client)
+        member_client.post(f"/api/orgs/{org_id}/join")
+        ann_id = _post_announcement(client, org_id).get_json()["id"]
+        res = member_client.delete(f"/api/orgs/{org_id}/announcements/{ann_id}")
+        assert res.status_code == 403
+        listed = client.get(f"/api/orgs/{org_id}/announcements").get_json()
+        assert len(listed["announcements"]) == 1
+
+    def test_not_found(self, client):
+        """DELETE returns 404 if the announcement does not exist."""
+        org_id = _new_org(client)
+        res = client.delete(f"/api/orgs/{org_id}/announcements/999999")
+        assert res.status_code == 404
+
+    def test_deleting_organization_removes_announcements(self, client):
+        """Announcements are removed along with their organization."""
+        org_id = _new_org(client)
+        _post_announcement(client, org_id)
+        assert client.delete(f"/api/orgs/{org_id}").status_code == 200
+        assert client.get(f"/api/orgs/{org_id}/announcements").status_code == 404

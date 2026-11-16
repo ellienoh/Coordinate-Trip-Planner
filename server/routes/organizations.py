@@ -12,7 +12,7 @@ from auth_utils import (
     owner_required,
 )
 from extensions import db
-from models import OrganizationInvitation, Trip, User
+from models import OrganizationAnnouncement, OrganizationInvitation, Trip, User
 from models.organization import (
     ROLE_OWNER,
     Organization,
@@ -1041,5 +1041,156 @@ def decline_invite(org_id):
         return jsonify(error="You have not been invited to this organization"), 400
 
     db.session.delete(invitation)
+    db.session.commit()
+    return jsonify(success=True), 200
+
+
+MAX_ANNOUNCEMENT_TITLE = 200
+MAX_ANNOUNCEMENT_MESSAGE = 2000
+
+
+def _announcement_dict(announcement: OrganizationAnnouncement) -> dict:
+    """Serialize an announcement with its author and dates."""
+    author = announcement.author
+    return {
+        "id": announcement.id,
+        "title": announcement.title,
+        "message": announcement.message,
+        "created_at": announcement.created_at.isoformat(),
+        "updated_at": (
+            announcement.updated_at.isoformat() if announcement.updated_at else None
+        ),
+        "author": (
+            None
+            if author is None
+            else {
+                "id": author.id,
+                "username": author.username,
+                "display_name": author.display_name,
+                "profile_picture_url": author.profile_picture_url,
+            }
+        ),
+    }
+
+
+def _parse_announcement(data: dict):
+    """Validate the title and message, returning (values, error_response)."""
+    title = data.get("title")
+    message = data.get("message")
+    if not (
+        isinstance(title, str)
+        and title.strip()
+        and isinstance(message, str)
+        and message.strip()
+    ):
+        return None, (jsonify(error="title and message are required"), 400)
+    title = title.strip()
+    message = message.strip()
+    if len(title) > MAX_ANNOUNCEMENT_TITLE:
+        return None, (
+            jsonify(error=f"title must be {MAX_ANNOUNCEMENT_TITLE} characters or less"),
+            400,
+        )
+    if len(message) > MAX_ANNOUNCEMENT_MESSAGE:
+        return None, (
+            jsonify(
+                error=f"message must be {MAX_ANNOUNCEMENT_MESSAGE} characters or less"
+            ),
+            400,
+        )
+    return {"title": title, "message": message}, None
+
+
+def _get_announcement(org_id: int, announcement_id: int):
+    """Load an announcement only when it belongs to the requested organization."""
+    return db.session.execute(
+        select(OrganizationAnnouncement).where(
+            OrganizationAnnouncement.organization_id == org_id,
+            OrganizationAnnouncement.id == announcement_id,
+        )
+    ).scalar_one_or_none()
+
+
+@organizations_bp.get("/<int:org_id>/announcements")
+@login_required
+@membership_required
+def list_announcements(org_id: int):
+    """List an organization's announcements, newest first. Members only.
+
+    can_manage tells the page whether to show the post/edit/delete controls,
+    so it is false for everyone once the organization is archived.
+    """
+    organization = db.session.get(Organization, org_id)
+    announcements = (
+        db.session.execute(
+            select(OrganizationAnnouncement)
+            .where(OrganizationAnnouncement.organization_id == org_id)
+            .order_by(
+                OrganizationAnnouncement.created_at.desc(),
+                OrganizationAnnouncement.id.desc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return jsonify(
+        announcements=[_announcement_dict(a) for a in announcements],
+        can_manage=is_org_organizer_owner(org_id, g.current_user.id)
+        and not organization.is_archived,
+    ), 200
+
+
+@organizations_bp.post("/<int:org_id>/announcements")
+@login_required
+@organizer_required
+def create_announcement(org_id: int):
+    """Post an announcement. Only the owner and organizers can do this."""
+    organization = db.session.get(Organization, org_id)
+    if organization.is_archived:
+        return jsonify(error="Archived organizations are view-only"), 403
+    values, error = _parse_announcement(request.get_json(silent=True) or {})
+    if error:
+        return error
+    announcement = OrganizationAnnouncement(
+        organization_id=org_id, author_id=g.current_user.id, **values
+    )
+    db.session.add(announcement)
+    db.session.commit()
+    return jsonify(_announcement_dict(announcement)), 201
+
+
+@organizations_bp.patch("/<int:org_id>/announcements/<int:announcement_id>")
+@login_required
+@organizer_required
+def update_announcement(org_id: int, announcement_id: int):
+    """Edit an announcement. Only the owner and organizers can do this."""
+    organization = db.session.get(Organization, org_id)
+    if organization.is_archived:
+        return jsonify(error="Archived organizations are view-only"), 403
+    announcement = _get_announcement(org_id, announcement_id)
+    if announcement is None:
+        return jsonify(error="Announcement not found"), 404
+    values, error = _parse_announcement(request.get_json(silent=True) or {})
+    if error:
+        return error
+    announcement.title = values["title"]
+    announcement.message = values["message"]
+    announcement.updated_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(_announcement_dict(announcement)), 200
+
+
+@organizations_bp.delete("/<int:org_id>/announcements/<int:announcement_id>")
+@login_required
+@organizer_required
+def delete_announcement(org_id: int, announcement_id: int):
+    """Delete an announcement. Only the owner and organizers can do this."""
+    organization = db.session.get(Organization, org_id)
+    if organization.is_archived:
+        return jsonify(error="Archived organizations are view-only"), 403
+    announcement = _get_announcement(org_id, announcement_id)
+    if announcement is None:
+        return jsonify(error="Announcement not found"), 404
+    db.session.delete(announcement)
     db.session.commit()
     return jsonify(success=True), 200
