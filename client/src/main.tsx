@@ -18,6 +18,7 @@ import OrgMenuPage from './pages/organization/OrgMenuPage'
 import PublicOrgsPage from './pages/organization/PublicOrgsPage'
 import FriendsPage from './pages/social/FriendsPage'
 import ProfilePage from './pages/profile/ProfilePage'
+import Messages from "./pages/Messages";
 
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/trip/itinerary/ItineraryPage'
@@ -53,6 +54,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="invitations" element={<InvitationsPage />} />
           <Route path="friends" index element={<FriendsPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="messages" element={<Messages />} />
           <Route path="faq" element={<FaqPage />} />
           <Route path="report-bug" element={<BugReportPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />

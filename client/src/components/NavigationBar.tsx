@@ -4,6 +4,7 @@ import { NavLink } from "react-router";
 import logo from "../assets/CoordinateLogoWhite.png";
 import { API_BASE } from "../config";
 import AvatarMenu from "./AvatarMenu";
+import { MessageCircle } from "lucide-react";
 
 export default function NavigationBar() {
   const [pending_count, set_pending_count] = useState(0);
@@ -69,6 +70,9 @@ export default function NavigationBar() {
         <NavLink to="/my-orgs">My Organizations</NavLink>
         <NavLink to="/invitations">Invitations</NavLink>
         {is_admin && <NavLink to="/admin">Admin Dashboard</NavLink>}
+        <NavLink to="/messages" aria-label="Messages" title="Messages">
+          <MessageCircle size={22} />
+        </NavLink>
       </div>
 
       <div className="nav-actions">
