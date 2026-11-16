@@ -192,7 +192,42 @@ Prompt: Can the location search show matches while typing, and is it worth addin
 
 Date: 11-03-2026
 Prompt: give me a check_migrations file
-Prompt: give me a check_migrations file
 
 Date: 11-03-2026
 Prompt: what tests do I need that I am missing from this story
+
+Date: 11-15-2026
+Prompt: How should I revise the task table since the grader said I don’t have a frontend task?
+
+Date: 11-15-2026
+Prompt: Stream Chat asks whether the app is Development or Production. Should we use separate Stream apps for local dev and deployment, and should each teammate have their own?
+
+Date: 11-15-2026
+Prompt: Update the chat token route to use the login_required decorator from auth_utils.py, which sets g.current_user.
+
+Date: 11-15-2026
+Prompt: How do I restrict Stream’s messaging channel permissions so only the backend can create DMs or change members, and make it reproducible for every teammate’s Stream app?
+
+Date: 11-15-2026
+Prompt: Using our UserBlock and FriendRequest models and the existing can_send_message function in utils/privacy.py, write a Flask endpoint that starts a direct conversation while enforcing dm_privacy and blocking rules.
+
+Date: 11-15-2026
+Prompt: Given our block and unblock routes in blocks.py, how do I freeze a user’s existing Stream DM when they are blocked and unfreeze it on unblock?
+
+Date: 11-15-2026
+Prompt: Write a useChatClient React hook and a Messages page with a conversation list, message history, live updates, and a frozen-conversation state, without an auth context in the app.
+
+Date: 11-15-2026
+Prompt: Should the Messages link go in the crowded navbar or the avatar menu, and how do I add it as an icon?
+
+Date: 11-15-2026
+Prompt: Blocking a user returns 201 but the DM isn’t frozen. Help me debug set_dm_frozen with Flask CLI commands that show and toggle a DM’s frozen state.
+
+Date: 11-15-2026
+Prompt: pytest fails with KeyError: ‘STREAM_API_KEY’ when importing chat.py. Make the Stream client lazy so the app and tests run without Stream keys.
+
+Date: 11-15-2026
+Prompt: Write a reusable MessageButton component, add it to UserProfilePage next to Add Friend and Block, and add the user id to the GET /api/users/<username> response.
+
+Date: 11-15-2026
+Prompt: Write pytest tests for the chat token, DM endpoint, and block freezing in the same style as our test_trips.py and conftest.py fixtures, with Stream mocked out.

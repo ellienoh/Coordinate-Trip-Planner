@@ -14,7 +14,7 @@ from models import (
     UserBlock,
 )
 from routes.chat import set_dm_frozen
-from utils.privacy import can_send_message, is_blocked_between
+from utils.privacy import can_send_message
 
 blocks_bp = Blueprint("blocks", __name__, url_prefix="/api")
 
@@ -140,7 +140,10 @@ def unblock_user(username):
     db.session.delete(block)
     db.session.commit()
 
-    if not is_blocked_between(g.current_user.id, target.id):
+    if (
+        can_send_message(g.current_user, target)[0]
+        and can_send_message(target, g.current_user)[0]
+    ):
         set_dm_frozen(g.current_user.id, target.id, False)
     return jsonify(message="User unblocked"), 200
 
