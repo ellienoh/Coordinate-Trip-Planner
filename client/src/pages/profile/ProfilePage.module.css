@@ -46,3 +46,11 @@
     white-space: pre-wrap;
 }
 
+.profile_actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    align-items: center;
+}
+

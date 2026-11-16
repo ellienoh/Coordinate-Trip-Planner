@@ -1,71 +1,71 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { nsToDate, type Channel, type LocalMessage } from "stream-chat";
-import { useChatClient } from "../hooks/useChatClient";
+import { useChatClient } from "@/hooks/useChatClient";
 
 export default function Messages() {
   const { client, error } = useChatClient();
-  const [searchParams] = useSearchParams();
-  const [channels, setChannels] = useState<Channel[]>([]);
-  const [active, setActive] = useState<Channel | null>(null);
-  const [messages, setMessages] = useState<LocalMessage[]>([]);
-  const [frozen, setFrozen] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [sendError, setSendError] = useState("");
+  const [search_params] = useSearchParams();
+  const [channels, set_channels] = useState<Channel[]>([]);
+  const [active, set_active] = useState<Channel | null>(null);
+  const [messages, set_messages] = useState<LocalMessage[]>([]);
+  const [frozen, set_frozen] = useState(false);
+  const [draft, set_draft] = useState("");
+  const [send_error, set_send_error] = useState("");
 
   // Load the user's conversations, newest first
   useEffect(() => {
     if (!client) return;
-    const myId = client.userId!;
+    const my_id = client.userId!;
     let cancelled = false;
     client
       .queryChannelsAndHydrate({
-        filter_conditions: { type: "messaging", members: { $in: [myId] } },
+        filter_conditions: { type: "messaging", members: { $in: [my_id] } },
         sort: [{ field: "last_message_at", direction: -1 }],
         watch: true,
         state: true,
       })
       .then((result) => {
         if (cancelled) return;
-        setChannels(result);
+        set_channels(result);
         // Open the conversation from ?c=<channel_id>, if given
-        const requested = searchParams.get("c");
+        const requested = search_params.get("c");
         const match = result.find((ch) => ch.id === requested);
-        if (match) setActive(match);
+        if (match) set_active(match);
       });
     return () => {
       cancelled = true;
     };
-  }, [client, searchParams]);
+  }, [client, search_params]);
 
   // Keep the open conversation's messages and frozen state live
   useEffect(() => {
     if (!active) return;
     // subscribe() runs the handler once right away with the current messages
-    const unsubscribeMessages = active.messagePaginator.state.subscribe((state) =>
-      setMessages(state.items ?? []),
+    const unsubscribe_messages = active.messagePaginator.state.subscribe((state) =>
+      set_messages(state.items ?? []),
     );
-    const syncFrozen = () => setFrozen(Boolean(active.data?.frozen));
-    const onFrozen = active.on("channel.frozen", syncFrozen);
-    const onUnfrozen = active.on("channel.unfrozen", syncFrozen);
-    const onUpdated = active.on("channel.updated", syncFrozen);
-    syncFrozen();
+    const sync_frozen = () => set_frozen(Boolean(active.data?.frozen));
+    const on_frozen = active.on("channel.frozen", sync_frozen);
+    const on_unfrozen = active.on("channel.unfrozen", sync_frozen);
+    const on_updated = active.on("channel.updated", sync_frozen);
+    sync_frozen();
     return () => {
-      unsubscribeMessages();
-      onFrozen.unsubscribe();
-      onUnfrozen.unsubscribe();
-      onUpdated.unsubscribe();
+      unsubscribe_messages();
+      on_frozen.unsubscribe();
+      on_unfrozen.unsubscribe();
+      on_updated.unsubscribe();
     };
   }, [active]);
 
   /** Name of the other person in a direct conversation. */
-  const otherName = (ch: Channel) =>
+  const other_name = (ch: Channel) =>
     Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)?.user
       ?.name ?? "Unknown";
 
-  function openConversation(ch: Channel) {
-    setSendError("");
-    setActive(ch);
+  function open_conversation(ch: Channel) {
+    set_send_error("");
+    set_active(ch);
   }
 
   async function send(e: React.FormEvent) {
@@ -73,10 +73,10 @@ export default function Messages() {
     if (!active || !draft.trim()) return;
     try {
       await active.sendMessage({ message: { text: draft.trim() } });
-      setDraft("");
-      setSendError("");
+      set_draft("");
+      set_send_error("");
     } catch {
-      setSendError("You can't send messages in this conversation.");
+      set_send_error("You can't send messages in this conversation.");
     }
   }
 
@@ -91,10 +91,10 @@ export default function Messages() {
         {channels.map((ch) => (
           <button
             key={ch.cid}
-            onClick={() => openConversation(ch)}
+            onClick={() => open_conversation(ch)}
             aria-current={ch.cid === active?.cid}
           >
-            {otherName(ch)}
+            {other_name(ch)}
           </button>
         ))}
       </aside>
@@ -102,7 +102,7 @@ export default function Messages() {
       <section>
         {active ? (
           <>
-            <h2>{otherName(active)}</h2>
+            <h2>{other_name(active)}</h2>
             <ul>
               {messages.map((m) => (
                 <li key={m.id}>
@@ -119,7 +119,7 @@ export default function Messages() {
               <form onSubmit={send}>
                 <input
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => set_draft(e.target.value)}
                   placeholder="Write a message…"
                 />
                 <button type="submit" disabled={!draft.trim()}>
@@ -127,7 +127,7 @@ export default function Messages() {
                 </button>
               </form>
             )}
-            {sendError && <p>{sendError}</p>}
+            {send_error && <p>{send_error}</p>}
           </>
         ) : (
           <p>Select a conversation</p>

@@ -85,6 +85,7 @@ def get_user_profile(username):
         return jsonify(error="User not found."), 404
 
     data = _search_result(user)
+    data["id"] = user.id
     data["is_public"] = user.is_public
     data["biography"] = user.biography if user.is_public else None
     return jsonify(data), 200
