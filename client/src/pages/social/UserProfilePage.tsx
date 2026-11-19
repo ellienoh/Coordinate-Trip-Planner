@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { API_BASE } from "@/config";
 import Avatar from "@/components/Avatar";
+import MessageButton from "@/components/MessageButton";
 import styles from "../profile/ProfilePage.module.css";
 
 interface PublicProfile {
+    id: number;
     username: string;
     display_name: string;
     profile_picture_url: string | null;
@@ -210,6 +212,11 @@ export default function UserProfilePage() {
         !(my_friends ?? []).includes(username ?? "") &&
         !(pending_usernames ?? []).includes(username ?? "");
 
+    const show_message =
+    current_username !== null &&
+    current_username !== username &&
+    !is_blocked;
+
     return (
         <div className={styles.profile_page}>
             <div className={styles.profile_card}>
@@ -310,18 +317,21 @@ export default function UserProfilePage() {
                     )}
                 </section>
 
-                {show_add_friend && (
-                    <button
-                        type="button"
-                        className="invite-button"
-                        onClick={() => navigate(`/friends?username=${encodeURIComponent(username ?? "")}`)}
-                    >
-                        Add Friend
+                <div className={styles.profile_actions}>
+                    {show_add_friend && (
+                        <button
+                            type="button"
+                            className="invite-button"
+                            onClick={() => navigate(`/friends?username=${encodeURIComponent(username ?? "")}`)}
+                        >
+                            Add Friend
+                        </button>
+                    )}
+                    {show_message && <MessageButton user_id={profile.id} />}
+                    <button type="button" onClick={toggle_block}>
+                        {is_blocked ? "Unblock" : "Block"}
                     </button>
-                )}
-                <button type="button" onClick={toggle_block}>
-                    {is_blocked ? "Unblock" : "Block"}
-                </button>
+                </div>
                 {block_error && <p>{block_error}</p>}
                 <Link to="/search">Back to search</Link>
             </div>

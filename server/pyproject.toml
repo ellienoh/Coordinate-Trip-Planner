@@ -12,6 +12,7 @@ dependencies = [
     "python-dotenv>=1.2.3",
     "requests>=2.34.2",
     "sqlalchemy>=2.1.1",
+    "stream-chat>=4.34.0",
 ]
 
 [dependency-groups]
