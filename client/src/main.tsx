@@ -40,6 +40,7 @@ import OrgDetailsPage from './pages/organization/OrgDetailsPage'
 import OrgMembersPage from './pages/organization/OrgMembersPage'
 import OrgInvitesPage from './pages/organization/OrgInvitesPage'
 import OrgTripsPage from './pages/organization/OrgTripsPage'
+import Messages from './pages/Messages'
 import { ToastContainer } from 'react-toastify'
 
 createRoot(document.getElementById('root')!).render(
