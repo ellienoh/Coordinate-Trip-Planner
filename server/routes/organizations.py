@@ -322,6 +322,47 @@ def _remove_org_attendance(org_id: int, user_id: int) -> None:
         )
 
 
+def _org_roles(org_id: int) -> dict[int, str]:
+    """Map each member's user id to their role (owner, organizer, member)."""
+    rows = db.session.execute(
+        select(
+            member_association_table.c.user_id, member_association_table.c.role
+        ).where(member_association_table.c.organization_id == org_id)
+    ).all()
+    return {user_id: role for user_id, role in rows}
+
+
+def _trip_with_attendance(
+    trip: Trip, can_manage: bool, roles: dict[int, str], user_id: int
+) -> dict:
+    """Serialize an official trip with the members who joined it."""
+    participants = (
+        db.session.execute(
+            select(TripParticipant).where(TripParticipant.trip_id == trip.id)
+        )
+        .scalars()
+        .all()
+    )
+    attendees = sorted(
+        (
+            {
+                "id": p.user.id,
+                "username": p.user.username,
+                "display_name": p.user.display_name,
+                "role": roles[p.user_id],
+            }
+            for p in participants
+            if p.user_id in roles
+        ),
+        key=lambda a: a["display_name"].lower(),
+    )
+    data = _organization_trip_dict(trip, can_manage)
+    data["attendees"] = attendees
+    data["is_attending"] = any(a["id"] == user_id for a in attendees)
+    data["is_host"] = trip.owner_id == user_id
+    return data
+
+
 @organizations_bp.get("/<int:org_id>/trips")
 @login_required
 @membership_required
@@ -333,12 +374,18 @@ def list_organization_trips(org_id: int):
         for member in [organization.owner, *organization.organizers]
     )
     trips = sorted(organization.trips_shared, key=lambda trip: trip.start_date)
+    roles = _org_roles(org_id)
+    user_id = g.current_user.id
     return jsonify(
         current=[
-            _organization_trip_dict(t, can_manage) for t in trips if not t.is_archived
+            _trip_with_attendance(t, can_manage, roles, user_id)
+            for t in trips
+            if not t.is_archived
         ],
         archived=[
-            _organization_trip_dict(t, can_manage) for t in trips if t.is_archived
+            _trip_with_attendance(t, can_manage, roles, user_id)
+            for t in trips
+            if t.is_archived
         ],
         can_manage=is_org_organizer_owner(org_id, g.current_user.id),
     ), 200
