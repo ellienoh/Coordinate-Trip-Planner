@@ -158,12 +158,12 @@ def create_expense(trip_id):
         amount=amount,
     )
     db.session.add(expense)
-    db.session.commit()
 
     expenses = _fetch_expenses(trip_id)
     summary = _build_summary(expenses, trip)
     if not was_over and summary["is_over_budget"]:
         notify_over_budget(trip_id, g.current_user.id)
+    db.session.commit()
     return jsonify(expense=_expense_to_dict(expense), **summary), 201
 
 
@@ -203,12 +203,11 @@ def update_expense(trip_id, expense_id):
             return err
         expense.amount = amount
 
-    db.session.commit()
-
     expenses = _fetch_expenses(trip_id)
     summary = _build_summary(expenses, trip)
     if not was_over and summary["is_over_budget"]:
         notify_over_budget(trip_id, g.current_user.id)
+    db.session.commit()
     return jsonify(expense=_expense_to_dict(expense), **summary), 200
 
 

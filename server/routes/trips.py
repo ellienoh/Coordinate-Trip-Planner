@@ -247,10 +247,9 @@ def update_trip(trip_id):
             ), 403
         trip.participants_can_edit = bool(data["participants_can_edit"])
 
-    db.session.commit()
-
     if _notify_over_budget:
         notify_over_budget(trip.id, g.current_user.id)
+    db.session.commit()
 
     return (
         jsonify(

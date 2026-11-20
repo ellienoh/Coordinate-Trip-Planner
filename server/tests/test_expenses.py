@@ -971,6 +971,174 @@ class TestOverBudgetNotificationStub:
 
 
 # ---------------------------------------------------------------------------
+# Over-budget notification integration: real Notification rows
+# ---------------------------------------------------------------------------
+
+_NOTIF_PARTICIPANT = "s11_notif_part"
+_NOTIF_PENDING = "s11_notif_pend"
+
+
+@pytest.fixture()
+def notif_trip(client):
+    """Trip with a $500 budget used exclusively by notification recipient tests."""
+    res = client.post(
+        "/api/trips",
+        json={
+            "title": "Notif Budget Trip",
+            "start_date": "2027-05-01",
+            "end_date": "2027-05-10",
+            "budget": "500.00",
+        },
+    )
+    assert res.status_code == 201
+    return res.get_json()["id"]
+
+
+@pytest.fixture()
+def notif_participant(app, notif_trip, client):
+    """An accepted participant on notif_trip; yields (client, user_id)."""
+    _delete_test_user(app, _NOTIF_PARTICIPANT)
+    c = app.test_client()
+    data = _signup_test_user(c, _NOTIF_PARTICIPANT, "s11npart@coord.test", "S11 NP")
+    r = client.post(
+        f"/api/trips/{notif_trip}/participants",
+        json={"username": _NOTIF_PARTICIPANT},
+    )
+    assert r.status_code == 201
+    r = client.patch(
+        f"/api/trips/{notif_trip}/participants/{_NOTIF_PARTICIPANT}",
+        json={"can_edit": True},
+    )
+    assert r.status_code == 200
+    yield c, data["id"]
+    _delete_test_user(app, _NOTIF_PARTICIPANT)
+
+
+@pytest.fixture()
+def notif_pending(app, notif_trip, client):
+    """A user with a pending invitation to notif_trip; yields (client, user_id)."""
+    _delete_test_user(app, _NOTIF_PENDING)
+    c = app.test_client()
+    _signup_test_user(c, _NOTIF_PENDING, "s11npend@coord.test", "S11 Pend")
+    r = client.post(
+        f"/api/trips/{notif_trip}/invitations",
+        json={"username": _NOTIF_PENDING},
+    )
+    assert r.status_code == 201
+    yield c
+    _delete_test_user(app, _NOTIF_PENDING)
+
+
+def _get_notifs(c):
+    """Return all notification messages for the given client."""
+    res = c.get("/api/notifs")
+    assert res.status_code == 200
+    data = res.get_json()
+    return [n["message"] for n in data["read"] + data["not_read"]]
+
+
+class TestOverBudgetNotificationIntegration:
+    """Real Notification rows are created with correct recipients and content."""
+
+    def test_participant_receives_notification_when_owner_tips_budget(
+        self, client, notif_trip, notif_participant
+    ):
+        """Owner's expense that crosses the budget notifies the accepted participant."""
+        part_client, _ = notif_participant
+        client.post(
+            f"/api/trips/{notif_trip}/expenses",
+            json={"name": "Big Spend", "category": "Other", "amount": "501.00"},
+        )
+        messages = _get_notifs(part_client)
+        assert any("Notif Budget Trip" in m for m in messages)
+
+    def test_owner_receives_notification_when_participant_tips_budget(
+        self, client, notif_trip, notif_participant
+    ):
+        """Participant's expense that crosses the budget notifies the trip owner."""
+        part_client, _ = notif_participant
+        part_client.post(
+            f"/api/trips/{notif_trip}/expenses",
+            json={"name": "Part Spend", "category": "Other", "amount": "501.00"},
+        )
+        owner_messages = _get_notifs(client)
+        assert any("Notif Budget Trip" in m for m in owner_messages)
+
+    def test_triggering_user_is_not_notified(
+        self, client, notif_trip, notif_participant
+    ):
+        """The user who adds the over-budget expense does not receive a notification."""
+        part_client, _ = notif_participant
+        before = _get_notifs(client)
+        client.post(
+            f"/api/trips/{notif_trip}/expenses",
+            json={"name": "Owner Spend", "category": "Other", "amount": "501.00"},
+        )
+        after = _get_notifs(client)
+        new_msgs = [m for m in after if m not in before]
+        assert not any("exceeded its budget" in m for m in new_msgs)
+
+    def test_pending_invitee_not_notified(
+        self, client, notif_trip, notif_participant, notif_pending
+    ):
+        """A user with only a pending invitation does not receive the notification."""
+        client.post(
+            f"/api/trips/{notif_trip}/expenses",
+            json={"name": "Big Spend", "category": "Other", "amount": "501.00"},
+        )
+        messages = _get_notifs(notif_pending)
+        assert not any("exceeded its budget" in m for m in messages)
+
+    def test_notification_message_contains_trip_title(
+        self, client, notif_trip, notif_participant
+    ):
+        """The notification message contains the trip title and budget keyword."""
+        part_client, _ = notif_participant
+        client.post(
+            f"/api/trips/{notif_trip}/expenses",
+            json={"name": "Big Spend", "category": "Other", "amount": "501.00"},
+        )
+        messages = _get_notifs(part_client)
+        assert any(
+            "Notif Budget Trip" in m and "exceeded its budget" in m for m in messages
+        )
+
+    def test_no_duplicate_notification_when_already_over_budget(
+        self, client, notif_trip, notif_participant
+    ):
+        """Second expense while already over budget creates no new notification."""
+        part_client, _ = notif_participant
+        client.post(
+            f"/api/trips/{notif_trip}/expenses",
+            json={"name": "First", "category": "Other", "amount": "501.00"},
+        )
+        before = _get_notifs(part_client)
+        client.post(
+            f"/api/trips/{notif_trip}/expenses",
+            json={"name": "Second", "category": "Other", "amount": "50.00"},
+        )
+        after = _get_notifs(part_client)
+        assert len(after) == len(before)
+
+    def test_no_notification_when_expense_edit_stays_under_budget(
+        self, client, notif_trip, notif_participant
+    ):
+        """Editing an expense that remains under budget creates no notification."""
+        part_client, _ = notif_participant
+        exp = client.post(
+            f"/api/trips/{notif_trip}/expenses",
+            json={"name": "Under", "category": "Other", "amount": "400.00"},
+        ).get_json()["expense"]
+        before = _get_notifs(part_client)
+        client.patch(
+            f"/api/trips/{notif_trip}/expenses/{exp['id']}",
+            json={"amount": "450.00"},
+        )
+        after = _get_notifs(part_client)
+        assert len(after) == len(before)
+
+
+# ---------------------------------------------------------------------------
 # Archived trip: mutations blocked, reads allowed
 # ---------------------------------------------------------------------------
 
