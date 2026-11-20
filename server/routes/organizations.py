@@ -12,7 +12,15 @@ from auth_utils import (
     owner_required,
 )
 from extensions import db
-from models import OrganizationAnnouncement, OrganizationInvitation, Trip, User
+from models import (
+    OrganizationAnnouncement,
+    OrganizationInvitation,
+    Trip,
+    TripAvailability,
+    TripParticipant,
+    TripSuggestion,
+    User,
+)
 from models.organization import (
     ROLE_OWNER,
     Organization,
@@ -303,6 +311,17 @@ def _get_organization_trip(org_id: int, trip_id: int):
     ).scalar_one_or_none()
 
 
+def _remove_org_attendance(org_id: int, user_id: int) -> None:
+    """Take a user off every trip of an organization, with their trip data."""
+    org_trip_ids = select(Trip.id).where(Trip.organization_id == org_id)
+    for model in (TripParticipant, TripAvailability, TripSuggestion):
+        db.session.execute(
+            delete(model).where(
+                model.trip_id.in_(org_trip_ids), model.user_id == user_id
+            )
+        )
+
+
 @organizations_bp.get("/<int:org_id>/trips")
 @login_required
 @membership_required
@@ -323,6 +342,57 @@ def list_organization_trips(org_id: int):
         ],
         can_manage=is_org_organizer_owner(org_id, g.current_user.id),
     ), 200
+
+
+@organizations_bp.post("/<int:org_id>/trips/<int:trip_id>/join")
+@login_required
+@membership_required
+def join_organization_trip(org_id: int, trip_id: int):
+    """Join an official trip so you appear on its attendee list. Members only."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    if trip.is_archived:
+        return jsonify(error="Archived trips cannot be joined"), 403
+    if trip.owner_id == g.current_user.id:
+        return jsonify(error="You are the host of this trip"), 400
+    already_joined = db.session.execute(
+        select(TripParticipant).where(
+            TripParticipant.trip_id == trip_id,
+            TripParticipant.user_id == g.current_user.id,
+        )
+    ).scalar_one_or_none()
+    if already_joined:
+        return jsonify(error="You have already joined this trip"), 409
+    db.session.add(TripParticipant(trip_id=trip_id, user_id=g.current_user.id))
+    db.session.commit()
+    return jsonify(success=True), 201
+
+
+@organizations_bp.post("/<int:org_id>/trips/<int:trip_id>/leave")
+@login_required
+@membership_required
+def leave_organization_trip(org_id: int, trip_id: int):
+    """Leave an official trip you joined. Members only."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    joined = db.session.execute(
+        select(TripParticipant).where(
+            TripParticipant.trip_id == trip_id,
+            TripParticipant.user_id == g.current_user.id,
+        )
+    ).scalar_one_or_none()
+    if joined is None:
+        return jsonify(error="You have not joined this trip"), 400
+    for model in (TripParticipant, TripAvailability, TripSuggestion):
+        db.session.execute(
+            delete(model).where(
+                model.trip_id == trip_id, model.user_id == g.current_user.id
+            )
+        )
+    db.session.commit()
+    return jsonify(success=True), 200
 
 
 @organizations_bp.post("/<int:org_id>/trips")
@@ -699,6 +769,7 @@ def leave_organization(org_id):
             & (member_association_table.c.organization_id == organization.id)
         )
     )
+    _remove_org_attendance(organization.id, user_id)
     db.session.commit()
     organization.member_count -= 1
     db.session.commit()
@@ -851,6 +922,7 @@ def remove_member(org_id, user_id):
             & (member_association_table.c.organization_id == organization.id)
         )
     )
+    _remove_org_attendance(organization.id, user_id)
     db.session.commit()
     organization.member_count -= 1
     db.session.commit()
