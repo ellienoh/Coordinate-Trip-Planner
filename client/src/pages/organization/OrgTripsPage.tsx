@@ -3,6 +3,13 @@ import { useNavigate, useParams } from "react-router";
 import { API_BASE } from "@/config";
 import styles from "./OrgTripsPage.module.css";
 
+type Attendee = {
+    id: number;
+    username: string;
+    display_name: string;
+    role: string;
+};
+
 type OrganizationTrip = {
     id: number;
     title: string;
@@ -10,6 +17,9 @@ type OrganizationTrip = {
     end_date: string;
     is_archived: boolean;
     can_manage: boolean;
+    attendees: Attendee[];
+    is_attending: boolean;
+    is_host: boolean;
 };
 
 type TripForm = {
@@ -95,6 +105,20 @@ export function OrgTripsPage() {
         }
     }
 
+    async function change_attendance(trip: OrganizationTrip, action: "join" | "leave") {
+        set_error(null);
+        const response = await fetch(
+            `${API_BASE}/api/orgs/${org_id}/trips/${trip.id}/${action}`,
+            { method: "POST", credentials: "include" },
+        );
+        if (!response.ok) {
+            const data = await response.json();
+            set_error(data.error || `Could not ${action} trip.`);
+            return;
+        }
+        await load_trips();
+    }
+
     async function archive_trip(trip: OrganizationTrip) {
         const action = trip.is_archived ? "restore" : "archive";
         if (!window.confirm(`${action[0].toUpperCase()}${action.slice(1)} this trip?`)) return;
@@ -175,8 +199,25 @@ export function OrgTripsPage() {
                     <div className={styles.trip_item_header}>
                         <h3 className={styles.trip_title}><strong>{trip.title}</strong> {trip.is_archived && "(Archived)"}</h3>
                         <p className={styles.trip_dates}><strong>{trip.start_date}</strong> to <strong>{trip.end_date}</strong></p>
+                        <p className={styles.attendees_title}><strong>Attending ({trip.attendees.length})</strong></p>
+                        {trip.attendees.length === 0 ? (
+                            <p className={styles.attendees_empty}>No one has joined yet.</p>
+                        ) : (
+                            <ul className={styles.attendees}>
+                                {trip.attendees.map(attendee => (
+                                    <li key={attendee.id}>{attendee.display_name} ({attendee.role})</li>
+                                ))}
+                            </ul>
+                        )}
                     </div>
                     <div className={styles.org_item_actions}>
+                        {trip.is_host && <span className={styles.host_label}>You are the host</span>}
+                        {!trip.is_host && !trip.is_archived && !trip.is_attending && (
+                            <button className={styles.join_button} onClick={() => change_attendance(trip, "join")}>Join trip</button>
+                        )}
+                        {!trip.is_host && trip.is_attending && (
+                            <button className={styles.leave_button} onClick={() => change_attendance(trip, "leave")}>Leave trip</button>
+                        )}
                         <button
                             className={styles.view_details_button}
                             onClick={() => navigate(`/trips/${trip.id}`, {
