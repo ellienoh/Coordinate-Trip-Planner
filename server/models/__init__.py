@@ -3,6 +3,7 @@
 from models.activity import Activity
 from models.bug_report import BugReport
 from models.friend_request import FriendRequest
+from models.notification import Notification
 from models.organization import Organization
 from models.organization_announcement import OrganizationAnnouncement
 from models.organization_invitation import OrganizationInvitation
@@ -20,6 +21,7 @@ __all__ = [
     "Activity",
     "BugReport",
     "FriendRequest",
+    "Notification",
     "Organization",
     "OrganizationAnnouncement",
     "OrganizationInvitation",

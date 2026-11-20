@@ -15,6 +15,7 @@ from routes.bug_reports import bug_reports_bp
 from routes.chat import chat_bp
 from routes.friends import friends_bp
 from routes.geocode import geocode_bp
+from routes.notifications import notifs_bp
 from routes.organizations import organizations_bp
 from routes.profile import profile_bp
 from routes.trips import trips_bp
@@ -55,6 +56,7 @@ def create_app(test_config=None) -> Flask:
     app.register_blueprint(organizations_bp)
     app.register_blueprint(geocode_bp)
     app.register_blueprint(chat_bp)
+    app.register_blueprint(notifs_bp)
 
     @app.errorhandler(413)
     def too_large(_error):
