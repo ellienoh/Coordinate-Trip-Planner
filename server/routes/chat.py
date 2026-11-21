@@ -5,7 +5,7 @@ import click
 from flask import Blueprint, current_app, g, jsonify
 from stream_chat import StreamChat
 
-from auth_utils import login_required, membership_required
+from auth_utils import login_required, organizer_required
 from extensions import db
 from models import Organization, User
 from utils.privacy import can_send_message
@@ -84,7 +84,7 @@ def start_dm(user_id):
 
 @chat_bp.post("/org_chat/<int:org_id>")
 @login_required
-@membership_required
+@organizer_required
 def start_org_chat(org_id):
     """Get or create a group chat for the current organization's members."""
     me = g.current_user
@@ -104,6 +104,7 @@ def start_org_chat(org_id):
         },
     )
     resp = channel.create(str(me.id))
+    channel.update({"name": organization.title})
     return jsonify(channel_id=resp["channel"]["id"], cid=resp["channel"]["cid"]), 200
 
 

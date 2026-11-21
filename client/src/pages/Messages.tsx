@@ -67,6 +67,14 @@ export default function Messages() {
   const other_name = (ch: Channel) => {
     const data = ch.data;
     if (data && "name" in data && typeof data.name === "string") return data.name;
+    const custom_data = data?.custom;
+    if (
+      custom_data &&
+      "name" in custom_data &&
+      typeof custom_data.name === "string"
+    ) {
+      return custom_data.name;
+    }
     return (
       Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)?.user
         ?.name ?? "Unknown"

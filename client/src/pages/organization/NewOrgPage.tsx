@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { API_BASE } from "@/config";
+import { start_org_chat } from "@/api/chat";
 
 export default function NewOrgPage() {
     const navigate = useNavigate();
@@ -43,7 +44,6 @@ export default function NewOrgPage() {
         }
         
         try {
-            // Send POST request to create a new trip
             const res = await fetch(`${API_BASE}/api/orgs`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -56,18 +56,23 @@ export default function NewOrgPage() {
                     request_to_join: request_to_join,
                 }),
             });
-
-            // Handle response
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while creating the organization.');
 
-            navigate(`/my-orgs`);
+            let org_id = data.id;
+            const { channel_id } = await start_org_chat(org_id);
 
+            navigate(`/messages?c=${channel_id}`);
+            //navigate(`/my-orgs`);
+            
         } catch (err: any) {
-            set_error(err.message);
+            set_error(err instanceof Error ? err.message : "Couldn't start the organization chat.");
         } finally {
             set_submitting(false);
         }
+
+        
+
     };
 
     const title_max_length = 30;

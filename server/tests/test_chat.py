@@ -271,7 +271,7 @@ class TestStartOrganizationChat:
     ):
         res = member_client.post(f"/api/chat/org_chat/{open_organization}")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Only members have permission"
+        assert res.get_json()["error"] == "Only organizers or owner have permission"
         stream.channel.assert_not_called()
 
     def test_org_chat_success_includes_all_members(
@@ -296,6 +296,9 @@ class TestStartOrganizationChat:
         assert channel_data["name"] == "Story7 Test Organization"
         assert set(channel_data["members"]) == {str(owner["id"]), str(member["id"])}
         stream.channel.return_value.create.assert_called_once_with(str(owner["id"]))
+        stream.channel.return_value.update.assert_called_once_with(
+            {"name": "Story7 Test Organization"}
+        )
         assert {call.args[0]["id"] for call in stream.upsert_user.call_args_list} == {
             str(owner["id"]),
             str(member["id"]),
