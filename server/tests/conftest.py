@@ -203,6 +203,17 @@ def app():
     )
 
 
+@pytest.fixture(autouse=True)
+def disable_org_chat_membership_sync(monkeypatch):
+    """Keep organization tests from making external Stream requests."""
+    monkeypatch.setattr(
+        "routes.organizations.add_member_to_org_chat", lambda *_args: None
+    )
+    monkeypatch.setattr(
+        "routes.organizations.remove_member_from_org_chat", lambda *_args: None
+    )
+
+
 @pytest.fixture()
 def logged_out_client(app):
     """A client with no session, user not authenticated."""

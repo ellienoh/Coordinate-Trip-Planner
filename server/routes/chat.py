@@ -108,6 +108,87 @@ def start_org_chat(org_id):
     return jsonify(channel_id=resp["channel"]["id"], cid=resp["channel"]["cid"]), 200
 
 
+def _existing_org_chat_channel(org_id):
+    channel_id = f"org-{org_id}"
+    response = get_chat().query_channels(
+        {"type": "messaging", "id": channel_id}, limit=1
+    )
+    if not response["channels"]:
+        return None
+    return get_chat().channel("messaging", channel_id)
+
+
+def add_member_to_org_chat(org_id, user):
+    """Add an organization member to its chat if that chat already exists."""
+    channel = _existing_org_chat_channel(org_id)
+    if channel is None:
+        return False
+
+    get_chat().upsert_user({"id": str(user.id), "name": user.display_name})
+    channel.add_members([str(user.id)])
+    return True
+
+
+def remove_member_from_org_chat(org_id, user_id):
+    """Remove a user from an existing organization chat."""
+    channel = _existing_org_chat_channel(org_id)
+    if channel is None:
+        return False
+
+    channel.remove_members([str(user_id)])
+    return True
+
+
+def delete_existing_org_chat(org_id):
+    """Delete an organization chat"""
+    channel = _existing_org_chat_channel(org_id)
+    if channel is None:
+        return False
+    channel.delete(hard=True)
+    return True
+
+
+@chat_bp.post("/org_chat/<int:org_id>/members/<int:user_id>")
+@login_required
+@organizer_required
+def add_org_chat_member(org_id, user_id):
+    """Add an organization member to its chat."""
+    organization = db.session.get(Organization, org_id)
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify(error="User not found."), 404
+    if user not in organization.all_members:
+        return jsonify(error="User is not a member of this organization."), 400
+    if not add_member_to_org_chat(org_id, user):
+        return jsonify(error="Organization chat not found."), 404
+    return jsonify(success=True), 200
+
+
+@chat_bp.delete("/org_chat/<int:org_id>/members/<int:user_id>")
+@login_required
+@organizer_required
+def remove_org_chat_member(org_id, user_id):
+    """Remove a user from an organization chat without changing org membership."""
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify(error="User not found."), 404
+    if not remove_member_from_org_chat(org_id, user_id):
+        return jsonify(error="Organization chat not found."), 404
+    return jsonify(success=True), 200
+
+
+@chat_bp.delete("/org_chat/<int:org_id>")
+@login_required
+@organizer_required
+def delete_org_chat(org_id):
+    """Permanently delete an organization's chat for all of its members."""
+    channel = _existing_org_chat_channel(org_id)
+    if channel is None:
+        return jsonify(error="Organization chat not found."), 404
+    channel.delete(hard=True)
+    return jsonify(success=True), 200
+
+
 @chat_bp.cli.command("setup-permissions")
 def setup_permissions():
     """Restrict Stream so only the backend can create DMs or change members."""

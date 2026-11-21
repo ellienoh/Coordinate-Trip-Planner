@@ -60,6 +60,7 @@ def stream(monkeypatch):
     """Replace the Stream client with a mock so no real API calls are made."""
     fake = MagicMock()
     fake.create_token.return_value = "fake-token"
+    fake.query_channels.return_value = {"channels": []}
     fake.channel.return_value.create.return_value = {
         "channel": {"id": "dm123", "cid": "messaging:dm123"}
     }
@@ -303,6 +304,104 @@ class TestStartOrganizationChat:
             str(owner["id"]),
             str(member["id"]),
         }
+
+
+class TestOrganizationChatMembership:
+    def test_add_member_requires_organization_membership(
+        self, client, diff_client, open_organization, stream
+    ):
+        user = diff_client.get("/api/auth/me").get_json()
+
+        res = client.post(
+            f"/api/chat/org_chat/{open_organization}/members/{user['id']}"
+        )
+
+        assert res.status_code == 400
+        assert res.get_json()["error"] == "User is not a member of this organization."
+        stream.query_channels.assert_not_called()
+
+    def test_add_member_to_org_chat(
+        self, client, member_client, open_organization, stream
+    ):
+        member_client.post(f"/api/orgs/{open_organization}/join")
+        member = member_client.get("/api/auth/me").get_json()
+        stream.query_channels.return_value = {
+            "channels": [{"channel": {"id": f"org-{open_organization}"}}]
+        }
+
+        res = client.post(
+            f"/api/chat/org_chat/{open_organization}/members/{member['id']}"
+        )
+
+        assert res.status_code == 200
+        stream.channel.return_value.add_members.assert_called_once_with(
+            [str(member["id"])]
+        )
+
+    def test_remove_member_from_org_chat(
+        self, client, member_client, open_organization, stream
+    ):
+        member_client.post(f"/api/orgs/{open_organization}/join")
+        member = member_client.get("/api/auth/me").get_json()
+        stream.query_channels.return_value = {
+            "channels": [{"channel": {"id": f"org-{open_organization}"}}]
+        }
+
+        res = client.delete(
+            f"/api/chat/org_chat/{open_organization}/members/{member['id']}"
+        )
+
+        assert res.status_code == 200
+        stream.channel.return_value.remove_members.assert_called_once_with(
+            [str(member["id"])]
+        )
+        organization = client.get(f"/api/orgs/{open_organization}").get_json()
+        member_usernames = [item["username"] for item in organization["members"]]
+        assert member["username"] in member_usernames
+
+    def test_organization_chat_membership_syncs_on_join_and_leave(
+        self, member_client, open_organization, monkeypatch
+    ):
+        synced = []
+        monkeypatch.setattr(
+            "routes.organizations.add_member_to_org_chat",
+            lambda org_id, user: synced.append(("add", org_id, user.id)),
+        )
+        monkeypatch.setattr(
+            "routes.organizations.remove_member_from_org_chat",
+            lambda org_id, user_id: synced.append(("remove", org_id, user_id)),
+        )
+        member_id = member_client.get("/api/auth/me").get_json()["id"]
+
+        joined = member_client.post(f"/api/orgs/{open_organization}/join")
+        left = member_client.post(f"/api/orgs/{open_organization}/leave")
+
+        assert joined.status_code == 200
+        assert left.status_code == 200
+        assert synced == [
+            ("add", open_organization, member_id),
+            ("remove", open_organization, member_id),
+        ]
+
+
+class TestDeleteOrganizationChat:
+    def test_delete_organization_chat(self, client, open_organization, stream):
+        stream.query_channels.return_value = {
+            "channels": [{"channel": {"id": f"org-{open_organization}"}}]
+        }
+
+        res = client.delete(f"/api/chat/org_chat/{open_organization}")
+
+        assert res.status_code == 200
+        stream.channel.return_value.delete.assert_called_once_with(hard=True)
+
+    def test_delete_organization_chat_requires_organizer(
+        self, member_client, open_organization, stream
+    ):
+        res = member_client.delete(f"/api/chat/org_chat/{open_organization}")
+
+        assert res.status_code == 403
+        stream.query_channels.assert_not_called()
 
 
 # ===========================================================================

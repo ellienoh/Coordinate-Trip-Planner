@@ -19,6 +19,11 @@ from models.organization import (
     member_association_table,
     organization_join_requests_table,
 )
+from routes.chat import (
+    add_member_to_org_chat,
+    delete_existing_org_chat,
+    remove_member_from_org_chat,
+)
 from utils.permissions import can_manage_trip, is_org_organizer_owner
 from utils.privacy import get_block_message
 
@@ -471,6 +476,8 @@ def delete_organization(org_id):
     db.session.delete(organization)
     db.session.commit()
 
+    delete_existing_org_chat(org_id)
+
     return jsonify(success=True), 200
 
 
@@ -618,6 +625,7 @@ def accept_join_request(org_id, user_id):
     db.session.commit()
     organization.member_count += 1
     db.session.commit()
+    add_member_to_org_chat(organization.id, user)
 
     return jsonify(success=True), 200
 
@@ -678,6 +686,7 @@ def join_organization(org_id):
     db.session.commit()
     organization.member_count += 1
     db.session.commit()
+    add_member_to_org_chat(organization.id, g.current_user)
 
     return jsonify(success=True), 200
 
@@ -702,6 +711,7 @@ def leave_organization(org_id):
     db.session.commit()
     organization.member_count -= 1
     db.session.commit()
+    remove_member_from_org_chat(organization.id, user_id)
 
     return jsonify(success=True), 200
 
@@ -854,6 +864,7 @@ def remove_member(org_id, user_id):
     db.session.commit()
     organization.member_count -= 1
     db.session.commit()
+    remove_member_from_org_chat(organization.id, user_id)
 
     return jsonify(success=True), 200
 
@@ -1028,6 +1039,7 @@ def accept_invite(org_id):
     db.session.commit()
     organization.member_count += 1
     db.session.commit()
+    add_member_to_org_chat(organization.id, g.current_user)
 
     return jsonify(success=True), 200
 
