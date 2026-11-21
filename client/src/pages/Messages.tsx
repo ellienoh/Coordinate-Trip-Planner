@@ -58,10 +58,20 @@ export default function Messages() {
     };
   }, [active]);
 
-  /** Name of the other person in a direct conversation. */
-  const other_name = (ch: Channel) =>
-    Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)?.user
-      ?.name ?? "Unknown";
+  // /** Name of the other person in a direct conversation. */
+  // const other_name = (ch: Channel) =>
+  //   Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)?.user
+  //     ?.name ?? "Unknown";
+
+  /** Group channels have a name; direct messages use the other person's name. */
+  const other_name = (ch: Channel) => {
+    const data = ch.data;
+    if (data && "name" in data && typeof data.name === "string") return data.name;
+    return (
+      Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)?.user
+        ?.name ?? "Unknown"
+    );
+  };
 
   function open_conversation(ch: Channel) {
     set_send_error("");

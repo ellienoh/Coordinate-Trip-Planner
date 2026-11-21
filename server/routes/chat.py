@@ -5,9 +5,9 @@ import click
 from flask import Blueprint, current_app, g, jsonify
 from stream_chat import StreamChat
 
-from auth_utils import login_required
+from auth_utils import login_required, membership_required
 from extensions import db
-from models import User
+from models import Organization, User
 from utils.privacy import can_send_message
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
@@ -77,6 +77,31 @@ def start_dm(user_id):
     get_chat().upsert_user({"id": str(other.id), "name": other.display_name})
     channel = get_chat().channel(
         "messaging", data={"members": [str(me.id), str(other.id)]}
+    )
+    resp = channel.create(str(me.id))
+    return jsonify(channel_id=resp["channel"]["id"], cid=resp["channel"]["cid"]), 200
+
+
+@chat_bp.post("/org_chat/<int:org_id>")
+@login_required
+@membership_required
+def start_org_chat(org_id):
+    """Get or create a group chat for the current organization's members."""
+    me = g.current_user
+    organization = db.session.get(Organization, org_id)
+    if organization is None:
+        return jsonify(error="Organization not found."), 404
+
+    for member in organization.all_members:
+        get_chat().upsert_user({"id": str(member.id), "name": member.display_name})
+
+    channel = get_chat().channel(
+        "messaging",
+        f"org-{organization.id}",
+        data={
+            "name": organization.title,
+            "members": [str(member.id) for member in organization.all_members],
+        },
     )
     resp = channel.create(str(me.id))
     return jsonify(channel_id=resp["channel"]["id"], cid=resp["channel"]["cid"]), 200

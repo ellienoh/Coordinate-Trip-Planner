@@ -15,3 +15,15 @@ export async function start_dm(user_id: number): Promise<{ channel_id: string; c
   if (!res.ok) throw new Error(data.error ?? "Couldn't start the conversation.");
   return data;
 }
+
+export async function start_org_chat(
+  org_id: number,
+): Promise<{ channel_id: string; cid: string }> {
+  const res = await fetch(`${API_BASE}/api/chat/org_chat/${org_id}`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? "Couldn't start the organization chat.");
+  return data;
+}

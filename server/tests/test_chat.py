@@ -255,6 +255,54 @@ class TestStartDirectMessage:
 
 
 # ===========================================================================
+# Starting an organization group conversation
+# ===========================================================================
+
+
+class TestStartOrganizationChat:
+    def test_org_chat_logged_out(self, logged_out_client, open_organization, stream):
+        res = logged_out_client.post(f"/api/chat/org_chat/{open_organization}")
+        assert res.status_code == 401
+        assert res.get_json()["error"] == "Authentication required"
+        stream.channel.assert_not_called()
+
+    def test_org_chat_requires_membership(
+        self, member_client, open_organization, stream
+    ):
+        res = member_client.post(f"/api/chat/org_chat/{open_organization}")
+        assert res.status_code == 403
+        assert res.get_json()["error"] == "Only members have permission"
+        stream.channel.assert_not_called()
+
+    def test_org_chat_success_includes_all_members(
+        self, client, member_client, open_organization, stream
+    ):
+        joined = member_client.post(f"/api/orgs/{open_organization}/join")
+        assert joined.status_code == 200, joined.get_json()
+        owner = client.get("/api/auth/me").get_json()
+        member = member_client.get("/api/auth/me").get_json()
+
+        res = client.post(f"/api/chat/org_chat/{open_organization}")
+
+        assert res.status_code == 200
+        assert res.get_json() == {
+            "channel_id": "dm123",
+            "cid": "messaging:dm123",
+        }
+        channel_type, channel_id = stream.channel.call_args.args
+        channel_data = stream.channel.call_args.kwargs["data"]
+        assert channel_type == "messaging"
+        assert channel_id == f"org-{open_organization}"
+        assert channel_data["name"] == "Story7 Test Organization"
+        assert set(channel_data["members"]) == {str(owner["id"]), str(member["id"])}
+        stream.channel.return_value.create.assert_called_once_with(str(owner["id"]))
+        assert {call.args[0]["id"] for call in stream.upsert_user.call_args_list} == {
+            str(owner["id"]),
+            str(member["id"]),
+        }
+
+
+# ===========================================================================
 # Freezing conversations on block / unblock
 # ===========================================================================
 
