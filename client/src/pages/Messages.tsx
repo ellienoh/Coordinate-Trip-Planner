@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { nsToDate, type Channel, type LocalMessage } from "stream-chat";
 import { useChatClient } from "@/hooks/useChatClient";
+import NewGroupForm from "./NewGroupForm";
+
+type CoordinateChannelData = { name?: string; owner_id?: string };
+
+const channel_data = (ch: Channel) =>
+  (ch.data?.custom ?? {}) as CoordinateChannelData;
 
 export default function Messages() {
   const { client, error } = useChatClient();
@@ -12,6 +18,16 @@ export default function Messages() {
   const [frozen, set_frozen] = useState(false);
   const [draft, set_draft] = useState("");
   const [send_error, set_send_error] = useState("");
+  const [show_new_group, set_show_new_group] = useState(false);
+
+  async function handle_group_created(channel_id: string) {
+    if (!client) return;
+    const ch = client.channel("group", channel_id);
+    await ch.watch();
+    set_channels((prev) => [ch, ...prev.filter((c) => c.cid !== ch.cid)]);
+    set_active(ch);
+    set_show_new_group(false);
+  }
 
   // Load the user's conversations, newest first
   useEffect(() => {
@@ -20,7 +36,7 @@ export default function Messages() {
     let cancelled = false;
     client
       .queryChannelsAndHydrate({
-        filter_conditions: { type: "messaging", members: { $in: [my_id] } },
+        filter_conditions: { type: { $in: ["messaging", "group"] }, members: { $in: [my_id] } },
         sort: [{ field: "last_message_at", direction: -1 }],
         watch: true,
         state: true,
@@ -58,22 +74,12 @@ export default function Messages() {
     };
   }, [active]);
 
-  /** Group channels have a name; direct messages use the other person's name. */
-  const other_name = (ch: Channel) => {
-    const data = ch.data;
-    if (data && "name" in data && typeof data.name === "string") return data.name;
-    const custom_data = data?.custom;
-    if (
-      custom_data &&
-      "name" in custom_data &&
-      typeof custom_data.name === "string"
-    ) {
-      return custom_data.name;
-    }
-    return (
-      Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)?.user
-        ?.name ?? "Unknown"
-    );
+  const conversation_title = (ch: Channel) => {
+    if (ch.type === "group") console.log(ch.cid, ch.data);
+    return ch.type === "group"
+      ? channel_data(ch).name ?? "Unnamed group"
+      : Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)?.user
+          ?.name ?? "Unknown";
   };
 
   function open_conversation(ch: Channel) {
@@ -100,22 +106,36 @@ export default function Messages() {
   return (
     <div className="messages-page">
       <aside>
+        {/* NEW: opens the form in the right-hand panel */}
+        <button type="button" onClick={() => set_show_new_group(true)}>
+          New group
+        </button>
+
         {channels.length === 0 && <p>No conversations yet.</p>}
         {channels.map((ch) => (
           <button
             key={ch.cid}
-            onClick={() => open_conversation(ch)}
+            onClick={() => {
+              set_show_new_group(false); // NEW: picking a chat closes the form
+              open_conversation(ch);
+            }}
             aria-current={ch.cid === active?.cid}
           >
-            {other_name(ch)}
+            {conversation_title(ch)}
           </button>
         ))}
       </aside>
 
       <section>
-        {active ? (
+        {/* NEW: form takes over the panel while it's open */}
+        {show_new_group ? (
+          <NewGroupForm
+            on_created={handle_group_created}
+            on_cancel={() => set_show_new_group(false)}
+          />
+        ) : active ? (
           <>
-            <h2>{other_name(active)}</h2>
+            <h2>{conversation_title(active)}</h2>
             <ul>
               {messages.map((m) => (
                 <li key={m.id}>
