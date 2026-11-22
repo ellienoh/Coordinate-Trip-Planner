@@ -4,11 +4,36 @@ from functools import lru_cache
 
 from flask import Blueprint, current_app, g, jsonify, request
 from stream_chat import StreamChat
+from stream_chat.base.exceptions import StreamAPIException
 
 from auth_utils import login_required, membership_required, organizer_required
 from extensions import db
 from models import Organization, User
 from utils.privacy import can_send_message
+
+GROUP_TYPE = "group"
+
+# Channel management that should only happen through the backend
+GROUP_BACKEND_ONLY = {
+    "create-channel",
+    "update-channel",
+    "update-channel-owner",
+    "update-channel-members",
+    "update-channel-members-owner",
+    "delete-channel",
+    "delete-channel-owner",
+    "truncate-channel-owner",
+    "recreate-channel-owner",
+    "remove-own-channel-membership",
+    "remove-own-channel-membership-owner",
+}
+DM_BACKEND_ONLY = {"create-channel", "update-channel-members-owner"}
+CLIENT_ROLES = ("user", "channel_member")
+
+
+def _strip(perms, remove):
+    return [p for p in perms if p not in remove]
+
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
 
@@ -364,3 +389,41 @@ def delete_org_chat_message(org_id, channel_id, message_id):
 #     for org in db.session.execute(db.select(Organization)).scalars():
 #         ok = default_org_chat(org)
 #         click.echo(f"org {org.id}: {'ok' if ok else 'FAILED'}")
+@chat_bp.cli.command("setup-permissions")
+@click.option(
+    "--dry-run", is_flag=True, help="Print the grants without changing Stream."
+)
+def setup_permissions(dry_run):
+    """
+    Configure Stream so only the backend can create chats or change members.
+    """
+    chat = get_chat()
+    messaging = chat.get_channel_type("messaging")["grants"]
+
+    dm_grants = {"user": _strip(messaging["user"], DM_BACKEND_ONLY)}
+    group_grants = {
+        role: _strip(messaging.get(role, []), GROUP_BACKEND_ONLY)
+        for role in CLIENT_ROLES
+    }
+
+    if dry_run:
+        for label, grants in (("messaging", dm_grants), (GROUP_TYPE, group_grants)):
+            for role, perms in grants.items():
+                click.echo(f"[{label}] {role}: {', '.join(sorted(perms)) or '(none)'}")
+        return
+
+    chat.update_channel_type("messaging", grants=dm_grants)
+    click.echo("Stream messaging permissions updated.")
+
+    try:
+        chat.get_channel_type(GROUP_TYPE)
+        exists = True
+    except StreamAPIException:
+        exists = False
+
+    if exists:
+        chat.update_channel_type(GROUP_TYPE, grants=group_grants)
+        click.echo(f"Stream '{GROUP_TYPE}' channel type updated.")
+    else:
+        chat.create_channel_type({"name": GROUP_TYPE, "grants": group_grants})
+        click.echo(f"Stream '{GROUP_TYPE}' channel type created.")
