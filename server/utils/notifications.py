@@ -2,8 +2,10 @@
 
 from datetime import datetime, timezone
 
+from sqlalchemy import select
+
 from extensions import db
-from models import Notification, Organization, Trip
+from models import Notification, Organization, Trip, TripParticipant
 
 
 def _notif(user_id: int, message: str) -> Notification:
@@ -46,3 +48,35 @@ def notify_org_invitation(org_id: int, invitee_id: int) -> None:
         return
     msg = f'You were invited to join the organization "{org.title}"'
     db.session.add(_notif(invitee_id, msg))
+
+
+def notify_itinerary_modified(
+    trip: Trip,
+    activity_title: str,
+    actor_id: int,
+    actor_name: str,
+    action: str,
+) -> None:
+    """Stage notifications for all trip members except the actor. Caller commits.
+
+    action must be one of "create", "update", or "delete".
+    """
+    participant_ids = (
+        db.session.execute(
+            select(TripParticipant.user_id).where(TripParticipant.trip_id == trip.id)
+        )
+        .scalars()
+        .all()
+    )
+    recipients = {trip.owner_id} | set(participant_ids)
+    recipients.discard(actor_id)
+    if not recipients:
+        return
+    if action == "create":
+        msg = f'{actor_name} added "{activity_title}" to "{trip.title}"'
+    elif action == "update":
+        msg = f'{actor_name} updated "{activity_title}" in "{trip.title}"'
+    else:
+        msg = f'{actor_name} removed "{activity_title}" from "{trip.title}"'
+    for uid in recipients:
+        db.session.add(_notif(uid, msg))

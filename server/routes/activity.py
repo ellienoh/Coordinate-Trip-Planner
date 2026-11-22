@@ -11,6 +11,7 @@ from models import Activity, Trip
 from utils.activity_order import insertion_position
 from utils.conflicts import find_conflicts, find_trip_conflicts
 from utils.geocoding import parse_coordinates
+from utils.notifications import notify_itinerary_modified
 from utils.permissions import can_edit_trip, can_view_trip
 from utils.time_utils import parse_optional_time, validate_times
 
@@ -141,6 +142,13 @@ def create_activity(trip_id):
         longitude=longitude,
     )
     db.session.add(activity)
+    notify_itinerary_modified(
+        trip,
+        title,
+        g.current_user.id,
+        g.current_user.display_name or g.current_user.username,
+        "create",
+    )
     db.session.commit()
 
     return jsonify(activity_to_dict(activity)), 201
@@ -196,6 +204,20 @@ def update_activity(trip_id, activity_id):
     ).scalar()
     if activity is None:
         return jsonify(error="Activity not found"), 404
+
+    _snap = {
+        k: getattr(activity, k)
+        for k in (
+            "title",
+            "date",
+            "start_time",
+            "end_time",
+            "location",
+            "note",
+            "latitude",
+            "longitude",
+        )
+    }
 
     data = request.get_json(silent=True) or {}
 
@@ -288,6 +310,14 @@ def update_activity(trip_id, activity_id):
             exclude_id=activity.id,
         )
 
+    if any(getattr(activity, k) != v for k, v in _snap.items()):
+        notify_itinerary_modified(
+            trip,
+            activity.title,
+            g.current_user.id,
+            g.current_user.display_name or g.current_user.username,
+            "update",
+        )
     db.session.commit()
 
     return jsonify(activity_to_dict(activity)), 200
@@ -361,7 +391,15 @@ def delete_activity(trip_id, activity_id):
     if activity is None:
         return jsonify(error="Activity not found"), 404
 
+    activity_title = activity.title
     db.session.delete(activity)
+    notify_itinerary_modified(
+        trip,
+        activity_title,
+        g.current_user.id,
+        g.current_user.display_name or g.current_user.username,
+        "delete",
+    )
     db.session.commit()
 
     return jsonify(success=True), 200
@@ -394,7 +432,16 @@ def set_activity_note(trip_id, activity_id):
             400,
         )
 
+    old_note = activity.note
     activity.note = note or None
+    if activity.note != old_note:
+        notify_itinerary_modified(
+            trip,
+            activity.title,
+            g.current_user.id,
+            g.current_user.display_name or g.current_user.username,
+            "update",
+        )
     db.session.commit()
 
     return jsonify(activity_to_dict(activity)), 200
