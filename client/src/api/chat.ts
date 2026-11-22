@@ -1,5 +1,13 @@
 import { API_BASE } from "@/config";
 
+export type CreatedGroup = {
+  channel_id: string;
+  cid: string;
+  name: string;
+  owner_id: number;
+  member_ids: number[];
+};
+
 export async function get_chat_token() {
   const res = await fetch(`${API_BASE}/api/chat/token`, { credentials: "include" });
   if (!res.ok) throw new Error(res.status === 401 ? "unauthorized" : "token_failed");
@@ -90,4 +98,15 @@ export async function remove_org_chat_room_member(
   );
   const data = (await res.json()) as { error?: string };
   if (!res.ok) throw new Error(data.error ?? "Couldn't remove the member from the chat.");
+} 
+export async function create_group(name: string, member_ids: number[]): Promise<CreatedGroup> {
+  const res = await fetch(`${API_BASE}/api/chat/groups`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ name, member_ids }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? "Could not create group.");
+  return data;
 }

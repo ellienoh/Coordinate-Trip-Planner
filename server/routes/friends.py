@@ -298,21 +298,22 @@ def list_friends():
         else r.requester_username
         for r in rows
     }
-    display_names = {}
+
+    users = []
     if friend_names:
         users = (
             db.session.execute(select(User).where(User.username.in_(friend_names)))
             .scalars()
             .all()
         )
-        display_names = {u.username: u.display_name for u in users}
 
     return jsonify(
         friends=[
             {
-                "username": name,
-                "display_name": display_names.get(name),
+                "id": u.id,
+                "username": u.username,
+                "display_name": u.display_name,
             }
-            for name in friend_names
+            for u in users
         ]
     )
