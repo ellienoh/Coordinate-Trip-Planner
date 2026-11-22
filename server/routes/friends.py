@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from extensions import db
 from models import User
 from models.friend_request import FriendRequest
+from utils.notifications import notify_friend_request
 from utils.privacy import get_block_message
 
 friends_bp = Blueprint("friends", __name__, url_prefix="/api")
@@ -102,6 +103,7 @@ def send_friend_request():
         requestee_username=requestee_username,
     )
     db.session.add(fr)
+    notify_friend_request(me.display_name or me.username, requestee.id)
     try:
         db.session.commit()
     except IntegrityError:

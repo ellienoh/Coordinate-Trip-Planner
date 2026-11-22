@@ -1,10 +1,21 @@
 """Tests for friend request endpoints."""
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from extensions import db as _db
+from models import Notification, User
 from models.friend_request import FriendRequest
+
+
+def _delete_fr_user(username: str) -> None:
+    """Delete a fr_ test user, clearing notifications first (no ondelete=CASCADE)."""
+    user = _db.session.execute(select(User).where(User.username == username)).scalar()
+    if user:
+        _db.session.execute(delete(Notification).where(Notification.user_id == user.id))
+    _db.session.execute(delete(User).where(User.username == username))
+    _db.session.commit()
+
 
 # ---------------------------------------------------------------------------
 # Module-scoped users (created once for the whole module)
@@ -28,40 +39,37 @@ def _signup(client, username):
 @pytest.fixture(scope="module")
 def user_a(app):
     """User A — the primary actor for most tests."""
+    with app.app_context():
+        _delete_fr_user("fr_user_a")
     with app.test_client() as c:
         data = _signup(c, "fr_user_a")
     yield data
     with app.app_context():
-        from models import User
-
-        _db.session.execute(delete(User).where(User.username == "fr_user_a"))
-        _db.session.commit()
+        _delete_fr_user("fr_user_a")
 
 
 @pytest.fixture(scope="module")
 def user_b(app):
     """User B — the target for most tests."""
+    with app.app_context():
+        _delete_fr_user("fr_user_b")
     with app.test_client() as c:
         data = _signup(c, "fr_user_b")
     yield data
     with app.app_context():
-        from models import User
-
-        _db.session.execute(delete(User).where(User.username == "fr_user_b"))
-        _db.session.commit()
+        _delete_fr_user("fr_user_b")
 
 
 @pytest.fixture(scope="module")
 def user_c(app):
     """User C — used for multi-party tests."""
+    with app.app_context():
+        _delete_fr_user("fr_user_c")
     with app.test_client() as c:
         data = _signup(c, "fr_user_c")
     yield data
     with app.app_context():
-        from models import User
-
-        _db.session.execute(delete(User).where(User.username == "fr_user_c"))
-        _db.session.commit()
+        _delete_fr_user("fr_user_c")
 
 
 # ---------------------------------------------------------------------------
@@ -71,9 +79,19 @@ def user_c(app):
 
 @pytest.fixture(autouse=True)
 def _clear_friend_requests(app):
-    """Delete all FriendRequest rows before each test."""
+    """Delete all FriendRequest and triggered Notification rows before each test."""
     with app.app_context():
         _db.session.execute(delete(FriendRequest))
+        # Clear notifications for fr_ users so user teardown can delete them cleanly.
+        user_ids = (
+            _db.session.execute(select(User.id).where(User.username.like("fr_%")))
+            .scalars()
+            .all()
+        )
+        if user_ids:
+            _db.session.execute(
+                delete(Notification).where(Notification.user_id.in_(user_ids))
+            )
         _db.session.commit()
     yield
 

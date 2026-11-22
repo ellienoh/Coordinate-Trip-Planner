@@ -19,6 +19,7 @@ from models.organization import (
     member_association_table,
     organization_join_requests_table,
 )
+from utils.notifications import notify_org_invitation
 from utils.permissions import can_manage_trip, is_org_organizer_owner
 from utils.privacy import get_block_message
 
@@ -905,6 +906,7 @@ def invite_user(org_id):
             inviter_id=g.current_user.id,
         )
     )
+    notify_org_invitation(organization.id, invitee.id)
     db.session.commit()
 
     return jsonify(
