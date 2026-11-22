@@ -65,3 +65,29 @@ export async function delete_org_chat_room(
   const data = (await res.json()) as { error?: string };
   if (!res.ok) throw new Error(data.error ?? "Couldn't delete the chat.");
 }
+
+export async function add_org_chat_room_member(
+  org_id: string,
+  channel_id: string,
+  user_id: number,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/chat/org/${org_id}/chats/${encodeURIComponent(channel_id)}/members/${user_id}`,
+    { method: "POST", credentials: "include" },
+  );
+  const data = (await res.json()) as { error?: string };
+  if (!res.ok) throw new Error(data.error ?? "Couldn't add the member to the chat.");
+}
+
+export async function remove_org_chat_room_member(
+  org_id: string,
+  channel_id: string,
+  user_id: number,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/chat/org/${org_id}/chats/${encodeURIComponent(channel_id)}/members/${user_id}`,
+    { method: "DELETE", credentials: "include" },
+  );
+  const data = (await res.json()) as { error?: string };
+  if (!res.ok) throw new Error(data.error ?? "Couldn't remove the member from the chat.");
+}

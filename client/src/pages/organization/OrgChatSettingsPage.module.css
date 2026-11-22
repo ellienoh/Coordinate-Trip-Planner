@@ -1,0 +1,110 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.back_button {
+  align-self: flex-start;
+  border: 0;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--brand);
+  cursor: pointer;
+  font: inherit;
+}
+
+.page h2 {
+  margin: 0;
+}
+
+.add_form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.add_form label {
+  font-weight: 600;
+}
+
+.add_controls {
+  display: flex;
+  gap: 10px;
+}
+
+.add_controls select {
+  flex: 1;
+  min-width: 0;
+}
+
+.add_controls button,
+.remove_button {
+  border: 0;
+  border-radius: 5px;
+  padding: 8px 14px;
+  background: var(--brand);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.add_controls button:disabled,
+.remove_button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.member_list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.member_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 5px;
+  background: var(--panel-bg);
+}
+
+.member_row > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.member_row span {
+  opacity: 0.75;
+}
+
+.role {
+  text-transform: capitalize;
+}
+
+.remove_button {
+  background: #a83232;
+}
+
+.error {
+  color: #a83232;
+}
+
+@media (max-width: 520px) {
+  .add_controls,
+  .member_row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .remove_button {
+    align-self: flex-start;
+  }
+}

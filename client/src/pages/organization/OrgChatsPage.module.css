@@ -32,6 +32,7 @@
 }
 
 .create_controls button,
+.settings_button,
 .delete_button {
   border: 0;
   border-radius: 5px;
@@ -42,6 +43,7 @@
 }
 
 .create_controls button:disabled,
+.settings_button:disabled,
 .delete_button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
@@ -89,6 +91,10 @@
 
 .delete_button {
   background: #a83232;
+}
+
+.settings_button {
+  background: var(--text);
 }
 
 .error {

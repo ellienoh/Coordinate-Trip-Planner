@@ -128,25 +128,38 @@ export default function OrgChatsPage() {
             return (
               <li className={styles.chat_row} key={chat.cid}>
                 <button
-                  type="button"
-                  className={styles.open_chat}
-                  onClick={() =>
+                    type="button"
+                    className={styles.open_chat}
+                    onClick={() =>
                     navigate(`/messages?c=${encodeURIComponent(chat.channel_id)}`)
-                  }
+                    }
                 >
-                  <span>{chat_name}</span>
-                  {is_default && <span className={styles.default_badge}>Default</span>}
+                    <span>{chat_name}</span>
+                    {is_default && <span className={styles.default_badge}>Default</span>}
                 </button>
                 {can_manage && !is_archived && !is_default && (
-                  <button
-                    type="button"
-                    className={styles.delete_button}
-                    disabled={deleting_id === chat.channel_id}
-                    onClick={() => delete_chat(chat)}
-                    aria-label={`Delete ${chat_name}`}
-                  >
+                    <>
+                    <button
+                        type="button"
+                        className={styles.settings_button}
+                        onClick={() =>
+                          navigate(
+                            `/orgs/${org_id}/chats/${encodeURIComponent(chat.channel_id)}/settings`,
+                          )
+                        }
+                    >
+                        Settings
+                    </button>
+                    <button
+                        type="button"
+                        className={styles.delete_button}
+                        disabled={deleting_id === chat.channel_id}
+                        onClick={() => delete_chat(chat)}
+                        aria-label={`Delete ${chat_name}`}
+                    >
                     {deleting_id === chat.channel_id ? "Deleting..." : "Delete"}
-                  </button>
+                    </button>
+                    </>
                 )}
               </li>
             );
