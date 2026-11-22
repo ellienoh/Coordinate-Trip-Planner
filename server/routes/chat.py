@@ -1,11 +1,11 @@
 import os
+import uuid
 from functools import lru_cache
 
-import click
-from flask import Blueprint, current_app, g, jsonify
+from flask import Blueprint, current_app, g, jsonify, request
 from stream_chat import StreamChat
 
-from auth_utils import login_required, organizer_required
+from auth_utils import login_required, membership_required, organizer_required
 from extensions import db
 from models import Organization, User
 from utils.privacy import can_send_message
@@ -82,118 +82,285 @@ def start_dm(user_id):
     return jsonify(channel_id=resp["channel"]["id"], cid=resp["channel"]["cid"]), 200
 
 
-@chat_bp.post("/org_chat/<int:org_id>")
-@login_required
-@organizer_required
-def start_org_chat(org_id):
-    """Get or create a group chat for the current organization's members."""
-    me = g.current_user
-    organization = db.session.get(Organization, org_id)
-    if organization is None:
-        return jsonify(error="Organization not found."), 404
+def _default_chat_id(org_id):
+    return f"org-{org_id}"
 
-    for member in organization.all_members:
-        get_chat().upsert_user({"id": str(member.id), "name": member.display_name})
 
-    channel = get_chat().channel(
-        "messaging",
-        f"org-{organization.id}",
-        data={
-            "name": organization.title,
-            "members": [str(member.id) for member in organization.all_members],
-        },
+def _staff_ids(organization):
+    ids = {str(organization.owner_id)}
+    ids.update(str(o.id) for o in organization.organizers)
+    return ids
+
+
+def _upsert_users(users):
+    for u in users:
+        get_chat().upsert_user({"id": str(u.id), "name": u.display_name})
+
+
+def _org_channels(org_id):
+    """All Stream channels (as query results) belonging to an organization."""
+    results, offset = [], 0
+    while True:
+        resp = get_chat().query_channels(
+            {"type": "messaging", "org_id": org_id}, limit=30, offset=offset
+        )
+        batch = resp["channels"]
+        results.extend(batch)
+        if len(batch) < 30:
+            return results
+        offset += 30
+
+
+def _get_org_channel(org_id, channel_id):
+    resp = get_chat().query_channels(
+        {"type": "messaging", "id": channel_id, "org_id": org_id}, limit=1
     )
-    resp = channel.create(str(me.id))
-    channel.update({"name": organization.title})
-    return jsonify(channel_id=resp["channel"]["id"], cid=resp["channel"]["cid"]), 200
-
-
-def _existing_org_chat_channel(org_id):
-    channel_id = f"org-{org_id}"
-    response = get_chat().query_channels(
-        {"type": "messaging", "id": channel_id}, limit=1
-    )
-    if not response["channels"]:
+    if not resp["channels"]:
         return None
     return get_chat().channel("messaging", channel_id)
 
 
-def add_member_to_org_chat(org_id, user):
-    """Add an organization member to its chat if that chat already exists."""
-    channel = _existing_org_chat_channel(org_id)
-    if channel is None:
+def create_org_chat(organization, creator_id, name, member_ids=None, is_default=False):
+    """Create a chat. Staff are always members and moderators."""
+    staff = _staff_ids(organization)
+    if is_default:
+        members = {str(m.id) for m in organization.all_members}
+    else:
+        members = {str(i) for i in (member_ids or [])}
+    members |= staff
+
+    _upsert_users(m for m in organization.all_members if str(m.id) in members)
+
+    channel_id = (
+        _default_chat_id(organization.id)
+        if is_default
+        else f"org-{organization.id}-{uuid.uuid4().hex[:12]}"
+    )
+    channel = get_chat().channel(
+        "messaging",
+        channel_id,
+        data={
+            "name": name,
+            "members": sorted(members),
+            "org_id": organization.id,
+            "is_default": is_default,
+        },
+    )
+    channel.create(str(creator_id))
+    channel.add_moderators(sorted(staff))
+    return channel
+
+
+def default_org_chat(organization):
+    """Idempotent and best-effort: never breaks the caller if Stream is down/unset."""
+    try:
+        channel = create_org_chat(
+            organization,
+            organization.owner_id,
+            f"{organization.title}-General",
+            is_default=True,
+        )
+        channel.update_partial(to_set={"org_id": organization.id, "is_default": True})
+        return True
+    except Exception:
+        current_app.logger.exception(
+            "Could not create default chat for org %s", organization.id
+        )
         return False
 
+
+def add_member_to_org_chat(org_id, user):
+    """New org members join the default chat only."""
+    channel = _get_org_channel(org_id, _default_chat_id(org_id))
+    if channel is None:
+        return False
     get_chat().upsert_user({"id": str(user.id), "name": user.display_name})
     channel.add_members([str(user.id)])
     return True
 
 
 def remove_member_from_org_chat(org_id, user_id):
-    """Remove a user from an existing organization chat."""
-    channel = _existing_org_chat_channel(org_id)
-    if channel is None:
-        return False
+    """Remove a user from every chat in the organization."""
+    removed = False
+    for item in _org_channels(org_id):
+        get_chat().channel("messaging", item["channel"]["id"]).remove_members(
+            [str(user_id)]
+        )
+        removed = True
+    return removed
 
-    channel.remove_members([str(user_id)])
-    return True
+
+def sync_org_chat_role(org_id, user, is_staff):
+    """Call after promote/demote/transfer. Staff join and moderate every chat."""
+    uid = str(user.id)
+    get_chat().upsert_user({"id": uid, "name": user.display_name})
+    for item in _org_channels(org_id):
+        data = item["channel"]
+        channel = get_chat().channel("messaging", data["id"])
+        if is_staff:
+            channel.add_members([uid])
+            channel.add_moderators([uid])
+        elif data.get("is_default"):
+            channel.demote_moderators([uid])
+        else:
+            channel.remove_members([uid])
 
 
 def delete_existing_org_chat(org_id):
-    """Delete an organization chat"""
-    channel = _existing_org_chat_channel(org_id)
-    if channel is None:
-        return False
-    channel.delete(hard=True)
-    return True
+    """Delete every chat of an organization."""
+    items = _org_channels(org_id)
+    for item in items:
+        get_chat().channel("messaging", item["channel"]["id"]).delete(hard=True)
+    return bool(items)
 
 
-@chat_bp.post("/org_chat/<int:org_id>/members/<int:user_id>")
+@chat_bp.get("/org/<int:org_id>/chats")
+@login_required
+@membership_required
+def list_org_chats(org_id):
+    """List every chat in the organization."""
+    organization = db.session.get(Organization, org_id)
+    is_staff = g.current_user.id == organization.owner_id or (
+        g.current_user in organization.organizers
+    )
+    user_id = str(g.current_user.id)
+    chats = []
+    for chat in _org_channels(org_id):
+        channel = chat["channel"]
+        member_ids = [member["user_id"] for member in chat["members"]]
+        if not is_staff and user_id not in member_ids:
+            continue
+        custom_data = channel.get("custom")
+        if not isinstance(custom_data, dict):
+            custom_data = {}
+        chats.append(
+            {
+                "channel_id": channel["id"],
+                "cid": channel["cid"],
+                "name": channel.get("name") or custom_data.get("name"),
+                "is_default": bool(
+                    channel.get("is_default", custom_data.get("is_default", False))
+                ),
+                "member_ids": member_ids,
+            }
+        )
+    return jsonify(chats=chats), 200
+
+
+@chat_bp.post("/org/<int:org_id>/chats")
 @login_required
 @organizer_required
-def add_org_chat_member(org_id, user_id):
-    """Add an organization member to its chat."""
+def create_extra_org_chat(org_id):
+    organization = db.session.get(Organization, org_id)
+    if organization is None:
+        return jsonify(error="Organization not found"), 404
+    if organization.is_archived:
+        return jsonify(error="Archived organizations are view-only"), 403
+
+    data = request.get_json(silent=True) or {}
+    name = data.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+        return jsonify(error="name is required (max 100 characters)"), 400
+
+    valid_ids = {m.id for m in organization.all_members}
+    member_ids = data.get("member_ids", [])
+    if not isinstance(member_ids, list) or not all(
+        isinstance(i, int) and i in valid_ids for i in member_ids
+    ):
+        return jsonify(error="member_ids must all be members of this organization"), 400
+
+    channel = create_org_chat(organization, g.current_user.id, name.strip(), member_ids)
+    return jsonify(channel_id=channel.id, cid=f"messaging:{channel.id}"), 201
+
+
+@chat_bp.patch("/org/<int:org_id>/chats/<channel_id>")
+@login_required
+@organizer_required
+def rename_org_chat(org_id, channel_id):
+    channel = _get_org_channel(org_id, channel_id)
+    if channel is None:
+        return jsonify(error="Chat not found"), 404
+    name = (request.get_json(silent=True) or {}).get("name")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+        return jsonify(error="name is required (max 100 characters)"), 400
+    channel.update_partial(to_set={"name": name.strip()})
+    return jsonify(success=True), 200
+
+
+@chat_bp.delete("/org/<int:org_id>/chats/<channel_id>")
+@login_required
+@organizer_required
+def delete_org_chat(org_id, channel_id):
+    if channel_id == _default_chat_id(org_id):
+        return jsonify(error="The default chat can't be deleted"), 400
+    channel = _get_org_channel(org_id, channel_id)
+    if channel is None:
+        return jsonify(error="Chat not found."), 404
+    channel.delete(hard=True)
+    return jsonify(success=True), 200
+
+
+@chat_bp.post("/org/<int:org_id>/chats/<channel_id>/members/<int:user_id>")
+@login_required
+@organizer_required
+def add_chat_member(org_id, channel_id, user_id):
     organization = db.session.get(Organization, org_id)
     user = db.session.get(User, user_id)
-    if user is None:
-        return jsonify(error="User not found."), 404
-    if user not in organization.all_members:
-        return jsonify(error="User is not a member of this organization."), 400
-    if not add_member_to_org_chat(org_id, user):
-        return jsonify(error="Organization chat not found."), 404
-    return jsonify(success=True), 200
-
-
-@chat_bp.delete("/org_chat/<int:org_id>/members/<int:user_id>")
-@login_required
-@organizer_required
-def remove_org_chat_member(org_id, user_id):
-    """Remove a user from an organization chat without changing org membership."""
-    user = db.session.get(User, user_id)
-    if user is None:
-        return jsonify(error="User not found."), 404
-    if not remove_member_from_org_chat(org_id, user_id):
-        return jsonify(error="Organization chat not found."), 404
-    return jsonify(success=True), 200
-
-
-@chat_bp.delete("/org_chat/<int:org_id>")
-@login_required
-@organizer_required
-def delete_org_chat(org_id):
-    """Permanently delete an organization's chat for all of its members."""
-    channel = _existing_org_chat_channel(org_id)
+    if user is None or user not in organization.all_members:
+        return jsonify(error="User is not a member of this organization"), 400
+    channel = _get_org_channel(org_id, channel_id)
     if channel is None:
-        return jsonify(error="Organization chat not found."), 404
-    channel.delete(hard=True)
+        return jsonify(error="Chat not found"), 404
+    get_chat().upsert_user({"id": str(user.id), "name": user.display_name})
+    channel.add_members([str(user.id)])
     return jsonify(success=True), 200
 
 
-@chat_bp.cli.command("setup-permissions")
-def setup_permissions():
-    """Restrict Stream so only the backend can create DMs or change members."""
-    remove = {"create-channel", "update-channel-members-owner"}
-    ct = get_chat().get_channel_type("messaging")
-    grants = [p for p in ct["grants"]["user"] if p not in remove]
-    get_chat().update_channel_type("messaging", grants={"user": grants})
-    click.echo("Stream messaging permissions updated.")
+@chat_bp.delete("/org/<int:org_id>/chats/<channel_id>/members/<int:user_id>")
+@login_required
+@organizer_required
+def remove_chat_member(org_id, channel_id, user_id):
+    if channel_id == _default_chat_id(org_id):
+        return jsonify(
+            error="Remove user from the organization to remove from the default chat"
+        ), 400
+    organization = db.session.get(Organization, org_id)
+    if user_id in {int(i) for i in _staff_ids(organization)}:
+        return jsonify(error="Owner and organizers can't be removed from chats"), 400
+    channel = _get_org_channel(org_id, channel_id)
+    if channel is None:
+        return jsonify(error="Chat not found"), 404
+    channel.remove_members([str(user_id)])
+    return jsonify(success=True), 200
+
+
+@chat_bp.delete("/org/<int:org_id>/chats/<channel_id>/messages/<message_id>")
+@login_required
+@organizer_required
+def delete_org_chat_message(org_id, channel_id, message_id):
+    """Let an owner or organizer delete any message in an org chat."""
+    if _get_org_channel(org_id, channel_id) is None:
+        return jsonify(error="Chat not found."), 404
+
+    try:
+        msg = get_chat().get_message(message_id)["message"]
+    except Exception:
+        return jsonify(error="Message not found."), 404
+
+    # Make sure the message really belongs to this org's channel
+    if msg.get("cid") != f"messaging:{channel_id}":
+        return jsonify(error="Message not found."), 404
+
+    get_chat().delete_message(message_id)  # soft delete
+    current_app.logger.info(
+        "User %s deleted message %s in %s", g.current_user.id, message_id, channel_id
+    )
+    return jsonify(success=True), 200
+
+
+# @chat_bp.cli.command("backfill-org-chats")
+# def backfill_org_chats():
+#     """Create default chats for existing orgs and tag old ones with org_id."""
+#     for org in db.session.execute(db.select(Organization)).scalars():
+#         ok = default_org_chat(org)
+#         click.echo(f"org {org.id}: {'ok' if ok else 'FAILED'}")

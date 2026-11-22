@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { API_BASE } from "@/config";
-import { start_org_chat } from "@/api/chat";
 
 export default function NewOrgPage() {
     const navigate = useNavigate();
@@ -59,11 +58,7 @@ export default function NewOrgPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while creating the organization.');
 
-            let org_id = data.id;
-            const { channel_id } = await start_org_chat(org_id);
-
-            navigate(`/messages?c=${channel_id}`);
-            //navigate(`/my-orgs`);
+            navigate(`/my-orgs`);
             
         } catch (err: any) {
             set_error(err instanceof Error ? err.message : "Couldn't start the organization chat.");

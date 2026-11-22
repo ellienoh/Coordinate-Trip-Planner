@@ -40,6 +40,7 @@ import OrgDetailsPage from './pages/organization/OrgDetailsPage'
 import OrgMembersPage from './pages/organization/OrgMembersPage'
 import OrgInvitesPage from './pages/organization/OrgInvitesPage'
 import OrgTripsPage from './pages/organization/OrgTripsPage'
+import OrgChatsPage from './pages/organization/OrgChatsPage'
 import Messages from './pages/Messages'
 import { ToastContainer } from 'react-toastify'
 
@@ -83,6 +84,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="trips" element={<OrgTripsPage />} />
             <Route path="members" element={<OrgMembersPage />} />
             <Route path="join-requests" element={<OrgInvitesPage />} />
+            <Route path="chats" element={<OrgChatsPage />} />
           </Route>
         </Route>
 

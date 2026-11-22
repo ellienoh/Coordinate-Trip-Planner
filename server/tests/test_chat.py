@@ -256,152 +256,128 @@ class TestStartDirectMessage:
 
 
 # ===========================================================================
-# Starting an organization group conversation
+# Organization chat rooms
 # ===========================================================================
 
 
-class TestStartOrganizationChat:
-    def test_org_chat_logged_out(self, logged_out_client, open_organization, stream):
-        res = logged_out_client.post(f"/api/chat/org_chat/{open_organization}")
-        assert res.status_code == 401
-        assert res.get_json()["error"] == "Authentication required"
-        stream.channel.assert_not_called()
+def _channel_item(channel_id, name, member_ids, is_default=False):
+    return {
+        "channel": {
+            "id": channel_id,
+            "cid": f"messaging:{channel_id}",
+            "name": name,
+            "is_default": is_default,
+        },
+        "members": [{"user_id": member_id} for member_id in member_ids],
+    }
 
-    def test_org_chat_requires_membership(
-        self, member_client, open_organization, stream
+
+class TestOrganizationChatRooms:
+    def test_list_chats_requires_membership(
+        self, diff_client, open_organization, stream
     ):
-        res = member_client.post(f"/api/chat/org_chat/{open_organization}")
+        res = diff_client.get(f"/api/chat/org/{open_organization}/chats")
         assert res.status_code == 403
-        assert res.get_json()["error"] == "Only organizers or owner have permission"
-        stream.channel.assert_not_called()
-
-    def test_org_chat_success_includes_all_members(
-        self, client, member_client, open_organization, stream
-    ):
-        joined = member_client.post(f"/api/orgs/{open_organization}/join")
-        assert joined.status_code == 200, joined.get_json()
-        owner = client.get("/api/auth/me").get_json()
-        member = member_client.get("/api/auth/me").get_json()
-
-        res = client.post(f"/api/chat/org_chat/{open_organization}")
-
-        assert res.status_code == 200
-        assert res.get_json() == {
-            "channel_id": "dm123",
-            "cid": "messaging:dm123",
-        }
-        channel_type, channel_id = stream.channel.call_args.args
-        channel_data = stream.channel.call_args.kwargs["data"]
-        assert channel_type == "messaging"
-        assert channel_id == f"org-{open_organization}"
-        assert channel_data["name"] == "Story7 Test Organization"
-        assert set(channel_data["members"]) == {str(owner["id"]), str(member["id"])}
-        stream.channel.return_value.create.assert_called_once_with(str(owner["id"]))
-        stream.channel.return_value.update.assert_called_once_with(
-            {"name": "Story7 Test Organization"}
-        )
-        assert {call.args[0]["id"] for call in stream.upsert_user.call_args_list} == {
-            str(owner["id"]),
-            str(member["id"]),
-        }
-
-
-class TestOrganizationChatMembership:
-    def test_add_member_requires_organization_membership(
-        self, client, diff_client, open_organization, stream
-    ):
-        user = diff_client.get("/api/auth/me").get_json()
-
-        res = client.post(
-            f"/api/chat/org_chat/{open_organization}/members/{user['id']}"
-        )
-
-        assert res.status_code == 400
-        assert res.get_json()["error"] == "User is not a member of this organization."
         stream.query_channels.assert_not_called()
 
-    def test_add_member_to_org_chat(
+    def test_member_lists_only_chats_they_belong_to(
         self, client, member_client, open_organization, stream
     ):
         member_client.post(f"/api/orgs/{open_organization}/join")
-        member = member_client.get("/api/auth/me").get_json()
-        stream.query_channels.return_value = {
-            "channels": [{"channel": {"id": f"org-{open_organization}"}}]
-        }
-
-        res = client.post(
-            f"/api/chat/org_chat/{open_organization}/members/{member['id']}"
-        )
-
-        assert res.status_code == 200
-        stream.channel.return_value.add_members.assert_called_once_with(
-            [str(member["id"])]
-        )
-
-    def test_remove_member_from_org_chat(
-        self, client, member_client, open_organization, stream
-    ):
-        member_client.post(f"/api/orgs/{open_organization}/join")
-        member = member_client.get("/api/auth/me").get_json()
-        stream.query_channels.return_value = {
-            "channels": [{"channel": {"id": f"org-{open_organization}"}}]
-        }
-
-        res = client.delete(
-            f"/api/chat/org_chat/{open_organization}/members/{member['id']}"
-        )
-
-        assert res.status_code == 200
-        stream.channel.return_value.remove_members.assert_called_once_with(
-            [str(member["id"])]
-        )
-        organization = client.get(f"/api/orgs/{open_organization}").get_json()
-        member_usernames = [item["username"] for item in organization["members"]]
-        assert member["username"] in member_usernames
-
-    def test_organization_chat_membership_syncs_on_join_and_leave(
-        self, member_client, open_organization, monkeypatch
-    ):
-        synced = []
-        monkeypatch.setattr(
-            "routes.organizations.add_member_to_org_chat",
-            lambda org_id, user: synced.append(("add", org_id, user.id)),
-        )
-        monkeypatch.setattr(
-            "routes.organizations.remove_member_from_org_chat",
-            lambda org_id, user_id: synced.append(("remove", org_id, user_id)),
-        )
+        owner_id = client.get("/api/auth/me").get_json()["id"]
         member_id = member_client.get("/api/auth/me").get_json()["id"]
+        stream.query_channels.return_value = {
+            "channels": [
+                _channel_item(
+                    f"org-{open_organization}",
+                    "General",
+                    [str(owner_id), str(member_id)],
+                    is_default=True,
+                ),
+                _channel_item(
+                    "staff-room",
+                    "Staff",
+                    [str(owner_id)],
+                ),
+            ]
+        }
 
-        joined = member_client.post(f"/api/orgs/{open_organization}/join")
-        left = member_client.post(f"/api/orgs/{open_organization}/leave")
+        res = member_client.get(f"/api/chat/org/{open_organization}/chats")
 
-        assert joined.status_code == 200
-        assert left.status_code == 200
-        assert synced == [
-            ("add", open_organization, member_id),
-            ("remove", open_organization, member_id),
+        assert res.status_code == 200
+        assert [chat["name"] for chat in res.get_json()["chats"]] == ["General"]
+
+    def test_owner_lists_all_organization_chats(
+        self, client, member_client, open_organization, stream
+    ):
+        member_client.post(f"/api/orgs/{open_organization}/join")
+        owner_id = client.get("/api/auth/me").get_json()["id"]
+        member_id = member_client.get("/api/auth/me").get_json()["id"]
+        stream.query_channels.return_value = {
+            "channels": [
+                _channel_item(
+                    f"org-{open_organization}",
+                    "General",
+                    [str(owner_id), str(member_id)],
+                    is_default=True,
+                ),
+                _channel_item("staff-room", "Staff", [str(owner_id)]),
+            ]
+        }
+
+        res = client.get(f"/api/chat/org/{open_organization}/chats")
+
+        assert res.status_code == 200
+        assert [chat["name"] for chat in res.get_json()["chats"]] == [
+            "General",
+            "Staff",
         ]
 
+    def test_create_chat_is_available_to_staff_only(
+        self, client, open_organization, stream
+    ):
+        owner_id = client.get("/api/auth/me").get_json()["id"]
+        stream.channel.return_value.id = "org-new-room"
 
-class TestDeleteOrganizationChat:
-    def test_delete_organization_chat(self, client, open_organization, stream):
+        res = client.post(
+            f"/api/chat/org/{open_organization}/chats",
+            json={"name": "Planning"},
+        )
+
+        assert res.status_code == 201
+        assert res.get_json() == {
+            "channel_id": "org-new-room",
+            "cid": "messaging:org-new-room",
+        }
+        channel_data = stream.channel.call_args.kwargs["data"]
+        assert set(channel_data["members"]) == {str(owner_id)}
+
+    def test_non_staff_cannot_create_chat(
+        self, member_client, open_organization, stream
+    ):
+        res = member_client.post(
+            f"/api/chat/org/{open_organization}/chats",
+            json={"name": "Planning"},
+        )
+        assert res.status_code == 403
+        stream.channel.assert_not_called()
+
+    def test_default_chat_cannot_be_deleted(self, client, open_organization, stream):
+        res = client.delete(
+            f"/api/chat/org/{open_organization}/chats/org-{open_organization}"
+        )
+        assert res.status_code == 400
+        stream.query_channels.assert_not_called()
+
+    def test_non_default_chat_can_be_deleted(self, client, open_organization, stream):
         stream.query_channels.return_value = {
-            "channels": [{"channel": {"id": f"org-{open_organization}"}}]
+            "channels": [_channel_item("staff-room", "Staff", [])]
         }
 
-        res = client.delete(f"/api/chat/org_chat/{open_organization}")
+        res = client.delete(f"/api/chat/org/{open_organization}/chats/staff-room")
 
         assert res.status_code == 200
         stream.channel.return_value.delete.assert_called_once_with(hard=True)
-
-    def test_delete_organization_chat_requires_organizer(
-        self, member_client, open_organization, stream
-    ):
-        res = member_client.delete(f"/api/chat/org_chat/{open_organization}")
-
-        assert res.status_code == 403
-        stream.query_channels.assert_not_called()
 
 
 # ===========================================================================

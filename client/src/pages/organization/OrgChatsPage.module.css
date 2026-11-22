@@ -1,0 +1,104 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.create_form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.create_form label {
+  font-weight: 600;
+}
+
+.create_form p {
+  margin: 0;
+  color: var(--text);
+  opacity: 0.75;
+}
+
+.create_controls {
+  display: flex;
+  gap: 10px;
+}
+
+.create_controls input {
+  flex: 1;
+  min-width: 0;
+}
+
+.create_controls button,
+.delete_button {
+  border: 0;
+  border-radius: 5px;
+  padding: 8px 14px;
+  cursor: pointer;
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.create_controls button:disabled,
+.delete_button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.chat_list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chat_row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 5px;
+  background: var(--panel-bg);
+}
+
+.open_chat {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  padding: 4px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.default_badge {
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--brand);
+  color: var(--bg);
+  font-size: 0.8rem;
+}
+
+.delete_button {
+  background: #a83232;
+}
+
+.error {
+  color: #a83232;
+}
+
+@media (max-width: 520px) {
+  .create_controls,
+  .chat_row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
