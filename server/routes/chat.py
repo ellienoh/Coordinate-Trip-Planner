@@ -1,7 +1,9 @@
 import os
 import uuid
 from functools import lru_cache
+from uuid import uuid4
 
+import click
 from flask import Blueprint, current_app, g, jsonify, request
 from stream_chat import StreamChat
 from stream_chat.base.exceptions import StreamAPIException
@@ -389,6 +391,56 @@ def delete_org_chat_message(org_id, channel_id, message_id):
 #     for org in db.session.execute(db.select(Organization)).scalars():
 #         ok = default_org_chat(org)
 #         click.echo(f"org {org.id}: {'ok' if ok else 'FAILED'}")
+@chat_bp.post("/groups")
+@login_required
+def create_group():
+    """Create a group chat with the current user and two or more friends."""
+    me = g.current_user
+    body = request.get_json(silent=True) or {}
+    name = (body.get("name") or "").strip()
+    try:
+        member_ids = {int(i) for i in body.get("member_ids", [])} - {me.id}
+    except TypeError, ValueError:
+        return jsonify(error="member_ids must be a list of user IDs."), 400
+
+    if not name or len(name) > 100:
+        return jsonify(error="Group name is required (max 100 characters)."), 400
+    if len(member_ids) < 2:
+        return jsonify(error="Select at least two friends."), 400
+
+    others = db.session.scalars(db.select(User).where(User.id.in_(member_ids))).all()
+    if len(others) != len(member_ids):
+        return jsonify(error="User not found."), 404
+    for other in others:
+        allowed, reason = can_send_message(me, other)
+        if not allowed:
+            return jsonify(error=f"{other.display_name}: {reason}"), 403
+
+    everyone = [me, *others]
+    get_chat().upsert_users(
+        [{"id": str(u.id), "name": u.display_name} for u in everyone]
+    )
+
+    channel = get_chat().channel(
+        GROUP_TYPE,
+        f"group-{uuid4()}",
+        data={
+            "name": name,
+            "members": [str(u.id) for u in everyone],
+            "owner_id": str(me.id),
+        },
+    )
+    resp = channel.create(str(me.id))
+
+    return jsonify(
+        channel_id=resp["channel"]["id"],
+        cid=resp["channel"]["cid"],
+        name=name,
+        owner_id=me.id,
+        member_ids=[u.id for u in everyone],
+    ), 201
+
+
 @chat_bp.cli.command("setup-permissions")
 @click.option(
     "--dry-run", is_flag=True, help="Print the grants without changing Stream."
