@@ -43,7 +43,7 @@ import OrgInvitesPage from './pages/organization/OrgInvitesPage'
 import OrgTripsPage from './pages/organization/OrgTripsPage'
 import OrgChatsPage from './pages/organization/OrgChatsPage'
 import OrgChatSettingsPage from './pages/organization/OrgChatSettingsPage'
-import Messages from './pages/Messages'
+import Messages from './pages/messaging/Messages'
 import { ToastContainer } from 'react-toastify'
 
 createRoot(document.getElementById('root')!).render(

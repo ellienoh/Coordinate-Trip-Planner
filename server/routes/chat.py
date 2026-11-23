@@ -13,6 +13,8 @@ from extensions import db
 from models import Organization, User
 from utils.privacy import can_send_message
 
+chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
+
 GROUP_TYPE = "group"
 
 # Channel management that should only happen through the backend
@@ -37,7 +39,18 @@ def _strip(perms, remove):
     return [p for p in perms if p not in remove]
 
 
-chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
+def get_group(channel_id):
+    """Return the group's channel data and members, or None if it doesn't exist."""
+    resp = get_chat().query_channels({"type": GROUP_TYPE, "id": channel_id}, limit=1)
+    if not resp["channels"]:
+        return None
+    item = resp["channels"][0]
+    return {
+        "channel": item["channel"],  # server API: custom fields are top level
+        "owner_id": item["channel"].get("owner_id"),
+        "members": item["members"],  # each has user_id and created_at
+        "member_ids": {m["user_id"] for m in item["members"]},
+    }
 
 
 @lru_cache(maxsize=1)
@@ -441,6 +454,37 @@ def create_group():
     ), 201
 
 
+@chat_bp.post("/groups/<channel_id>/leave")
+@login_required
+def leave_group(channel_id):
+    """
+    Leave a group. Ownership passes on if the owner leaves;
+    the last member deletes it.
+    """
+    me = g.current_user
+    uid = str(me.id)
+    group = get_group(channel_id)
+    if group is None or uid not in group["member_ids"]:
+        return jsonify(error="Group not found."), 404
+
+    channel = get_chat().channel(GROUP_TYPE, channel_id)
+    remaining = [m for m in group["members"] if m["user_id"] != uid]
+
+    if not remaining:
+        channel.delete(hard=True)
+        return jsonify(left=True, deleted=True), 200
+
+    if group["owner_id"] == uid:
+        # Longest-standing member; user_id breaks ties for members added at creation
+        new_owner = min(remaining, key=lambda m: (m["created_at"], int(m["user_id"])))
+        channel.update_partial(to_set={"owner_id": new_owner["user_id"]})
+
+    channel.remove_members(
+        [uid], message={"text": f"{me.display_name} left the group", "user_id": uid}
+    )
+    return jsonify(left=True, deleted=False), 200
+
+
 @chat_bp.cli.command("setup-permissions")
 @click.option(
     "--dry-run", is_flag=True, help="Print the grants without changing Stream."
@@ -479,3 +523,26 @@ def setup_permissions(dry_run):
     else:
         chat.create_channel_type({"name": GROUP_TYPE, "grants": group_grants})
         click.echo(f"Stream '{GROUP_TYPE}' channel type created.")
+
+
+@chat_bp.cli.command("reset-dev")
+@click.confirmation_option(prompt="Delete ALL channels in this Stream app?")
+def reset_dev():
+    """Delete every DM and group channel. Run after wiping your local database."""
+    chat = get_chat()
+    click.echo(f"Stream app: {os.environ['STREAM_API_KEY']}")
+
+    cids, offset = [], 0
+    while True:
+        resp = chat.query_channels(
+            {"type": {"$in": ["messaging", GROUP_TYPE]}}, limit=30, offset=offset
+        )
+        batch = [c["channel"]["cid"] for c in resp["channels"]]
+        if not batch:
+            break
+        cids += batch
+        offset += len(batch)
+
+    for i in range(0, len(cids), 100):  # Stream deletes up to 100 per call
+        chat.delete_channels(cids[i : i + 100], hard_delete=True)
+    click.echo(f"Deleted {len(cids)} channel(s).")

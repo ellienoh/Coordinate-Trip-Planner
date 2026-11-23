@@ -110,3 +110,13 @@ export async function create_group(name: string, member_ids: number[]): Promise<
   if (!res.ok) throw new Error(data.error ?? "Could not create group.");
   return data;
 }
+
+export async function leave_group(channel_id: string): Promise<{ left: boolean; deleted: boolean }> {
+  const res = await fetch(`${API_BASE}/api/chat/groups/${channel_id}/leave`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? "Could not leave group.");
+  return data;
+}
