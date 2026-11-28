@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from auth_utils import login_required
 from extensions import db
 from models import (
+    Activity,
     Trip,
     TripAvailability,
     TripExpense,
@@ -178,7 +179,7 @@ def get_trip(trip_id):
         participants_can_edit=trip.participants_can_edit,
         created_at=trip.created_at.isoformat(),
         owner_id=trip.owner_id,
-        owner_username=trip.owner.username,
+        owner_usernamed=trip.owner.username,
         is_archived=trip.is_archived,
         is_owner=g.current_user.id == trip.owner_id,
         can_edit=can_edit_trip(g.current_user.id, trip),
@@ -294,6 +295,68 @@ def delete_trip(trip_id):
     db.session.commit()
 
     return jsonify(success=True), 200
+
+
+@trips_bp.get("/search_public_trips")
+@login_required
+def get_public_trips():
+    """Return public trips with an activity at the requested location."""
+    location = request.args.get("location", "").strip()
+    if not location:
+        return jsonify(error="location is required"), 400
+
+    date_filters = {}
+    for parameter in ("start_date", "end_date"):
+        value = request.args.get(parameter, "").strip()
+        if not value:
+            continue
+        try:
+            date_filters[parameter] = datetime.strptime(value, "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify(error=f"Invalid {parameter} format. Use YYYY-MM-DD."), 400
+
+    start_date = date_filters.get("start_date")
+    end_date = date_filters.get("end_date")
+    if start_date and end_date and start_date > end_date:
+        return jsonify(error="start_date cannot be after end_date"), 400
+
+    escaped_location = (
+        location.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    )
+    matching_activity = (
+        select(Activity.id)
+        .where(
+            Activity.trip_id == Trip.id,
+            Activity.location.ilike(f"%{escaped_location}%", escape="\\"),
+        )
+        .exists()
+    )
+    filters = [Trip.is_public.is_(True), matching_activity]
+    if start_date:
+        filters.append(Trip.start_date >= start_date)
+    if end_date:
+        filters.append(Trip.end_date <= end_date)
+
+    trips = (
+        db.session.execute(
+            select(Trip).where(*filters).order_by(Trip.start_date, Trip.id)
+        )
+        .scalars()
+        .all()
+    )
+    return jsonify(
+        trips=[
+            {
+                "id": trip.id,
+                "title": trip.title,
+                "owner_display_name": trip.owner.display_name,
+                "owner_id": trip.owner_id,
+                "start_date": trip.start_date.isoformat(),
+                "end_date": trip.end_date.isoformat(),
+            }
+            for trip in trips
+        ]
+    ), 200
 
 
 @trips_bp.post("/<int:trip_id>/archive")
