@@ -16,6 +16,7 @@ class Trip(db.Model):
     end_date = db.Column(db.Date, nullable=False)
     budget = db.Column(db.Numeric(10, 2), nullable=True)
     participants_can_edit = db.Column(db.Boolean, nullable=False, default=False)
+    is_public = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,

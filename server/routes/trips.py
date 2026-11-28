@@ -42,7 +42,10 @@ def trip_to_dict(trip: Trip) -> dict:
         "end_date": trip.end_date.isoformat(),
         "budget": str(trip.budget) if trip.budget is not None else None,
         "participants_can_edit": trip.participants_can_edit,
+        "is_public": trip.is_public,
+        "owner_id": trip.owner_id,
         "created_at": trip.created_at.isoformat(),
+        "is_archived": False,
     }
 
 
@@ -64,6 +67,7 @@ def create_trip():
     end_date_str = data.get("end_date", "").strip()
     budget = data.get("budget")
     participants_can_edit = bool(data.get("participants_can_edit", False))
+    is_public = bool(data.get("is_public", False))
 
     if not title:
         return jsonify(error="title cannot be empty"), 400
@@ -86,6 +90,7 @@ def create_trip():
         start_date=start_date,
         end_date=end_date,
         budget=budget,
+        is_public=is_public,
         participants_can_edit=participants_can_edit,
         created_at=datetime.now(timezone.utc),
         owner_id=user_id,
@@ -101,9 +106,10 @@ def create_trip():
             end_date=trip.end_date.isoformat(),
             budget=str(trip.budget) if trip.budget is not None else None,
             participants_can_edit=trip.participants_can_edit,
-            created_at=trip.created_at.isoformat(),
             owner_id=trip.owner_id,
+            created_at=trip.created_at,
             is_archived=trip.is_archived,
+            is_public=trip.is_public,
         ),
         201,
     )
@@ -134,6 +140,7 @@ def list_my_trips():
             is_owner=t.owner_id == user_id,
             owner_username=t.owner.username,
             organization_id=t.organization_id,
+            is_public=t.is_public,
         )
 
     def fetch(archived):
@@ -175,6 +182,7 @@ def get_trip(trip_id):
         is_archived=trip.is_archived,
         is_owner=g.current_user.id == trip.owner_id,
         can_edit=can_edit_trip(g.current_user.id, trip),
+        is_public=trip.is_public,
         organization_id=trip.organization_id,
     ), 200
 
@@ -249,6 +257,11 @@ def update_trip(trip_id):
 
     if _notify_over_budget:
         notify_over_budget(trip.id, g.current_user.id)
+    if "is_public" in data:
+        if g.current_user.id != trip.owner_id:
+            return jsonify(error="Only the trip owner can change public settings"), 403
+        trip.is_public = bool(data["is_public"])
+
     db.session.commit()
 
     return (
@@ -259,6 +272,7 @@ def update_trip(trip_id):
             end_date=trip.end_date.isoformat(),
             budget=str(trip.budget) if trip.budget is not None else None,
             participants_can_edit=trip.participants_can_edit,
+            is_public=trip.is_public,
             created_at=trip.created_at.isoformat(),
         ),
         200,

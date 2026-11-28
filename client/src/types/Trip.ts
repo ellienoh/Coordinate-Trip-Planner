@@ -8,6 +8,7 @@ export interface Trip {
   participants_can_edit: boolean;
   created_at: string;
   owner_id: number;
+  is_public: boolean;
   is_owner: boolean;
   is_archived: boolean;
   organization_id: number | null;
