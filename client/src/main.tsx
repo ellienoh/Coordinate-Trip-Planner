@@ -30,6 +30,7 @@ import ExpensesPage from './pages/trip/ExpensesPage'
 import InvitationsPage from './pages/trip/details/InvitationsPage'
 import AvailabilityPage from './pages/trip/details/AvailabilityPage'
 import UserSearchPage from './pages/social/UserSearchPage'
+import TripSearchPage from './pages/trip/TripSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
 import FaqPage from './pages/FaqPage'
 import BugReportPage from './pages/BugReportPage'
@@ -64,6 +65,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="report-bug" element={<BugReportPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
           <Route path="search" element={<UserSearchPage />} />
+          <Route path="trip-search" element={<TripSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
           <Route path="public-orgs" element={<PublicOrgsPage />} />
           <Route path="notifications" element={<NotifCenter />} />
