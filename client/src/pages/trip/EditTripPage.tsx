@@ -8,6 +8,7 @@ export default function EditTripPage() {
     const [start_date, set_start_date] = useState('');
     const [end_date, set_end_date] = useState('');
     const [budget, set_budget] = useState('');
+    const [initial_budget, set_initial_budget] = useState('');
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
 
@@ -27,7 +28,9 @@ export default function EditTripPage() {
                 set_title(data.title);
                 set_start_date(data.start_date);
                 set_end_date(data.end_date);
-                set_budget(data.budget !== null ? String(data.budget) : '');
+                const loaded_budget = data.budget !== null ? String(data.budget) : '';
+                set_budget(loaded_budget);
+                set_initial_budget(loaded_budget);
             } catch (error: any) {
                 set_error(error.message || 'An error occurred while fetching the trip data.');
             }
@@ -40,19 +43,22 @@ export default function EditTripPage() {
         e.preventDefault();
         set_submitting(true);
         set_error(null);
-        
+
         try {
+            // Only include budget in the payload when the user has changed it.
+            // The backend returns 403 if a non-owner sends the budget key at all,
+            // so omitting it when unchanged lets editors update other fields freely.
+            const payload: Record<string, unknown> = { title, start_date, end_date };
+            if (budget !== initial_budget) {
+                payload.budget = budget === '' ? null : Number(budget);
+            }
+
             // Send POST request to edit this trip
             const res = await fetch(`${API_BASE}/api/trips/${trip_id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: "include",
-                body: JSON.stringify({
-                    title,
-                    start_date: start_date,
-                    end_date: end_date,
-                    budget: budget === '' ? null : Number(budget),
-                }),
+                body: JSON.stringify(payload),
             });
 
             // Handle response
