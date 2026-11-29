@@ -453,6 +453,67 @@ class TestUpdateTrip:
         data = res.get_json()
         assert data["participants_can_edit"] is False
 
+    def test_update_trip_editor_without_budget_succeeds(
+        self, client, participant_client, test_trip
+    ):
+        """An editor (can_edit=True) can update title/dates without sending budget."""
+        client.patch(
+            f"/api/trips/{test_trip}/participants/s7_participant",
+            json={"can_edit": True},
+        )
+        res = participant_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Editor Updated",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+            },
+        )
+        assert res.status_code == 200
+        assert res.get_json()["title"] == "Editor Updated"
+
+    def test_update_trip_editor_with_budget_forbidden(
+        self, client, participant_client, test_trip
+    ):
+        """An editor (can_edit=True) is blocked when the budget key is present."""
+        client.patch(
+            f"/api/trips/{test_trip}/participants/s7_participant",
+            json={"can_edit": True},
+        )
+        res = participant_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Editor Updated",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "500",
+            },
+        )
+        assert res.status_code == 403
+        assert "budget" in res.get_json()["error"].lower()
+
+    def test_update_trip_omitting_budget_key_preserves_budget(self, client, test_trip):
+        """Owner can update title without budget key; existing budget is preserved."""
+        client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Budgeted",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "1000",
+            },
+        )
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "New Title",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+            },
+        )
+        assert res.status_code == 200
+        assert res.get_json()["budget"] == "1000.00"
+
 
 class TestDeleteTrip:
     def test_delete_trip_success(self, client, test_trip):

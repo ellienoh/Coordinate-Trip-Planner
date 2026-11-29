@@ -13,6 +13,7 @@ from routes.availability import availability_bp
 from routes.blocks import blocks_bp
 from routes.bug_reports import bug_reports_bp
 from routes.chat import chat_bp
+from routes.expenses import expenses_bp
 from routes.friends import friends_bp
 from routes.geocode import geocode_bp
 from routes.notifications import notifs_bp
@@ -46,6 +47,7 @@ def create_app(test_config=None) -> Flask:
     app.register_blueprint(activity_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(availability_bp)
+    app.register_blueprint(expenses_bp)
     app.register_blueprint(bug_reports_bp)
     app.register_blueprint(blocks_bp)
     app.register_blueprint(friends_bp)

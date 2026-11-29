@@ -28,6 +28,7 @@ import NewActivityPage from './pages/trip/itinerary/NewActivityPage'
 import EditActivityPage from './pages/trip/itinerary/EditActivityPage'
 import InvitationsPage from './pages/trip/InvitationsPage'
 import AvailabilityPage from './pages/trip/AvailabilityPage'
+import ExpensesPage from './pages/trip/ExpensesPage'
 import UserSearchPage from './pages/social/UserSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
 import FaqPage from './pages/FaqPage'
@@ -76,6 +77,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="itinerary/new" element={<NewActivityPage />} />
             <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
             <Route path="availability" element={<AvailabilityPage />} />
+            <Route path="expenses" element={<ExpensesPage />} />
           </Route>
         </Route>
 
