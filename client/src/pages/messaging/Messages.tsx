@@ -2,12 +2,21 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { nsToDate, type Channel, type LocalMessage } from "stream-chat";
 import { useChatClient } from "@/hooks/useChatClient";
+import { leave_group } from "@/api/chat";
 import NewGroupForm from "./NewGroupForm";
 
 type CoordinateChannelData = { name?: string; owner_id?: string };
 
 const channel_data = (ch: Channel) =>
   (ch.data?.custom ?? {}) as CoordinateChannelData;
+
+/** Name stored on the channel (group chats and org rooms), if any. */
+const channel_name = (ch: Channel): string | undefined => {
+  const data = ch.data;
+  if (data && "name" in data && typeof data.name === "string") return data.name;
+  const custom_name = channel_data(ch).name;
+  return typeof custom_name === "string" ? custom_name : undefined;
+};
 
 export default function Messages() {
   const { client, error } = useChatClient();
@@ -19,6 +28,7 @@ export default function Messages() {
   const [draft, set_draft] = useState("");
   const [send_error, set_send_error] = useState("");
   const [show_new_group, set_show_new_group] = useState(false);
+  const [leave_error, set_leave_error] = useState("");
 
   async function handle_group_created(channel_id: string) {
     if (!client) return;
@@ -27,6 +37,20 @@ export default function Messages() {
     set_channels((prev) => [ch, ...prev.filter((c) => c.cid !== ch.cid)]);
     set_active(ch);
     set_show_new_group(false);
+  }
+
+  async function handle_leave() {
+    if (!active || active.type !== "group" || !active.id) return;
+    if (!window.confirm(`Leave "${conversation_title(active)}"?`)) return;
+    try {
+      await leave_group(active.id);
+      const left_cid = active.cid;
+      set_channels((prev) => prev.filter((c) => c.cid !== left_cid));
+      set_active(null);
+      set_leave_error("");
+    } catch {
+      set_leave_error("Couldn't leave the group. Try again.");
+    }
   }
 
   // Load the user's conversations, newest first
@@ -74,13 +98,12 @@ export default function Messages() {
     };
   }, [active]);
 
-  const conversation_title = (ch: Channel) => {
-    if (ch.type === "group") console.log(ch.cid, ch.data);
-    return ch.type === "group"
-      ? channel_data(ch).name ?? "Unnamed group"
-      : Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)?.user
-          ?.name ?? "Unknown";
-  };
+  const conversation_title = (ch: Channel) =>
+    channel_name(ch) ??
+    (ch.type === "group"
+      ? "Unnamed group"
+      : Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)
+          ?.user?.name ?? "Unknown");
 
   function open_conversation(ch: Channel) {
     set_send_error("");
@@ -135,7 +158,15 @@ export default function Messages() {
           />
         ) : active ? (
           <>
-            <h2>{conversation_title(active)}</h2>
+            <header>
+                <h2>{conversation_title(active)}</h2>
+                {active.type === "group" && (
+                  <button type="button" onClick={handle_leave}>
+                    Leave group
+                  </button>
+                )}
+              </header>
+              {leave_error && <p>{leave_error}</p>}
             <ul>
               {messages.map((m) => (
                 <li key={m.id}>
