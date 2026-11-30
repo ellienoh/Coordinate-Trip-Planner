@@ -18,7 +18,7 @@ import OrgMenuPage from './pages/organization/OrgMenuPage'
 import PublicOrgsPage from './pages/organization/PublicOrgsPage'
 import FriendsPage from './pages/social/FriendsPage'
 import ProfilePage from './pages/profile/ProfilePage'
-import Messages from "./pages/Messages";
+import NotifCenter from './pages/NotifCenter'
 
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/trip/itinerary/ItineraryPage'
@@ -28,6 +28,7 @@ import NewActivityPage from './pages/trip/itinerary/NewActivityPage'
 import EditActivityPage from './pages/trip/itinerary/EditActivityPage'
 import InvitationsPage from './pages/trip/InvitationsPage'
 import AvailabilityPage from './pages/trip/AvailabilityPage'
+import ExpensesPage from './pages/trip/ExpensesPage'
 import UserSearchPage from './pages/social/UserSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
 import FaqPage from './pages/FaqPage'
@@ -39,7 +40,11 @@ import OrgLayout from './layouts/OrgLayout'
 import OrgDetailsPage from './pages/organization/OrgDetailsPage'
 import OrgMembersPage from './pages/organization/OrgMembersPage'
 import OrgInvitesPage from './pages/organization/OrgInvitesPage'
-import { OrgTripsPage } from './pages/organization/OrgTripsPage'
+import OrgTripsPage from './pages/organization/OrgTripsPage'
+import OrgChatsPage from './pages/organization/OrgChatsPage'
+import OrgChatSettingsPage from './pages/organization/OrgChatSettingsPage'
+import Messages from './pages/Messages'
+import { ToastContainer } from 'react-toastify'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -61,6 +66,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="search" element={<UserSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
           <Route path="public-orgs" element={<PublicOrgsPage />} />
+          <Route path="notifications" element={<NotifCenter />} />
         </Route>
 
         <Route element={<AppLayout />}>
@@ -71,6 +77,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="itinerary/new" element={<NewActivityPage />} />
             <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
             <Route path="availability" element={<AvailabilityPage />} />
+            <Route path="expenses" element={<ExpensesPage />} />
           </Route>
         </Route>
 
@@ -80,6 +87,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="trips" element={<OrgTripsPage />} />
             <Route path="members" element={<OrgMembersPage />} />
             <Route path="join-requests" element={<OrgInvitesPage />} />
+            <Route path="chats" element={<OrgChatsPage />} />
+            <Route path="chats/:channel_id/settings" element={<OrgChatSettingsPage />} />
           </Route>
         </Route>
 
@@ -98,5 +107,6 @@ createRoot(document.getElementById('root')!).render(
         
       </Routes>
     </BrowserRouter>
+    <ToastContainer />
   </StrictMode>,
 )

@@ -27,6 +27,13 @@ from models.organization import (
     member_association_table,
     organization_join_requests_table,
 )
+from routes.chat import (
+    add_member_to_org_chat,
+    default_org_chat,
+    delete_existing_org_chat,
+    remove_member_from_org_chat,
+    sync_org_chat_role,
+)
 from utils.permissions import can_manage_trip, is_org_organizer_owner
 from utils.privacy import get_block_message
 
@@ -92,6 +99,9 @@ def create_organization():
         )
     )
     db.session.commit()
+
+    default_org_chat(organization)
+
     return jsonify(
         id=organization.id,
         title=organization.title,
@@ -588,6 +598,8 @@ def delete_organization(org_id):
     db.session.delete(organization)
     db.session.commit()
 
+    delete_existing_org_chat(org_id)
+
     return jsonify(success=True), 200
 
 
@@ -735,6 +747,7 @@ def accept_join_request(org_id, user_id):
     db.session.commit()
     organization.member_count += 1
     db.session.commit()
+    add_member_to_org_chat(organization.id, user)
 
     return jsonify(success=True), 200
 
@@ -795,6 +808,7 @@ def join_organization(org_id):
     db.session.commit()
     organization.member_count += 1
     db.session.commit()
+    add_member_to_org_chat(organization.id, g.current_user)
 
     return jsonify(success=True), 200
 
@@ -820,6 +834,7 @@ def leave_organization(org_id):
     db.session.commit()
     organization.member_count -= 1
     db.session.commit()
+    remove_member_from_org_chat(organization.id, user_id)
 
     return jsonify(success=True), 200
 
@@ -857,6 +872,8 @@ def promote_to_organizer(org_id, user_id):
     )
     db.session.commit()
 
+    sync_org_chat_role(org_id, db.session.get(User, user_id), is_staff=True)
+
     return jsonify(success=True), 200
 
 
@@ -892,6 +909,8 @@ def demote_to_member(org_id, user_id):
         .values(role="member")
     )
     db.session.commit()
+
+    sync_org_chat_role(org_id, db.session.get(User, user_id), is_staff=False)
 
     return jsonify(success=True), 200
 
@@ -934,6 +953,9 @@ def transfer_ownership(org_id, user_id):
     )
     organization.owner_id = user_id
     db.session.commit()
+
+    sync_org_chat_role(org_id, db.session.get(User, user_id), is_staff=True)
+
     return jsonify(success=True), 200
 
 
@@ -973,6 +995,7 @@ def remove_member(org_id, user_id):
     db.session.commit()
     organization.member_count -= 1
     db.session.commit()
+    remove_member_from_org_chat(organization.id, user_id)
 
     return jsonify(success=True), 200
 
@@ -1147,6 +1170,7 @@ def accept_invite(org_id):
     db.session.commit()
     organization.member_count += 1
     db.session.commit()
+    add_member_to_org_chat(organization.id, g.current_user)
 
     return jsonify(success=True), 200
 

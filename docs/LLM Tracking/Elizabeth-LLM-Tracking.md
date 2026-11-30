@@ -45,3 +45,17 @@ Prompt: TripLayout, the link back to trips should instead link to the previous p
 
 Date: 11-4-2026
 Prompt: I am missing coverage on trips.py in testing because of helper functions, how should I test them?
+
+Date: 11-14-2026
+Prompt: Why are the notifications tests returning an error?
+
+Date: 11-15-2026
+Prompt: My import for useNotificationCenter says it cannot find the import, even though I already did 'npm install react-toastify'. Identify what I am missing.
+
+Date: 11-15-2026
+Prompt: My workflow runs have been failing on startup, please diagnose why.
+
+Date: 11-15-2026
+Prompt: I used a notification center example in NotifCenter, but I only want to use the useNotificationCenter import, and not the rest that were commented out. Please remake NotifCenter with styling in NotifCenter.module.css
+
+

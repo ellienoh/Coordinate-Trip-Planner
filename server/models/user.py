@@ -39,6 +39,10 @@ class User(db.Model):
         db.String(20), nullable=False, default="everyone", server_default="everyone"
     )
 
+    notifications = db.relationship(
+        "Notification", back_populates="user", cascade="all, delete-orphan"
+    )
+
     owned_organizations = db.relationship(
         "Organization",
         secondary="organization_members",

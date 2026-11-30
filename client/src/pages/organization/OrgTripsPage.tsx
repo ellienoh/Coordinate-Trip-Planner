@@ -30,7 +30,7 @@ type TripForm = {
 
 const empty_form: TripForm = { title: "", start_date: "", end_date: "" };
 
-export function OrgTripsPage() {
+export default function OrgTripsPage() {
     const navigate = useNavigate();
     const { org_id } = useParams();
     const [current, set_current] = useState<OrganizationTrip[]>([]);

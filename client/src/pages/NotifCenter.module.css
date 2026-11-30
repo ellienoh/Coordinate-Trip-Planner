@@ -1,0 +1,180 @@
+.page {
+  width: min(100% - 32px, 900px);
+  margin: 0 auto;
+  padding: 32px 0 48px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.title {
+  margin: 0 0 4px;
+}
+
+.summary {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.header_actions,
+.notification_actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.secondary_button,
+.clear_button,
+.action_button,
+.remove_button {
+  border-radius: 6px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.secondary_button {
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.clear_button,
+.remove_button {
+  color: var(--danger);
+  background: var(--bg);
+  border: 1px solid var(--danger);
+}
+
+.action_button {
+  color: var(--bg);
+  background: var(--brand);
+  border: 1px solid var(--brand);
+}
+
+.secondary_button:disabled,
+.clear_button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondary_button:focus-visible,
+.clear_button:focus-visible,
+.action_button:focus-visible,
+.remove_button:focus-visible,
+.filter input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 0;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.filter input {
+  accent-color: var(--brand);
+}
+
+.notification_list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.unread {
+  background: var(--panel-bg);
+}
+
+.status_mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.unread .status_mark {
+  background: var(--brand);
+}
+
+.notification_body {
+  min-width: 0;
+}
+
+.notification_content {
+  overflow-wrap: anywhere;
+}
+
+.timestamp {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.empty_state {
+  padding: 48px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.error {
+  color: var(--danger);
+}
+
+@media (max-width: 640px) {
+  .page {
+    width: min(100% - 24px, 900px);
+    padding-top: 20px;
+  }
+
+  .header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .header_actions {
+    width: 100%;
+  }
+
+  .notification {
+    grid-template-columns: 10px minmax(0, 1fr);
+  }
+
+  .notification_actions {
+    grid-column: 2;
+  }
+}

@@ -15,3 +15,79 @@ export async function start_dm(user_id: number): Promise<{ channel_id: string; c
   if (!res.ok) throw new Error(data.error ?? "Couldn't start the conversation.");
   return data;
 }
+
+export type OrgChatRoom = {
+  channel_id: string;
+  cid: string;
+  name: string | null;
+  is_default: boolean;
+  member_ids: string[];
+};
+
+export async function list_org_chat_rooms(org_id: string): Promise<OrgChatRoom[]> {
+  const res = await fetch(`${API_BASE}/api/chat/org/${org_id}/chats`, {
+    credentials: "include",
+  });
+  const data = (await res.json()) as { chats: OrgChatRoom[]; error?: string };
+  if (!res.ok) throw new Error(data.error ?? "Couldn't load organization chats.");
+  if (!Array.isArray(data.chats)) throw new Error("Chat list response was invalid.");
+  return data.chats;
+}
+
+export async function create_org_chat_room(
+  org_id: string,
+  name: string,
+): Promise<{ channel_id: string; cid: string }> {
+  const res = await fetch(`${API_BASE}/api/chat/org/${org_id}/chats`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  const data = (await res.json()) as {
+    channel_id?: string;
+    cid?: string;
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error ?? "Couldn't create the chat.");
+  if (!data.channel_id || !data.cid) throw new Error("Chat response was incomplete.");
+  return { channel_id: data.channel_id, cid: data.cid };
+}
+
+export async function delete_org_chat_room(
+  org_id: string,
+  channel_id: string,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/chat/org/${org_id}/chats/${encodeURIComponent(channel_id)}`,
+    { method: "DELETE", credentials: "include" },
+  );
+  const data = (await res.json()) as { error?: string };
+  if (!res.ok) throw new Error(data.error ?? "Couldn't delete the chat.");
+}
+
+export async function add_org_chat_room_member(
+  org_id: string,
+  channel_id: string,
+  user_id: number,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/chat/org/${org_id}/chats/${encodeURIComponent(channel_id)}/members/${user_id}`,
+    { method: "POST", credentials: "include" },
+  );
+  const data = (await res.json()) as { error?: string };
+  if (!res.ok) throw new Error(data.error ?? "Couldn't add the member to the chat.");
+}
+
+export async function remove_org_chat_room_member(
+  org_id: string,
+  channel_id: string,
+  user_id: number,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/chat/org/${org_id}/chats/${encodeURIComponent(channel_id)}/members/${user_id}`,
+    { method: "DELETE", credentials: "include" },
+  );
+  const data = (await res.json()) as { error?: string };
+  if (!res.ok) throw new Error(data.error ?? "Couldn't remove the member from the chat.");
+}

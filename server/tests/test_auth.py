@@ -322,14 +322,16 @@ def test_signup_integrity_error_rolls_back(app, logged_out_client, monkeypatch):
     def fail_commit():
         raise IntegrityError("insert", {}, Exception("duplicate"))
 
-    monkeypatch.setattr("extensions.db.session.commit", fail_commit)
-    response = logged_out_client.post(
-        "/api/auth/signup",
-        json={
-            "username": "race_user",
-            "display_name": "Race User",
-            "email": "race@example.com",
-            "password": "TestPass123!",
-        },
-    )
+    with monkeypatch.context() as patch:
+        patch.setattr("extensions.db.session.commit", fail_commit)
+        response = logged_out_client.post(
+            "/api/auth/signup",
+            json={
+                "username": "race_user",
+                "display_name": "Race User",
+                "email": "race@example.com",
+                "password": "TestPass123!",
+            },
+        )
+
     assert response.status_code == 409

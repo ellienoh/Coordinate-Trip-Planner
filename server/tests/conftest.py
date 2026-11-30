@@ -110,6 +110,7 @@ from app import create_app  # noqa: E402
 from extensions import db as _db  # noqa: E402
 from models import (  # noqa: E402
     Activity,
+    Notification,
     Trip,
     TripAvailability,
     TripInvitation,
@@ -166,6 +167,7 @@ def _delete_test_user(app, username):
         _db.session.execute(
             delete(TripAvailability).where(TripAvailability.user_id == user.id)
         )
+        _db.session.execute(delete(Notification).where(Notification.user_id == user.id))
         _db.session.execute(
             delete(TripParticipant).where(TripParticipant.user_id == user.id)
         )
@@ -198,6 +200,24 @@ def app():
             "TESTING": True,
             "PASSWORD_HASH_METHOD": "pbkdf2:sha256:1",
         }
+    )
+
+
+@pytest.fixture(autouse=True)
+def disable_org_chat_membership_sync(monkeypatch):
+    """Keep organization tests from making external Stream requests."""
+    monkeypatch.setattr("routes.organizations.default_org_chat", lambda *_args: True)
+    monkeypatch.setattr(
+        "routes.organizations.add_member_to_org_chat", lambda *_args: None
+    )
+    monkeypatch.setattr(
+        "routes.organizations.remove_member_from_org_chat", lambda *_args: None
+    )
+    monkeypatch.setattr(
+        "routes.organizations.sync_org_chat_role", lambda *_args, **_kwargs: None
+    )
+    monkeypatch.setattr(
+        "routes.organizations.delete_existing_org_chat", lambda *_args: False
     )
 
 
@@ -269,6 +289,17 @@ def test_trip(client):
             "budget": 1000.00,
             "participants_can_edit": True,
         },
+    )
+    assert res.status_code == 201, res.get_json()
+    return res.get_json()["id"]
+
+
+@pytest.fixture()
+def test_notif(client):
+    """Create a notification as the logged-in user"""
+    res = client.post(
+        "/api/notifs",
+        json={"message": "Your request has been accepted"},
     )
     assert res.status_code == 201, res.get_json()
     return res.get_json()["id"]
