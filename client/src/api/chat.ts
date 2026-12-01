@@ -120,3 +120,22 @@ export async function leave_group(channel_id: string): Promise<{ left: boolean; 
   if (!res.ok) throw new Error(data.error ?? "Could not leave group.");
   return data;
 }
+
+export async function add_group_members(channel_id: string, user_ids: number[]) {
+  const res = await fetch(`${API_BASE}/api/chat/groups/${channel_id}/members`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ user_ids }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error ?? "Couldn't add members");
+  return res.json() as Promise<{ added: number[] }>;
+}
+
+export async function remove_group_member(channel_id: string, user_id: number) {
+  const res = await fetch(`${API_BASE}/api/chat/groups/${channel_id}/members/${user_id}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error((await res.json()).error ?? "Couldn't remove member");
+}
