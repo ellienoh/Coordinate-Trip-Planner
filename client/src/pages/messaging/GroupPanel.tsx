@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useState } from "react";
 import type { Channel } from "stream-chat";
 import Avatar from "@/components/Avatar";
-import { channel_data } from "@/utils/channelUtils";
-import { add_group_members, leave_group, remove_group_member } from "@/api/chat";
+import { channel_data, channel_name } from "@/utils/channelUtils";
+import { add_group_members, leave_group, remove_group_member, rename_group } from "@/api/chat";
 import { get_friends } from "@/api/friends";
  
 type Friend = { id: number; username: string; name?: string };
@@ -21,6 +21,15 @@ export default function GroupPanel({ channel, my_id, on_left, on_close }: Props)
   const [to_add, set_to_add] = useState("");
   const [busy, set_busy] = useState(false);
   const [error, set_error] = useState("");
+  const [editing, set_editing] = useState(false);
+  const [name_draft, set_name_draft] = useState("");
+  const current_name = channel_name(channel) ?? "Unnamed group";
+
+  const handle_rename = () =>
+    run(async () => {
+      await rename_group(channel.id!, name_draft.trim());
+      set_editing(false);
+    });
  
   // Re-render when members join or leave, or ownership changes
   useEffect(() => {
@@ -79,14 +88,57 @@ export default function GroupPanel({ channel, my_id, on_left, on_close }: Props)
   return (
     <aside className="group-panel">
       <header className="group-panel-header">
-        <h3>Group</h3>
+        {editing ? (
+          <form
+            className="group-name-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name_draft.trim()) handle_rename();
+            }}
+          >
+            <input
+              value={name_draft}
+              onChange={(e) => set_name_draft(e.target.value)}
+              maxLength={50}
+              autoFocus
+              aria-label="Group name"
+            />
+            <div className="group-name-actions">
+              <button
+                type="submit"
+                disabled={busy || !name_draft.trim() || name_draft.trim() === current_name}
+              >
+                Save
+              </button>
+              <button type="button" onClick={() => set_editing(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="group-title">
+            <h3>{current_name}</h3>
+            {is_owner && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  set_name_draft(current_name);
+                  set_editing(true);
+                }}
+              >
+                Rename
+              </button>
+            )}
+          </div>
+        )}
         <button
           type="button"
           className="icon-button"
           onClick={on_close}
           aria-label="Close group panel"
         >
-          x
+          ×
         </button>
       </header>
  

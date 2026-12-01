@@ -17,7 +17,7 @@ from utils.privacy import are_friends, can_send_message
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
 
 GROUP_TYPE = "group"
-MAX_GROUP_NAME_LENGTH = 100
+MAX_GROUP_NAME_LENGTH = 50
 
 # Channel management that should only happen through the backend
 GROUP_BACKEND_ONLY = {
