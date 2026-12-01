@@ -17,6 +17,7 @@ from utils.privacy import are_friends, can_send_message
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
 
 GROUP_TYPE = "group"
+MAX_GROUP_NAME_LENGTH = 100
 
 # Channel management that should only happen through the backend
 GROUP_BACKEND_ONLY = {
@@ -436,8 +437,13 @@ def create_group():
     except TypeError, ValueError:
         return jsonify(error="member_ids must be a list of user IDs."), 400
 
-    if not name or len(name) > 100:
-        return jsonify(error="Group name is required (max 100 characters)."), 400
+    if not name or len(name) > MAX_GROUP_NAME_LENGTH:
+        return jsonify(
+            error=(
+                "Group name is required and must be at most "
+                f"{MAX_GROUP_NAME_LENGTH} characters long."
+            )
+        ), 400
     if len(member_ids) < 2:
         return jsonify(error="Select at least two friends."), 400
 
@@ -554,6 +560,28 @@ def remove_group_member(channel_id, user_id):
 
     get_chat().channel(GROUP_TYPE, channel_id).remove_members([str(user_id)])
     return "", 204
+
+
+@chat_bp.patch("/groups/<channel_id>")
+@login_required
+def rename_group(channel_id):
+    """Owner renames a group chat."""
+    me = g.current_user
+    uid = str(me.id)
+    data, _ = load_group_as_member(channel_id, uid)
+    if not is_owner(data, uid):
+        return {"error": "Only the group owner can rename the group"}, 403
+
+    name = ((request.get_json(silent=True) or {}).get("name") or "").strip()
+    if not name:
+        return {"error": "Group name can't be empty"}, 400
+    if len(name) > MAX_GROUP_NAME_LENGTH:
+        return {
+            "error": f"Group name must be {MAX_GROUP_NAME_LENGTH} characters or fewer"
+        }, 400
+
+    get_chat().channel(GROUP_TYPE, channel_id).update_partial(to_set={"name": name})
+    return {"name": name}, 200
 
 
 @chat_bp.cli.command("setup-permissions")
