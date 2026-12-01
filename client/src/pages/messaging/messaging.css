@@ -22,16 +22,13 @@
   flex-direction: column;
 }
  
-/* ---------- Avatars ---------- */
-.avatar {
-  display: inline-block;
+/* ---------- Avatars (shared Avatar component) ---------- */
+/* Keep avatars from being squished by long names or messages */
+.conversation-header > :first-child,
+.message-row > :first-child,
+.member-list li > :first-child {
   flex-shrink: 0;
-  border-radius: 50%;
-  object-fit: cover;
 }
-.avatar-sm { width: 40px; height: 40px; }
-.avatar-md { width: 52px; height: 52px; }
-.avatar-lg { width: 64px; height: 64px; }
  
 /* ---------- Chat area ---------- */
 .conversation {

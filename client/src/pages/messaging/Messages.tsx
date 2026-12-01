@@ -8,19 +8,6 @@ import GroupPanel from "./GroupPanel";
 import { conversation_title } from "@/utils/channelUtils";
 import "./messaging.css";
 
-type CoordinateChannelData = { name?: string; owner_id?: string };
-
-const channel_data = (ch: Channel) =>
-  (ch.data?.custom ?? {}) as CoordinateChannelData;
-
-/** Name stored on the channel (group chats and org rooms), if any. */
-const channel_name = (ch: Channel): string | undefined => {
-  const data = ch.data;
-  if (data && "name" in data && typeof data.name === "string") return data.name;
-  const custom_name = channel_data(ch).name;
-  return typeof custom_name === "string" ? custom_name : undefined;
-};
-
 export default function Messages() {
   const { client, error } = useChatClient();
   const [search_params] = useSearchParams();
@@ -66,11 +53,8 @@ export default function Messages() {
 
   function remove_channel(cid: string) {
     set_channels((prev) => prev.filter((c) => c.cid !== cid));
-    set_active((cur) => {
-      if (cur?.cid !== cid) return cur;
-      set_panel_open(false);
-      return null;
-    });
+    set_active((cur) => (cur?.cid === cid ? null : cur));
+    set_panel_open(false);
   }
 
   function open_conversation(ch: Channel) {
@@ -123,7 +107,7 @@ return (
         </section>
       ) : active ? (
         <ConversationView
-          key={active.cid}
+          key={`chat-${active.cid}`}
           channel={active}
           title={conversation_title(active, my_id)}
           my_id={my_id}
@@ -140,7 +124,7 @@ return (
  
       {show_panel && active && (
         <GroupPanel
-          key={active.cid}
+          key={`group-${active.cid}`}
           channel={active}
           my_id={my_id}
           on_left={() => remove_channel(active.cid)}

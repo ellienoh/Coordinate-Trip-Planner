@@ -1,8 +1,7 @@
 import { useEffect, useReducer, useState } from "react";
 import type { Channel } from "stream-chat";
-import Avatar from "@/components/Avatar"; // adjust to where your Avatar lives
+import Avatar from "@/components/Avatar";
 import { channel_data } from "@/utils/channelUtils";
-// Adjust these to your actual API files and function names
 import { add_group_members, leave_group, remove_group_member } from "@/api/chat";
 import { get_friends } from "@/api/friends";
  
@@ -87,7 +86,7 @@ export default function GroupPanel({ channel, my_id, on_left, on_close }: Props)
           onClick={on_close}
           aria-label="Close group panel"
         >
-          ×
+          x
         </button>
       </header>
  
