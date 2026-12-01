@@ -4,14 +4,15 @@ from functools import lru_cache
 from uuid import uuid4
 
 import click
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, abort, current_app, g, jsonify, request
+from sqlalchemy import select
 from stream_chat import StreamChat
 from stream_chat.base.exceptions import StreamAPIException
 
 from auth_utils import login_required, membership_required, organizer_required
 from extensions import db
 from models import Organization, User
-from utils.privacy import can_send_message
+from utils.privacy import are_friends, can_send_message
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
 
@@ -51,6 +52,25 @@ def get_group(channel_id):
         "members": item["members"],  # each has user_id and created_at
         "member_ids": {m["user_id"] for m in item["members"]},
     }
+
+
+def load_group_as_member(channel_id, user_id):
+    """
+    Return (data, member_ids), or 404
+    if the group doesn't exist or the user isn't in it.
+    """
+    group = get_group(channel_id)
+    if group is None:
+        abort(404)
+    data = group["channel"]
+    member_ids = {m["user_id"] for m in group["members"]}
+    if str(user_id) not in member_ids:
+        abort(404)
+    return data, member_ids
+
+
+def is_owner(data, user_id):
+    return data.get("owner_id") == str(user_id)
 
 
 @lru_cache(maxsize=1)
@@ -483,6 +503,57 @@ def leave_group(channel_id):
         [uid], message={"text": f"{me.display_name} left the group", "user_id": uid}
     )
     return jsonify(left=True, deleted=False), 200
+
+
+@chat_bp.post("/groups/<channel_id>/members")
+@login_required
+def add_group_members(channel_id):
+    me = g.current_user
+    uid = str(me.id)
+    data, members = load_group_as_member(channel_id, uid)
+    if not is_owner(data, uid):
+        return {"error": "Only the group owner can add members"}, 403
+
+    user_ids = (request.get_json(silent=True) or {}).get("user_ids")
+    if not isinstance(user_ids, list) or not all(isinstance(u, int) for u in user_ids):
+        return {"error": "user_ids must be a list of user ids"}, 400
+
+    new_ids = [u for u in set(user_ids) if str(u) not in members]
+    users = (
+        db.session.execute(select(User).where(User.id.in_(new_ids))).scalars().all()
+        if new_ids
+        else []
+    )
+    if len(users) != len(new_ids):
+        return {"error": "One or more users don't exist"}, 404
+
+    not_friends = [u.id for u in users if not are_friends(me, u)]
+    if not_friends:
+        return {"error": "You can only add friends", "user_ids": not_friends}, 400
+
+    if new_ids:
+        get_chat().channel(GROUP_TYPE, channel_id).add_members(
+            [str(u) for u in new_ids]
+        )
+    return {"added": new_ids}, 200
+
+
+@chat_bp.delete("/groups/<channel_id>/members/<int:user_id>")
+@login_required
+def remove_group_member(channel_id, user_id):
+    """Owner removes a member from a group chat."""
+    me = g.current_user
+    uid = str(me.id)
+    data, members = load_group_as_member(channel_id, uid)
+    if not is_owner(data, uid):
+        return {"error": "Only the group owner can remove members"}, 403
+    if user_id == me.id:
+        return {"error": "Use leave to remove yourself"}, 400
+    if str(user_id) not in members:
+        return {"error": "That user isn't in this group"}, 404
+
+    get_chat().channel(GROUP_TYPE, channel_id).remove_members([str(user_id)])
+    return "", 204
 
 
 @chat_bp.cli.command("setup-permissions")

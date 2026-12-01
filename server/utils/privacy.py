@@ -1,6 +1,6 @@
 """Blocking and direct-message privacy checks."""
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from extensions import db
 from models import FriendRequest, UserBlock
@@ -63,6 +63,27 @@ def get_friend_usernames(username):
     }
 
 
+def are_friends(user_a, user_b):
+    """Return True if the two users have an accepted friend request either way."""
+    a, b = user_a.username, user_b.username
+    row = db.session.execute(
+        select(FriendRequest.id).where(
+            FriendRequest.status == "accepted",
+            or_(
+                and_(
+                    FriendRequest.requester_username == a,
+                    FriendRequest.requestee_username == b,
+                ),
+                and_(
+                    FriendRequest.requester_username == b,
+                    FriendRequest.requestee_username == a,
+                ),
+            ),
+        )
+    ).first()
+    return row is not None
+
+
 def can_send_message(sender, recipient):
     """Decide if sender may message recipient. Returns (allowed, reason)."""
     if sender.id == recipient.id:
@@ -79,12 +100,12 @@ def can_send_message(sender, recipient):
     if setting == "nobody":
         return False, "This user is not accepting messages."
 
-    sender_friends = get_friend_usernames(sender.username)
-    if recipient.username in sender_friends:
+    if are_friends(sender, recipient):
         return True, ""
 
     if setting == "mutual_friends":
         # Not friends, but allowed if they share at least one friend
+        sender_friends = get_friend_usernames(sender.username)
         recipient_friends = get_friend_usernames(recipient.username)
         if sender_friends & recipient_friends:
             return True, ""
