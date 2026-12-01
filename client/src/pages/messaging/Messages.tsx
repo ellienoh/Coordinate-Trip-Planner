@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { nsToDate, type Channel, type LocalMessage } from "stream-chat";
+import type { Channel } from "stream-chat";
 import { useChatClient } from "@/hooks/useChatClient";
-import { leave_group } from "@/api/chat";
 import NewGroupForm from "./NewGroupForm";
+import ConversationView from "./ConversationView";
+import GroupPanel from "./GroupPanel";
+import { conversation_title } from "@/utils/channelUtils";
+import "./messaging.css";
 
 type CoordinateChannelData = { name?: string; owner_id?: string };
 
@@ -23,35 +26,8 @@ export default function Messages() {
   const [search_params] = useSearchParams();
   const [channels, set_channels] = useState<Channel[]>([]);
   const [active, set_active] = useState<Channel | null>(null);
-  const [messages, set_messages] = useState<LocalMessage[]>([]);
-  const [frozen, set_frozen] = useState(false);
-  const [draft, set_draft] = useState("");
-  const [send_error, set_send_error] = useState("");
   const [show_new_group, set_show_new_group] = useState(false);
-  const [leave_error, set_leave_error] = useState("");
-
-  async function handle_group_created(channel_id: string) {
-    if (!client) return;
-    const ch = client.channel("group", channel_id);
-    await ch.watch();
-    set_channels((prev) => [ch, ...prev.filter((c) => c.cid !== ch.cid)]);
-    set_active(ch);
-    set_show_new_group(false);
-  }
-
-  async function handle_leave() {
-    if (!active || active.type !== "group" || !active.id) return;
-    if (!window.confirm(`Leave "${conversation_title(active)}"?`)) return;
-    try {
-      await leave_group(active.id);
-      const left_cid = active.cid;
-      set_channels((prev) => prev.filter((c) => c.cid !== left_cid));
-      set_active(null);
-      set_leave_error("");
-    } catch {
-      set_leave_error("Couldn't leave the group. Try again.");
-    }
-  }
+  const [panel_open, set_panel_open] = useState(false);
 
   // Load the user's conversations, newest first
   useEffect(() => {
@@ -78,125 +54,99 @@ export default function Messages() {
     };
   }, [client, search_params]);
 
-  // Keep the open conversation's messages and frozen state live
+  // Drop a chat from the list when we're removed from it (or leave in another tab)
   useEffect(() => {
-    if (!active) return;
-    // subscribe() runs the handler once right away with the current messages
-    const unsubscribe_messages = active.messagePaginator.state.subscribe((state) =>
-      set_messages(state.items ?? []),
-    );
-    const sync_frozen = () => set_frozen(Boolean(active.data?.frozen));
-    const on_frozen = active.on("channel.frozen", sync_frozen);
-    const on_unfrozen = active.on("channel.unfrozen", sync_frozen);
-    const on_updated = active.on("channel.updated", sync_frozen);
-    sync_frozen();
-    return () => {
-      unsubscribe_messages();
-      on_frozen.unsubscribe();
-      on_unfrozen.unsubscribe();
-      on_updated.unsubscribe();
-    };
-  }, [active]);
+    if (!client) return;
+    const sub = client.on("notification.removed_from_channel", (event) => {
+      const cid = event.channel?.cid ?? event.cid;
+      if (cid) remove_channel(cid);
+    });
+    return () => sub.unsubscribe();
+  }, [client]);
 
-  const conversation_title = (ch: Channel) =>
-    channel_name(ch) ??
-    (ch.type === "group"
-      ? "Unnamed group"
-      : Object.values(ch.state.members).find((m) => m.user_id !== client?.userId)
-          ?.user?.name ?? "Unknown");
+  function remove_channel(cid: string) {
+    set_channels((prev) => prev.filter((c) => c.cid !== cid));
+    set_active((cur) => {
+      if (cur?.cid !== cid) return cur;
+      set_panel_open(false);
+      return null;
+    });
+  }
 
   function open_conversation(ch: Channel) {
-    set_send_error("");
+    set_show_new_group(false);
+    if (ch.cid !== active?.cid) set_panel_open(false);
     set_active(ch);
   }
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!active || !draft.trim()) return;
-    try {
-      await active.sendMessage({ message: { text: draft.trim() } });
-      set_draft("");
-      set_send_error("");
-    } catch {
-      set_send_error("You can't send messages in this conversation.");
-    }
+  async function handle_group_created(channel_id: string) {
+    if (!client) return;
+    const ch = client.channel("group", channel_id);
+    await ch.watch();
+    set_channels((prev) => [ch, ...prev.filter((c) => c.cid !== ch.cid)]);
+    set_active(ch);
+    set_show_new_group(false);
   }
 
   if (error === "unauthorized") return <p>Please log in to see your messages.</p>;
   if (error === "failed") return <p>Couldn't connect to messages. Try refreshing.</p>;
   if (!client) return <p>Loading messages…</p>;
 
-  return (
-    <div className="messages-page">
-      <aside>
-        {/* NEW: opens the form in the right-hand panel */}
+  const my_id = client.userId!;
+  const show_panel = panel_open && active?.type === "group" && !show_new_group;
+
+return (
+    <div className={`messages-page${show_panel ? " with-panel" : ""}`}>
+      {/* Sidebar: still the plain version; restyle next */}
+      <aside className="conversation-list">
         <button type="button" onClick={() => set_show_new_group(true)}>
           New group
         </button>
-
         {channels.length === 0 && <p>No conversations yet.</p>}
         {channels.map((ch) => (
           <button
             key={ch.cid}
-            onClick={() => {
-              set_show_new_group(false); // NEW: picking a chat closes the form
-              open_conversation(ch);
-            }}
+            onClick={() => open_conversation(ch)}
             aria-current={ch.cid === active?.cid}
           >
-            {conversation_title(ch)}
+            {conversation_title(ch, my_id)}
           </button>
         ))}
       </aside>
-
-      <section>
-        {/* NEW: form takes over the panel while it's open */}
-        {show_new_group ? (
+ 
+      {show_new_group ? (
+        <section className="conversation">
           <NewGroupForm
             on_created={handle_group_created}
             on_cancel={() => set_show_new_group(false)}
           />
-        ) : active ? (
-          <>
-            <header>
-                <h2>{conversation_title(active)}</h2>
-                {active.type === "group" && (
-                  <button type="button" onClick={handle_leave}>
-                    Leave group
-                  </button>
-                )}
-              </header>
-              {leave_error && <p>{leave_error}</p>}
-            <ul>
-              {messages.map((m) => (
-                <li key={m.id}>
-                  <strong>{m.user?.name}</strong>{" "}
-                  <time>{m.created_at ? nsToDate(m.created_at).toLocaleString() : ""}</time>
-                  <p>{m.text}</p>
-                </li>
-              ))}
-            </ul>
-
-            {frozen ? (
-              <p>You can no longer send messages in this conversation.</p>
-            ) : (
-              <form onSubmit={send}>
-                <input
-                  value={draft}
-                  onChange={(e) => set_draft(e.target.value)}
-                  placeholder="Write a message…"
-                />
-                <button type="submit" disabled={!draft.trim()}>
-                  Send
-                </button>
-              </form>
-            )}
-            {send_error && <p>{send_error}</p>}
-          </>
-        ) : (
+        </section>
+      ) : active ? (
+        <ConversationView
+          key={active.cid}
+          channel={active}
+          title={conversation_title(active, my_id)}
+          my_id={my_id}
+          panel_open={panel_open}
+          on_toggle_panel={
+            active.type === "group" ? () => set_panel_open((open) => !open) : undefined
+          }
+        />
+      ) : (
+        <section className="conversation conversation-empty">
           <p>Select a conversation</p>
-        )}
-      </section>
+        </section>
+      )}
+ 
+      {show_panel && active && (
+        <GroupPanel
+          key={active.cid}
+          channel={active}
+          my_id={my_id}
+          on_left={() => remove_channel(active.cid)}
+          on_close={() => set_panel_open(false)}
+        />
+      )}
     </div>
   );
 }
