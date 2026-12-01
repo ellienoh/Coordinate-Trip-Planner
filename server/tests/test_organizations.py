@@ -930,6 +930,203 @@ class TestOrganizationTripAttendance:
         assert trip["attendees"] == []
 
 
+class TestOrganizationTripAccess:
+    def make_trip(self, client, organization_id):
+        """Helper method to create an official trip and return its ID."""
+        res = client.post(
+            f"/api/orgs/{organization_id}/trips",
+            json={
+                "title": "Official Trip",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-05",
+            },
+        )
+        assert res.status_code == 201
+        return res.get_json()["id"]
+
+    def join_org(self, member_client, organization_id):
+        """Helper method to make member_client a member of the organization."""
+        res = member_client.post(f"/api/orgs/{organization_id}/join")
+        assert res.status_code == 200
+        return member_client.get("/api/auth/me").get_json()["id"]
+
+    def set_restricted(self, client, organization_id, trip_id, value=True):
+        """Helper method to turn trip restriction on or off."""
+        return client.put(
+            f"/api/orgs/{organization_id}/trips/{trip_id}/access",
+            json={"is_restricted": value},
+        )
+
+    def trip_ids(self, c, organization_id):
+        """Helper method to list the trip ids this user sees for the organization."""
+        data = c.get(f"/api/orgs/{organization_id}/trips").get_json()
+        return [t["id"] for t in data["current"]]
+
+    def test_trips_are_open_to_members_by_default(
+        self, client, member_client, open_organization
+    ):
+        """A new trip is not restricted, so every member can see it."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        assert self.trip_ids(member_client, open_organization) == [trip_id]
+        assert member_client.get(f"/api/trips/{trip_id}").status_code == 200
+
+    def test_restricted_trip_is_hidden_from_member_without_access(
+        self, client, member_client, open_organization
+    ):
+        """A member without access cannot list, open, or join a restricted trip."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        assert (
+            self.set_restricted(client, open_organization, trip_id).status_code == 200
+        )
+
+        assert self.trip_ids(member_client, open_organization) == []
+        assert member_client.get(f"/api/trips/{trip_id}").status_code == 403
+        assert member_client.get(f"/api/trips/{trip_id}/expenses").status_code == 403
+        res = member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+        assert res.status_code == 403
+
+    def test_organizers_always_see_restricted_trip(self, client, open_organization):
+        """The owner can still see and open a restricted trip."""
+        trip_id = self.make_trip(client, open_organization)
+        self.set_restricted(client, open_organization, trip_id)
+        assert self.trip_ids(client, open_organization) == [trip_id]
+        assert client.get(f"/api/trips/{trip_id}").status_code == 200
+
+    def test_grant_access_lets_member_open_trip(
+        self, client, member_client, open_organization
+    ):
+        """Granting access lets the member list, open, and join the trip."""
+        member_id = self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        self.set_restricted(client, open_organization, trip_id)
+
+        res = client.post(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/access/{member_id}"
+        )
+        assert res.status_code == 200
+
+        assert self.trip_ids(member_client, open_organization) == [trip_id]
+        assert member_client.get(f"/api/trips/{trip_id}").status_code == 200
+        res = member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+        assert res.status_code == 201
+
+    def test_revoke_access_removes_member_and_attendance(
+        self, client, member_client, open_organization
+    ):
+        """Revoking access hides the trip and takes the member off its attendees."""
+        member_id = self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        self.set_restricted(client, open_organization, trip_id)
+        client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/access/{member_id}")
+        member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+
+        res = client.delete(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/access/{member_id}"
+        )
+        assert res.status_code == 200
+
+        assert member_client.get(f"/api/trips/{trip_id}").status_code == 403
+        data = client.get(f"/api/orgs/{open_organization}/trips").get_json()
+        assert data["current"][0]["attendees"] == []
+
+    def test_restricting_keeps_current_attendees(
+        self, client, member_client, open_organization
+    ):
+        """Members who already joined keep access when the trip becomes restricted."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+
+        self.set_restricted(client, open_organization, trip_id)
+
+        assert self.trip_ids(member_client, open_organization) == [trip_id]
+        assert member_client.get(f"/api/trips/{trip_id}").status_code == 200
+
+    def test_unrestricting_opens_trip_to_everyone(
+        self, client, member_client, open_organization
+    ):
+        """Turning restriction off makes the trip visible to all members again."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        self.set_restricted(client, open_organization, trip_id)
+        self.set_restricted(client, open_organization, trip_id, False)
+        assert self.trip_ids(member_client, open_organization) == [trip_id]
+
+    def test_get_access_lists_members(self, client, member_client, open_organization):
+        """GET access lists every member and whether they can open the trip."""
+        member_id = self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        self.set_restricted(client, open_organization, trip_id)
+
+        data = client.get(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/access"
+        ).get_json()
+        assert data["is_restricted"] is True
+        by_id = {m["id"]: m for m in data["members"]}
+        assert by_id[member_id]["has_access"] is False
+        assert [m["has_access"] for m in data["members"] if m["role"] == "owner"] == [
+            True
+        ]
+
+    def test_member_cannot_manage_access(
+        self, client, member_client, open_organization
+    ):
+        """Regular members cannot read or change trip access."""
+        member_id = self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        base = f"/api/orgs/{open_organization}/trips/{trip_id}/access"
+        assert member_client.get(base).status_code == 403
+        assert member_client.put(base, json={"is_restricted": True}).status_code == 403
+        assert member_client.post(f"{base}/{member_id}").status_code == 403
+        assert member_client.delete(f"{base}/{member_id}").status_code == 403
+
+    def test_cannot_change_access_of_organizers(self, client, open_organization):
+        """Owners and organizers always have access, so changing it returns 400."""
+        trip_id = self.make_trip(client, open_organization)
+        owner_id = client.get("/api/auth/me").get_json()["id"]
+        base = f"/api/orgs/{open_organization}/trips/{trip_id}/access"
+        assert client.post(f"{base}/{owner_id}").status_code == 400
+        assert client.delete(f"{base}/{owner_id}").status_code == 400
+
+    def test_grant_requires_organization_member(self, client, open_organization):
+        """Granting access to someone outside the organization returns 400."""
+        trip_id = self.make_trip(client, open_organization)
+        res = client.post(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/access/999999"
+        )
+        assert res.status_code == 400
+
+    def test_set_restricted_validates_body(self, client, open_organization):
+        """is_restricted must be a boolean."""
+        trip_id = self.make_trip(client, open_organization)
+        res = client.put(
+            f"/api/orgs/{open_organization}/trips/{trip_id}/access",
+            json={"is_restricted": "yes"},
+        )
+        assert res.status_code == 400
+
+    def test_access_unknown_trip_returns_404(self, client, open_organization):
+        """Unknown trips return 404."""
+        res = client.get(f"/api/orgs/{open_organization}/trips/999999/access")
+        assert res.status_code == 404
+
+    def test_removed_member_loses_granted_access(
+        self, client, member_client, open_organization
+    ):
+        """A member who leaves the organization is not kept on the access list."""
+        member_id = self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        self.set_restricted(client, open_organization, trip_id)
+        client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/access/{member_id}")
+
+        member_client.post(f"/api/orgs/{open_organization}/leave")
+        self.join_org(member_client, open_organization)
+
+        assert self.trip_ids(member_client, open_organization) == []
+
+
 class TestOrganizationType:
     def test_create_with_type_family(self, client):
         """POST /api/orgs with type Family returns 201 and echoes the type."""
