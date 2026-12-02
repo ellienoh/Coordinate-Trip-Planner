@@ -16,6 +16,7 @@ from models import (
     OrganizationAnnouncement,
     OrganizationInvitation,
     Trip,
+    TripAccess,
     TripAvailability,
     TripParticipant,
     TripSuggestion,
@@ -34,7 +35,11 @@ from routes.chat import (
     remove_member_from_org_chat,
     sync_org_chat_role,
 )
-from utils.permissions import can_manage_trip, is_org_organizer_owner
+from utils.permissions import (
+    can_manage_trip,
+    has_org_trip_access,
+    is_org_organizer_owner,
+)
 from utils.privacy import get_block_message
 
 organizations_bp = Blueprint("organizations", __name__, url_prefix="/api/orgs")
@@ -278,6 +283,7 @@ def _organization_trip_dict(trip: Trip, can_manage: bool) -> dict:
         "start_date": trip.start_date.isoformat(),
         "end_date": trip.end_date.isoformat(),
         "is_archived": trip.is_archived,
+        "is_restricted": trip.is_restricted,
         "owner_id": trip.owner_id,
         "can_manage": can_manage,
     }
@@ -324,7 +330,7 @@ def _get_organization_trip(org_id: int, trip_id: int):
 def _remove_org_attendance(org_id: int, user_id: int) -> None:
     """Take a user off every trip of an organization, with their trip data."""
     org_trip_ids = select(Trip.id).where(Trip.organization_id == org_id)
-    for model in (TripParticipant, TripAvailability, TripSuggestion):
+    for model in (TripParticipant, TripAvailability, TripSuggestion, TripAccess):
         db.session.execute(
             delete(model).where(
                 model.trip_id.in_(org_trip_ids), model.user_id == user_id
@@ -383,9 +389,16 @@ def list_organization_trips(org_id: int):
         member.id == g.current_user.id
         for member in [organization.owner, *organization.organizers]
     )
-    trips = sorted(organization.trips_shared, key=lambda trip: trip.start_date)
-    roles = _org_roles(org_id)
     user_id = g.current_user.id
+    trips = sorted(
+        (
+            trip
+            for trip in organization.trips_shared
+            if has_org_trip_access(user_id, trip)
+        ),
+        key=lambda trip: trip.start_date,
+    )
+    roles = _org_roles(org_id)
     return jsonify(
         current=[
             _trip_with_attendance(t, can_manage, roles, user_id)
@@ -411,6 +424,8 @@ def join_organization_trip(org_id: int, trip_id: int):
         return jsonify(error="Organization trip not found"), 404
     if trip.is_archived:
         return jsonify(error="Archived trips cannot be joined"), 403
+    if not has_org_trip_access(g.current_user.id, trip):
+        return jsonify(error="You do not have access to this trip"), 403
     if trip.owner_id == g.current_user.id:
         return jsonify(error="You are the host of this trip"), 400
     already_joined = db.session.execute(
@@ -450,6 +465,135 @@ def leave_organization_trip(org_id: int, trip_id: int):
         )
     db.session.commit()
     return jsonify(success=True), 200
+
+
+def _remove_trip_attendance(trip_id: int, user_id: int) -> None:
+    """Take one user off one trip, with their availability and suggestions."""
+    for model in (TripParticipant, TripAvailability, TripSuggestion):
+        db.session.execute(
+            delete(model).where(model.trip_id == trip_id, model.user_id == user_id)
+        )
+
+
+def _trip_access_dict(trip: Trip, org_id: int) -> dict:
+    """Serialize who can open a trip. Owners and organizers always can."""
+    granted = set(
+        db.session.execute(
+            select(TripAccess.user_id).where(TripAccess.trip_id == trip.id)
+        ).scalars()
+    )
+    roles = _org_roles(org_id)
+    members = []
+    for member in db.session.get(Organization, org_id).all_members:
+        role = roles[member.id]
+        members.append(
+            {
+                "id": member.id,
+                "username": member.username,
+                "display_name": member.display_name,
+                "role": role,
+                "has_access": (
+                    not trip.is_restricted
+                    or role in ("owner", "organizer")
+                    or member.id in granted
+                ),
+            }
+        )
+    members.sort(key=lambda m: m["display_name"].lower())
+    return {"is_restricted": trip.is_restricted, "members": members}
+
+
+@organizations_bp.get("/<int:org_id>/trips/<int:trip_id>/access")
+@login_required
+@organizer_required
+def get_trip_access(org_id: int, trip_id: int):
+    """Show whether a trip is restricted and which members can open it."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    return jsonify(_trip_access_dict(trip, org_id)), 200
+
+
+@organizations_bp.put("/<int:org_id>/trips/<int:trip_id>/access")
+@login_required
+@organizer_required
+def set_trip_restricted(org_id: int, trip_id: int):
+    """Turn restriction on or off. Members already on the trip keep access."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    if trip.is_archived:
+        return jsonify(error="Archived trips cannot be changed"), 403
+    data = request.get_json(silent=True) or {}
+    restricted = data.get("is_restricted")
+    if not isinstance(restricted, bool):
+        return jsonify(error="is_restricted must be true or false"), 400
+    if restricted and not trip.is_restricted:
+        already_in = set(
+            db.session.execute(
+                select(TripAccess.user_id).where(TripAccess.trip_id == trip.id)
+            ).scalars()
+        )
+        attendees = db.session.execute(
+            select(TripParticipant.user_id).where(TripParticipant.trip_id == trip.id)
+        ).scalars()
+        for user_id in attendees:
+            if user_id not in already_in:
+                db.session.add(TripAccess(trip_id=trip.id, user_id=user_id))
+    trip.is_restricted = restricted
+    db.session.commit()
+    return jsonify(_trip_access_dict(trip, org_id)), 200
+
+
+@organizations_bp.post("/<int:org_id>/trips/<int:trip_id>/access/<int:user_id>")
+@login_required
+@organizer_required
+def grant_trip_access(org_id: int, trip_id: int, user_id: int):
+    """Let a member open a restricted trip."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    if trip.is_archived:
+        return jsonify(error="Archived trips cannot be changed"), 403
+    roles = _org_roles(org_id)
+    if user_id not in roles:
+        return jsonify(error="User is not a member of this organization"), 400
+    if roles[user_id] in ("owner", "organizer"):
+        return jsonify(error="Owners and organizers always have access"), 400
+    exists = db.session.execute(
+        select(TripAccess.id).where(
+            TripAccess.trip_id == trip_id, TripAccess.user_id == user_id
+        )
+    ).first()
+    if exists is None:
+        db.session.add(TripAccess(trip_id=trip_id, user_id=user_id))
+        db.session.commit()
+    return jsonify(_trip_access_dict(trip, org_id)), 200
+
+
+@organizations_bp.delete("/<int:org_id>/trips/<int:trip_id>/access/<int:user_id>")
+@login_required
+@organizer_required
+def revoke_trip_access(org_id: int, trip_id: int, user_id: int):
+    """Take a member's access away and remove them from the trip."""
+    trip = _get_organization_trip(org_id, trip_id)
+    if trip is None:
+        return jsonify(error="Organization trip not found"), 404
+    if trip.is_archived:
+        return jsonify(error="Archived trips cannot be changed"), 403
+    roles = _org_roles(org_id)
+    if user_id not in roles:
+        return jsonify(error="User is not a member of this organization"), 400
+    if roles[user_id] in ("owner", "organizer"):
+        return jsonify(error="Owners and organizers always have access"), 400
+    db.session.execute(
+        delete(TripAccess).where(
+            TripAccess.trip_id == trip_id, TripAccess.user_id == user_id
+        )
+    )
+    _remove_trip_attendance(trip_id, user_id)
+    db.session.commit()
+    return jsonify(_trip_access_dict(trip, org_id)), 200
 
 
 @organizations_bp.post("/<int:org_id>/trips")
