@@ -44,8 +44,6 @@ export default function EditTripPage() {
                 const loaded_is_public = data.is_public ?? false;
                 set_is_public(loaded_is_public);
                 set_initial_is_public(loaded_is_public);
-
-                set_is_public(data.is_public)
             } catch (error: any) {
                 set_error(error.message || 'An error occurred while fetching the trip data.');
             }

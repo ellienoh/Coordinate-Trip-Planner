@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from auth_utils import login_required
@@ -18,6 +18,7 @@ from models import (
     TripParticipant,
     TripSuggestion,
     User,
+    UserBlock,
 )
 from utils.notifications import notify_over_budget
 from utils.permissions import (
@@ -46,7 +47,7 @@ def trip_to_dict(trip: Trip) -> dict:
         "is_public": trip.is_public,
         "owner_id": trip.owner_id,
         "created_at": trip.created_at.isoformat(),
-        "is_archived": False,
+        "is_archived": trip.is_archived,
     }
 
 
@@ -179,7 +180,7 @@ def get_trip(trip_id):
         participants_can_edit=trip.participants_can_edit,
         created_at=trip.created_at.isoformat(),
         owner_id=trip.owner_id,
-        owner_usernamed=trip.owner.username,
+        owner_username=trip.owner.username,
         is_archived=trip.is_archived,
         is_owner=g.current_user.id == trip.owner_id,
         can_edit=can_edit_trip(g.current_user.id, trip),
@@ -331,7 +332,23 @@ def get_public_trips():
         )
         .exists()
     )
-    filters = [Trip.is_public.is_(True), matching_activity]
+    me_id = g.current_user.id
+    not_blocked = (
+        ~select(UserBlock.id)
+        .where(
+            or_(
+                and_(
+                    UserBlock.blocker_id == Trip.owner_id, UserBlock.blocked_id == me_id
+                ),
+                and_(
+                    UserBlock.blocker_id == me_id, UserBlock.blocked_id == Trip.owner_id
+                ),
+            )
+        )
+        .exists()
+    )
+
+    filters = [Trip.is_public.is_(True), matching_activity, not_blocked]
     if start_date:
         filters.append(Trip.start_date >= start_date)
     if end_date:
