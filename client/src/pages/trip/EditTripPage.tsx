@@ -9,6 +9,10 @@ export default function EditTripPage() {
     const [end_date, set_end_date] = useState('');
     const [budget, set_budget] = useState('');
     const [initial_budget, set_initial_budget] = useState('');
+    const [is_public, set_is_public] = useState(false);
+    const [initial_is_public, set_initial_is_public] = useState(false);
+    const [participants_can_edit, set_participants_can_edit] = useState(false);
+    const [initial_participants_can_edit, set_initial_participants_can_edit] = useState(false);
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
 
@@ -28,9 +32,18 @@ export default function EditTripPage() {
                 set_title(data.title);
                 set_start_date(data.start_date);
                 set_end_date(data.end_date);
+
                 const loaded_budget = data.budget !== null ? String(data.budget) : '';
                 set_budget(loaded_budget);
                 set_initial_budget(loaded_budget);
+
+                const loaded_pce = data.participants_can_edit ?? false;
+                set_participants_can_edit(loaded_pce);
+                set_initial_participants_can_edit(loaded_pce);
+
+                const loaded_is_public = data.is_public ?? false;
+                set_is_public(loaded_is_public);
+                set_initial_is_public(loaded_is_public);
             } catch (error: any) {
                 set_error(error.message || 'An error occurred while fetching the trip data.');
             }
@@ -48,9 +61,15 @@ export default function EditTripPage() {
             // Only include budget in the payload when the user has changed it.
             // The backend returns 403 if a non-owner sends the budget key at all,
             // so omitting it when unchanged lets editors update other fields freely.
-            const payload: Record<string, unknown> = { title, start_date, end_date };
+            const payload: Record<string, unknown> = { title, start_date, end_date};
             if (budget !== initial_budget) {
                 payload.budget = budget === '' ? null : Number(budget);
+            }
+            if (participants_can_edit !== initial_participants_can_edit) {
+                payload.participants_can_edit = participants_can_edit;
+            }
+            if (is_public !== initial_is_public) {
+                payload.is_public = is_public;
             }
 
             // Send POST request to edit this trip
@@ -136,16 +155,30 @@ export default function EditTripPage() {
                             </div>
                         </div>
 
-                        {/* <div className="section checkbox-and-label">
+                        <div className="section checkbox-and-label">
+                            <label 
+                                htmlFor="participants-can-edit-checkbox"
+                                className="checkbox-label"
+                            >Allow participants to edit trip details</label>
                             <input 
                                 className="checkbox"
                                 type="checkbox"
                                 checked={participants_can_edit}
                                 onChange={(e) => set_participants_can_edit(e.target.checked)}
                             />
-                            <label htmlFor="participants-can-edit-checkbox"
-                            className="checkbox-label">Allow participants to edit trip details</label>
-                        </div> */}
+                        </div>
+                        <div className="section checkbox-and-label">
+                            <label 
+                                htmlFor="is-public-checkbox"
+                                className="checkbox-label"
+                            >Public Trip</label>
+                            <input 
+                                className="checkbox"
+                                type="checkbox"
+                                checked={is_public}
+                                onChange={(e) => set_is_public(e.target.checked)}
+                            />
+                        </div>
 
                         {error && <p className="error section">{error}</p>}
 
