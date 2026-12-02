@@ -3,7 +3,7 @@ import { nsToDate, type Channel, type LocalMessage } from "stream-chat";
 import Avatar from "@/components/Avatar"; // adjust to where your Avatar lives
 import {conversation_image } from "@/utils/channelUtils";
 import TripCard, { type SharedTrip } from "./TripCard";
-import { share_trip } from "@/api/chat";          // your chat API file
+import { notify_mentions, share_trip } from "@/api/chat";          // your chat API file
 import { list_my_trips } from "@/api/trips";
 
 type MemberOption = { id: string; name: string };
@@ -167,23 +167,26 @@ export default function ConversationView({
   }, [messages]);
 
   async function send(e: React.FormEvent) {
-    e.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
-    const mentioned_users = Object.entries(mentioned)
-      .filter(([, name]) => text.includes(`@${name}`))
-      .map(([id]) => id);
-    try {
-      await channel.sendMessage({ message: { text, mentioned_users } });
-      set_draft("");
-      set_mentioned({});
-      set_mention_query(null);
-      set_send_error("");
-      // Later (AC 5): if mentioned_users.length, ask the backend to notify them
-    } catch {
-      set_send_error("You can't send messages in this conversation.");
+  e.preventDefault();
+  const text = draft.trim();
+  if (!text) return;
+  const mentioned_users = Object.entries(mentioned)
+    .filter(([, name]) => text.includes(`@${name}`))
+    .map(([id]) => id);
+  try {
+    const resp = await channel.sendMessage({ message: { text, mentioned_users } });
+    set_draft("");
+    set_mentioned({});
+    set_mention_query(null);
+    set_send_error("");
+    if (mentioned_users.length && resp?.message?.id) {
+      // Best-effort: the message is already sent even if this fails
+      notify_mentions(channel.type, channel.id!, resp.message.id).catch(() => {});
     }
+  } catch {
+    set_send_error("You can't send messages in this conversation.");
   }
+}
   
   function render_text(m: LocalMessage) {
     const raw = (m.mentioned_users ?? []) as Array<string | { id: string; name?: string }>;

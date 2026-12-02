@@ -184,3 +184,11 @@ export async function share_trip(channel_type: string, channel_id: string, trip_
   if (!res.ok) throw new Error(await error_message(res, "Couldn't share trip"));
   return res.json();
 }
+
+export async function notify_mentions(channel_type: string, channel_id: string, message_id: string) {
+  const res = await fetch(
+    `${API_BASE}/api/chat/${channel_type}/${encodeURIComponent(channel_id)}/messages/${encodeURIComponent(message_id)}/mentions`,
+    { method: "POST", credentials: "include" },
+  );
+  if (!res.ok) throw new Error(await error_message(res, "Couldn't notify mentioned users"));
+}
