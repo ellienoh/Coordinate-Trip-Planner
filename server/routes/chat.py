@@ -1,16 +1,79 @@
 import os
 import uuid
 from functools import lru_cache
+from uuid import uuid4
 
-from flask import Blueprint, current_app, g, jsonify, request
+import click
+from flask import Blueprint, abort, current_app, g, jsonify, request
+from sqlalchemy import select
 from stream_chat import StreamChat
+from stream_chat.base.exceptions import StreamAPIException
 
 from auth_utils import login_required, membership_required, organizer_required
 from extensions import db
-from models import Organization, User
-from utils.privacy import can_send_message
+from models import Organization, Trip, User
+from utils.permissions import is_trip_participant
+from utils.privacy import are_friends, can_send_message
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
+
+GROUP_TYPE = "group"
+MAX_GROUP_NAME_LENGTH = 50
+SHAREABLE_TYPES = ("messaging", GROUP_TYPE)
+
+# Channel management that should only happen through the backend
+GROUP_BACKEND_ONLY = {
+    "create-channel",
+    "update-channel",
+    "update-channel-owner",
+    "update-channel-members",
+    "update-channel-members-owner",
+    "delete-channel",
+    "delete-channel-owner",
+    "truncate-channel-owner",
+    "recreate-channel-owner",
+    "remove-own-channel-membership",
+    "remove-own-channel-membership-owner",
+}
+DM_BACKEND_ONLY = {"create-channel", "update-channel-members-owner"}
+CLIENT_ROLES = ("user", "channel_member")
+
+
+def _strip(perms, remove):
+    return [p for p in perms if p not in remove]
+
+
+def get_group(channel_id):
+    """Return the group's channel data and members, or None if it doesn't exist."""
+    resp = get_chat().query_channels({"type": GROUP_TYPE, "id": channel_id}, limit=1)
+    if not resp["channels"]:
+        return None
+    item = resp["channels"][0]
+    return {
+        "channel": item["channel"],  # server API: custom fields are top level
+        "owner_id": item["channel"].get("owner_id"),
+        "members": item["members"],  # each has user_id and created_at
+        "member_ids": {m["user_id"] for m in item["members"]},
+    }
+
+
+def load_group_as_member(channel_id, user_id):
+    """
+    Return (data, member_ids), or 404
+    if the group doesn't exist or the user isn't in it.
+    """
+    group = get_group(channel_id)
+    if group is None:
+        abort(404)
+    data = group["channel"]
+    member_ids = {m["user_id"] for m in group["members"]}
+    if str(user_id) not in member_ids:
+        abort(404)
+    return data, member_ids
+
+
+def is_owner(data, user_id):
+    return data.get("owner_id") == str(user_id)
 
 
 @lru_cache(maxsize=1)
@@ -364,3 +427,274 @@ def delete_org_chat_message(org_id, channel_id, message_id):
 #     for org in db.session.execute(db.select(Organization)).scalars():
 #         ok = default_org_chat(org)
 #         click.echo(f"org {org.id}: {'ok' if ok else 'FAILED'}")
+@chat_bp.post("/groups")
+@login_required
+def create_group():
+    """Create a group chat with the current user and two or more friends."""
+    me = g.current_user
+    body = request.get_json(silent=True) or {}
+    name = (body.get("name") or "").strip()
+    try:
+        member_ids = {int(i) for i in body.get("member_ids", [])} - {me.id}
+    except TypeError, ValueError:
+        return jsonify(error="member_ids must be a list of user IDs."), 400
+
+    if not name or len(name) > MAX_GROUP_NAME_LENGTH:
+        return jsonify(
+            error=(
+                "Group name is required and must be at most "
+                f"{MAX_GROUP_NAME_LENGTH} characters long."
+            )
+        ), 400
+    if len(member_ids) < 2:
+        return jsonify(error="Select at least two friends."), 400
+
+    others = db.session.scalars(db.select(User).where(User.id.in_(member_ids))).all()
+    if len(others) != len(member_ids):
+        return jsonify(error="User not found."), 404
+    for other in others:
+        allowed, reason = can_send_message(me, other)
+        if not allowed:
+            return jsonify(error=f"{other.display_name}: {reason}"), 403
+
+    everyone = [me, *others]
+    get_chat().upsert_users(
+        [{"id": str(u.id), "name": u.display_name} for u in everyone]
+    )
+
+    channel = get_chat().channel(
+        GROUP_TYPE,
+        f"group-{uuid4()}",
+        data={
+            "name": name,
+            "members": [str(u.id) for u in everyone],
+            "owner_id": str(me.id),
+        },
+    )
+    resp = channel.create(str(me.id))
+
+    return jsonify(
+        channel_id=resp["channel"]["id"],
+        cid=resp["channel"]["cid"],
+        name=name,
+        owner_id=me.id,
+        member_ids=[u.id for u in everyone],
+    ), 201
+
+
+@chat_bp.post("/groups/<channel_id>/leave")
+@login_required
+def leave_group(channel_id):
+    """
+    Leave a group. Ownership passes on if the owner leaves;
+    the last member deletes it.
+    """
+    me = g.current_user
+    uid = str(me.id)
+    group = get_group(channel_id)
+    if group is None or uid not in group["member_ids"]:
+        return jsonify(error="Group not found."), 404
+
+    channel = get_chat().channel(GROUP_TYPE, channel_id)
+    remaining = [m for m in group["members"] if m["user_id"] != uid]
+
+    if not remaining:
+        channel.delete(hard=True)
+        return jsonify(left=True, deleted=True), 200
+
+    if group["owner_id"] == uid:
+        # Longest-standing member; user_id breaks ties for members added at creation
+        new_owner = min(remaining, key=lambda m: (m["created_at"], int(m["user_id"])))
+        channel.update_partial(to_set={"owner_id": new_owner["user_id"]})
+
+    channel.remove_members(
+        [uid], message={"text": f"{me.display_name} left the group", "user_id": uid}
+    )
+    return jsonify(left=True, deleted=False), 200
+
+
+@chat_bp.post("/groups/<channel_id>/members")
+@login_required
+def add_group_members(channel_id):
+    me = g.current_user
+    uid = str(me.id)
+    data, members = load_group_as_member(channel_id, uid)
+    if not is_owner(data, uid):
+        return {"error": "Only the group owner can add members"}, 403
+
+    user_ids = (request.get_json(silent=True) or {}).get("user_ids")
+    if not isinstance(user_ids, list) or not all(isinstance(u, int) for u in user_ids):
+        return {"error": "user_ids must be a list of user ids"}, 400
+
+    new_ids = [u for u in set(user_ids) if str(u) not in members]
+    users = (
+        db.session.execute(select(User).where(User.id.in_(new_ids))).scalars().all()
+        if new_ids
+        else []
+    )
+    if len(users) != len(new_ids):
+        return {"error": "One or more users don't exist"}, 404
+
+    not_friends = [u.id for u in users if not are_friends(me, u)]
+    if not_friends:
+        return {"error": "You can only add friends", "user_ids": not_friends}, 400
+
+    if new_ids:
+        get_chat().channel(GROUP_TYPE, channel_id).add_members(
+            [str(u) for u in new_ids]
+        )
+    return {"added": new_ids}, 200
+
+
+@chat_bp.delete("/groups/<channel_id>/members/<int:user_id>")
+@login_required
+def remove_group_member(channel_id, user_id):
+    """Owner removes a member from a group chat."""
+    me = g.current_user
+    uid = str(me.id)
+    data, members = load_group_as_member(channel_id, uid)
+    if not is_owner(data, uid):
+        return {"error": "Only the group owner can remove members"}, 403
+    if user_id == me.id:
+        return {"error": "Use leave to remove yourself"}, 400
+    if str(user_id) not in members:
+        return {"error": "That user isn't in this group"}, 404
+
+    get_chat().channel(GROUP_TYPE, channel_id).remove_members([str(user_id)])
+    return "", 204
+
+
+@chat_bp.patch("/groups/<channel_id>")
+@login_required
+def rename_group(channel_id):
+    """Owner renames a group chat."""
+    me = g.current_user
+    uid = str(me.id)
+    data, _ = load_group_as_member(channel_id, uid)
+    if not is_owner(data, uid):
+        return {"error": "Only the group owner can rename the group"}, 403
+
+    name = ((request.get_json(silent=True) or {}).get("name") or "").strip()
+    if not name:
+        return {"error": "Group name can't be empty"}, 400
+    if len(name) > MAX_GROUP_NAME_LENGTH:
+        return {
+            "error": f"Group name must be {MAX_GROUP_NAME_LENGTH} characters or fewer"
+        }, 400
+
+    get_chat().channel(GROUP_TYPE, channel_id).update_partial(to_set={"name": name})
+    return {"name": name}, 200
+
+
+@chat_bp.post("/<channel_type>/<channel_id>/share-trip")
+@login_required
+def share_trip(channel_type, channel_id):
+    """Share a trip the user participates in to a DM or group chat they're in."""
+    me = g.current_user
+    uid = str(me.id)
+    if channel_type not in SHAREABLE_TYPES:
+        return {"error": "Can't share trips to this conversation"}, 404
+
+    trip_id = (request.get_json(silent=True) or {}).get("trip_id")
+    if not isinstance(trip_id, int):
+        return {"error": "trip_id must be a trip id"}, 400
+
+    # only trip participants can share. Same 404 either way, so trip ids aren't leaked.
+    trip = db.session.get(Trip, trip_id)
+    if trip is None or not (
+        trip.owner_id == me.id or is_trip_participant(trip.id, me.id)
+    ):
+        return {"error": "Trip not found"}, 404
+
+    # must be a member of the conversation
+    resp = get_chat().query_channels({"type": channel_type, "id": channel_id}, limit=1)
+    if not resp["channels"]:
+        return {"error": "Conversation not found"}, 404
+    item = resp["channels"][0]
+    if uid not in {m["user_id"] for m in item["members"]}:
+        return {"error": "Conversation not found"}, 404
+    if item["channel"].get("frozen"):  # blocked DMs from 36a
+        return {"error": "You can't send messages in this conversation."}, 403
+
+    sent = (
+        get_chat()
+        .channel(channel_type, channel_id)
+        .send_message(
+            {
+                "text": f"Shared a trip: {trip.title}",
+                "shared_trip": {
+                    "id": trip.id,
+                    "name": trip.title,
+                    "start_date": trip.start_date.isoformat()
+                    if trip.start_date
+                    else None,
+                    "end_date": trip.end_date.isoformat() if trip.end_date else None,
+                },
+            },
+            uid,
+        )
+    )
+    return {"message_id": sent["message"]["id"]}, 201
+
+
+@chat_bp.cli.command("setup-permissions")
+@click.option(
+    "--dry-run", is_flag=True, help="Print the grants without changing Stream."
+)
+def setup_permissions(dry_run):
+    """
+    Configure Stream so only the backend can create chats or change members.
+    """
+    chat = get_chat()
+    messaging = chat.get_channel_type("messaging")["grants"]
+
+    dm_grants = {"user": _strip(messaging["user"], DM_BACKEND_ONLY)}
+    group_grants = {
+        role: _strip(messaging.get(role, []), GROUP_BACKEND_ONLY)
+        for role in CLIENT_ROLES
+    }
+
+    if dry_run:
+        for label, grants in (("messaging", dm_grants), (GROUP_TYPE, group_grants)):
+            for role, perms in grants.items():
+                click.echo(f"[{label}] {role}: {', '.join(sorted(perms)) or '(none)'}")
+        return
+
+    chat.update_channel_type("messaging", grants=dm_grants)
+    click.echo("Stream messaging permissions updated.")
+
+    try:
+        chat.get_channel_type(GROUP_TYPE)
+        exists = True
+    except StreamAPIException:
+        exists = False
+
+    if exists:
+        chat.update_channel_type(GROUP_TYPE, grants=group_grants)
+        click.echo(f"Stream '{GROUP_TYPE}' channel type updated.")
+    else:
+        chat.create_channel_type({"name": GROUP_TYPE, "grants": group_grants})
+        click.echo(f"Stream '{GROUP_TYPE}' channel type created.")
+
+
+@chat_bp.cli.command("reset-dev")
+@click.confirmation_option(prompt="Delete ALL channels in this Stream app?")
+def reset_dev():
+    """Delete every DM and group channel. Run after wiping your local database."""
+    chat = get_chat()
+    click.echo(f"Stream app: {os.environ['STREAM_API_KEY']}")
+
+    cids, offset = [], 0
+    while True:
+        resp = chat.query_channels(
+            {"type": {"$in": ["messaging", GROUP_TYPE]}}, limit=30, offset=offset
+        )
+        batch = [c["channel"]["cid"] for c in resp["channels"]]
+        if not batch:
+            break
+        cids += batch
+        offset += len(batch)
+
+    for i in range(0, len(cids), 100):  # Stream deletes up to 100 per call
+        chat.delete_channels(cids[i : i + 100], hard_delete=True)
+    click.echo(f"Deleted {len(cids)} channel(s).")
