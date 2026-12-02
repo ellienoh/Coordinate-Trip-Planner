@@ -4,12 +4,13 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from auth_utils import login_required
 from extensions import db
 from models import (
+    Activity,
     Trip,
     TripAvailability,
     TripExpense,
@@ -17,6 +18,7 @@ from models import (
     TripParticipant,
     TripSuggestion,
     User,
+    UserBlock,
 )
 from utils.notifications import notify_over_budget
 from utils.permissions import (
@@ -42,7 +44,10 @@ def trip_to_dict(trip: Trip) -> dict:
         "end_date": trip.end_date.isoformat(),
         "budget": str(trip.budget) if trip.budget is not None else None,
         "participants_can_edit": trip.participants_can_edit,
+        "is_public": trip.is_public,
+        "owner_id": trip.owner_id,
         "created_at": trip.created_at.isoformat(),
+        "is_archived": trip.is_archived,
     }
 
 
@@ -64,6 +69,7 @@ def create_trip():
     end_date_str = data.get("end_date", "").strip()
     budget = data.get("budget")
     participants_can_edit = bool(data.get("participants_can_edit", False))
+    is_public = bool(data.get("is_public", False))
 
     if not title:
         return jsonify(error="title cannot be empty"), 400
@@ -86,6 +92,7 @@ def create_trip():
         start_date=start_date,
         end_date=end_date,
         budget=budget,
+        is_public=is_public,
         participants_can_edit=participants_can_edit,
         created_at=datetime.now(timezone.utc),
         owner_id=user_id,
@@ -101,9 +108,10 @@ def create_trip():
             end_date=trip.end_date.isoformat(),
             budget=str(trip.budget) if trip.budget is not None else None,
             participants_can_edit=trip.participants_can_edit,
-            created_at=trip.created_at.isoformat(),
             owner_id=trip.owner_id,
+            created_at=trip.created_at,
             is_archived=trip.is_archived,
+            is_public=trip.is_public,
         ),
         201,
     )
@@ -134,6 +142,7 @@ def list_my_trips():
             is_owner=t.owner_id == user_id,
             owner_username=t.owner.username,
             organization_id=t.organization_id,
+            is_public=t.is_public,
         )
 
     def fetch(archived):
@@ -175,6 +184,7 @@ def get_trip(trip_id):
         is_archived=trip.is_archived,
         is_owner=g.current_user.id == trip.owner_id,
         can_edit=can_edit_trip(g.current_user.id, trip),
+        is_public=trip.is_public,
         organization_id=trip.organization_id,
     ), 200
 
@@ -249,6 +259,11 @@ def update_trip(trip_id):
 
     if _notify_over_budget:
         notify_over_budget(trip.id, g.current_user.id)
+    if "is_public" in data:
+        if g.current_user.id != trip.owner_id:
+            return jsonify(error="Only the trip owner can change public settings"), 403
+        trip.is_public = bool(data["is_public"])
+
     db.session.commit()
 
     return (
@@ -259,6 +274,7 @@ def update_trip(trip_id):
             end_date=trip.end_date.isoformat(),
             budget=str(trip.budget) if trip.budget is not None else None,
             participants_can_edit=trip.participants_can_edit,
+            is_public=trip.is_public,
             created_at=trip.created_at.isoformat(),
         ),
         200,
@@ -280,6 +296,85 @@ def delete_trip(trip_id):
     db.session.commit()
 
     return jsonify(success=True), 200
+
+
+@trips_bp.get("/search_public_trips")
+@login_required
+def get_public_trips():
+    """Return public trips with an activity at the requested location."""
+    location = request.args.get("location", "").strip()
+    if not location:
+        return jsonify(error="location is required"), 400
+
+    date_filters = {}
+    for parameter in ("start_date", "end_date"):
+        value = request.args.get(parameter, "").strip()
+        if not value:
+            continue
+        try:
+            date_filters[parameter] = datetime.strptime(value, "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify(error=f"Invalid {parameter} format. Use YYYY-MM-DD."), 400
+
+    start_date = date_filters.get("start_date")
+    end_date = date_filters.get("end_date")
+    if start_date and end_date and start_date > end_date:
+        return jsonify(error="start_date cannot be after end_date"), 400
+
+    escaped_location = (
+        location.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    )
+    matching_activity = (
+        select(Activity.id)
+        .where(
+            Activity.trip_id == Trip.id,
+            Activity.location.ilike(f"%{escaped_location}%", escape="\\"),
+        )
+        .exists()
+    )
+    me_id = g.current_user.id
+    not_blocked = (
+        ~select(UserBlock.id)
+        .where(
+            or_(
+                and_(
+                    UserBlock.blocker_id == Trip.owner_id, UserBlock.blocked_id == me_id
+                ),
+                and_(
+                    UserBlock.blocker_id == me_id, UserBlock.blocked_id == Trip.owner_id
+                ),
+            )
+        )
+        .exists()
+    )
+
+    filters = [Trip.is_public.is_(True), matching_activity, not_blocked]
+    if start_date:
+        filters.append(Trip.start_date >= start_date)
+    if end_date:
+        filters.append(Trip.end_date <= end_date)
+
+    trips = (
+        db.session.execute(
+            select(Trip).where(*filters).order_by(Trip.start_date, Trip.id)
+        )
+        .scalars()
+        .all()
+    )
+    return jsonify(
+        trips=[
+            {
+                "id": trip.id,
+                "title": trip.title,
+                "owner_display_name": trip.owner.display_name,
+                "owner_id": trip.owner_id,
+                "owner_username": trip.owner.username,
+                "start_date": trip.start_date.isoformat(),
+                "end_date": trip.end_date.isoformat(),
+            }
+            for trip in trips
+        ]
+    ), 200
 
 
 @trips_bp.post("/<int:trip_id>/archive")
