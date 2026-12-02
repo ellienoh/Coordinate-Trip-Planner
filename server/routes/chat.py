@@ -689,7 +689,10 @@ def notify_mentions(channel_type, channel_id, message_id):
         ).first()
     ]
 
-    where = item["channel"].get("name") or "a direct message"
+    channel_data = item["channel"]
+    custom = channel_data.get("custom")
+    custom = custom if isinstance(custom, dict) else {}
+    where = channel_data.get("name") or custom.get("name") or "a direct message"
     text = message.get("text", "")
     snippet = (
         text
