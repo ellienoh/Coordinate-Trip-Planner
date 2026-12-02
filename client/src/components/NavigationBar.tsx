@@ -5,10 +5,12 @@ import logo from "../assets/CoordinateLogoWhite.png";
 import { API_BASE } from "../config";
 import AvatarMenu from "./AvatarMenu";
 import { MessageCircle } from "lucide-react";
+import { useTotalUnread } from "@/hooks/useTotalUnread";
 
 export default function NavigationBar() {
   const [pending_count, set_pending_count] = useState(0);
   const [is_admin, set_is_admin] = useState(false);
+  const unread_messages = useTotalUnread();
 
   useEffect(() => {
     async function fetchPending() {
@@ -71,8 +73,15 @@ export default function NavigationBar() {
         <NavLink to="/invitations">Invitations</NavLink>
         <NavLink to="/notifications">Notifications</NavLink>
         {is_admin && <NavLink to="/admin">Admin Dashboard</NavLink>}
-        <NavLink to="/messages" aria-label="Messages" title="Messages">
+        <NavLink
+          to="/messages"
+          aria-label={unread_messages ? `Messages, ${unread_messages} unread` : "Messages"}
+          title="Messages"
+        >
           <MessageCircle size={22} />
+          {unread_messages > 0 && (
+            <span className="nav-badge">{unread_messages > 99 ? "99+" : unread_messages}</span>
+          )}
         </NavLink>
       </div>
 
