@@ -170,3 +170,17 @@ export async function rename_group(
   if (!res.ok) throw new Error(await error_message(res, "Could not rename group."));
   return res.json();
 }
+
+export async function share_trip(channel_type: string, channel_id: string, trip_id: number) {
+  const res = await fetch(
+    `${API_BASE}/api/chat/${channel_type}/${encodeURIComponent(channel_id)}/share-trip`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ trip_id }),
+    },
+  );
+  if (!res.ok) throw new Error(await error_message(res, "Couldn't share trip"));
+  return res.json();
+}
