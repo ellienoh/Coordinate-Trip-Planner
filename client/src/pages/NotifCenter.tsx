@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { API_BASE } from "@/config";
 import styles from "./NotifCenter.module.css";
 import { toast } from "react-toastify"
@@ -10,10 +11,12 @@ function apiToNotification(notification: ApiNotification, read: boolean): Notifi
     content: notification.message,
     createdAt: notification.created_at,
     read,
+    link: notification.link ?? null,
   };
 }
 
 export default function NotifCenter() {
+  const navigate = useNavigate();
   const [notifications, set_notifications] = useState<Notification[]>([]);
   const [loading, set_loading] = useState(true);
   const [saving, set_saving] = useState(false);
@@ -161,6 +164,12 @@ export default function NotifCenter() {
     }
   }
 
+  async function handleOpen(notification: Notification) {
+    if (!notification.link) return;
+    if (!notification.read) await handleMarkAsRead(notification.id);
+    navigate(notification.link);
+  }
+
   return (
     <section className={styles.page} aria-labelledby="notifications-title">
       <header className={styles.header}>
@@ -235,7 +244,17 @@ export default function NotifCenter() {
                 <span className={styles.status_mark} aria-hidden="true" />
                 <div className={styles.notification_body}>
                   <div className={styles.notification_content}>
-                    {notification.content}
+                    {notification.link ? (
+                      <button
+                        type="button"
+                        className={styles.notification_link}
+                        onClick={() => handleOpen(notification)}
+                      >
+                        {notification.content}
+                      </button>
+                    ) : (
+                      notification.content
+                    )}
                   </div>
                   <time
                     className={styles.timestamp}
