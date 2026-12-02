@@ -6,7 +6,7 @@ import './index.css'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/auth/LoginPage'
 import SignUpPage from './pages/auth/SignUpPage'
-import TripInvitePage from './pages/trip/TripInvitePage'
+import TripInvitePage from './pages/trip/details/TripInvitePage'
 import AuthLayout from './layouts/AuthLayout'
 import AppLayout from './layouts/AppLayout'
 import NewTripPage from './pages/trip/NewTripPage'
@@ -22,13 +22,15 @@ import NotifCenter from './pages/NotifCenter'
 
 import TripLayout from './layouts/TripLayout'
 import ItineraryTab from './pages/trip/itinerary/ItineraryPage'
-import TripDetailsTab from './pages/trip/TripDetailsPage'
+import TripDetailsTab from './pages/trip/details/TripDetailsPage'
 import LandingPage from './pages/LandingPage'
 import NewActivityPage from './pages/trip/itinerary/NewActivityPage'
 import EditActivityPage from './pages/trip/itinerary/EditActivityPage'
-import InvitationsPage from './pages/trip/InvitationsPage'
-import AvailabilityPage from './pages/trip/AvailabilityPage'
+import ExpensesPage from './pages/trip/ExpensesPage'
+import InvitationsPage from './pages/trip/details/InvitationsPage'
+import AvailabilityPage from './pages/trip/details/AvailabilityPage'
 import UserSearchPage from './pages/social/UserSearchPage'
+import TripSearchPage from './pages/trip/TripSearchPage'
 import UserProfilePage from './pages/social/UserProfilePage'
 import FaqPage from './pages/FaqPage'
 import BugReportPage from './pages/BugReportPage'
@@ -40,7 +42,9 @@ import OrgDetailsPage from './pages/organization/OrgDetailsPage'
 import OrgMembersPage from './pages/organization/OrgMembersPage'
 import OrgInvitesPage from './pages/organization/OrgInvitesPage'
 import OrgTripsPage from './pages/organization/OrgTripsPage'
-import Messages from './pages/Messages'
+import OrgChatsPage from './pages/organization/OrgChatsPage'
+import OrgChatSettingsPage from './pages/organization/OrgChatSettingsPage'
+import Messages from './pages/messaging/Messages'
 import { ToastContainer } from 'react-toastify'
 
 createRoot(document.getElementById('root')!).render(
@@ -61,6 +65,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="report-bug" element={<BugReportPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
           <Route path="search" element={<UserSearchPage />} />
+          <Route path="trip-search" element={<TripSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
           <Route path="public-orgs" element={<PublicOrgsPage />} />
           <Route path="notifications" element={<NotifCenter />} />
@@ -74,6 +79,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="itinerary/new" element={<NewActivityPage />} />
             <Route path="itinerary/:activity_id/edit" element={<EditActivityPage />} />
             <Route path="availability" element={<AvailabilityPage />} />
+            <Route path="expenses" element={<ExpensesPage />} />
           </Route>
         </Route>
 
@@ -83,6 +89,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="trips" element={<OrgTripsPage />} />
             <Route path="members" element={<OrgMembersPage />} />
             <Route path="join-requests" element={<OrgInvitesPage />} />
+            <Route path="chats" element={<OrgChatsPage />} />
+            <Route path="chats/:channel_id/settings" element={<OrgChatSettingsPage />} />
           </Route>
         </Route>
 

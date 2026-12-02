@@ -127,3 +127,64 @@
 .view_details_button {
     background: var(--brand);
 }
+
+.attendees_title {
+    margin: 10px 0 0;
+}
+
+.attendees {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.attendees_empty {
+    margin: 0;
+    color: var(--text-muted);
+}
+
+.join_button, .leave_button {
+    color: var(--bg);
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    font-size: 15px;
+    padding: 5px 20px;
+}
+
+.join_button {
+    background: var(--brand);
+}
+
+.leave_button {
+    background: var(--danger);
+}
+
+.join_button:hover, .leave_button:hover {
+    opacity: 0.70;
+}
+
+.host_label {
+    color: var(--text-muted);
+    font-size: 15px;
+}
+
+.access_panel {
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid var(--text-muted);
+    border-radius: 5px;
+}
+
+.access_list {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0;
+}
+
+.access_list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+}

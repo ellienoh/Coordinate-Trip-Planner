@@ -8,6 +8,7 @@ export default function NewTripPage() {
     const [start_date, set_start_date] = useState('');
     const [end_date, set_end_date] = useState('');
     const [budget, set_budget] = useState('');
+    const [is_public, set_is_public] = useState(false);
     const [participants_can_edit, set_participants_can_edit] = useState(false);
     const [error, set_error] = useState<string | null>(null);
     const [submitting, set_submitting] = useState(false);
@@ -43,6 +44,7 @@ export default function NewTripPage() {
                     start_date: start_date,
                     end_date: end_date,
                     budget: budget === '' ? null : Number(budget),
+                    is_public: is_public,
                     participants_can_edit: participants_can_edit,
                 }),
             });
@@ -152,6 +154,18 @@ export default function NewTripPage() {
                                 type="checkbox"
                                 checked={participants_can_edit}
                                 onChange={(e) => set_participants_can_edit(e.target.checked)}
+                            />
+                        </div>
+                        <div className="section checkbox-and-label">
+                            <label 
+                                htmlFor="is-public-checkbox"
+                                className="checkbox-label"
+                            >Public Trip</label>
+                            <input 
+                                className="checkbox"
+                                type="checkbox"
+                                checked={is_public}
+                                onChange={(e) => set_is_public(e.target.checked)}
                             />
                         </div>
 

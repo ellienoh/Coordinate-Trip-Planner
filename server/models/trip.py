@@ -16,6 +16,7 @@ class Trip(db.Model):
     end_date = db.Column(db.Date, nullable=False)
     budget = db.Column(db.Numeric(10, 2), nullable=True)
     participants_can_edit = db.Column(db.Boolean, nullable=False, default=False)
+    is_public = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
@@ -34,7 +35,13 @@ class Trip(db.Model):
         index=True,
     )
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
+    is_restricted = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
     owner = db.relationship("User", back_populates="owned_trips")
     organization_shared_with = db.relationship(
         "Organization", back_populates="trips_shared"
+    )
+    expenses = db.relationship(
+        "TripExpense", back_populates="trip", cascade="all, delete-orphan"
     )

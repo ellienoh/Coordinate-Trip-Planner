@@ -1438,6 +1438,10 @@ code {
   border: 2px solid var(--text-muted);
 }
 
+.member-badge {
+  background: var(--text-muted);
+}
+
 .member-role > h5 {
   font-size: 11px;
   font-weight: 600;
@@ -1460,4 +1464,352 @@ code {
 
 .organizer-div {
   border: 3px solid var(--border);
+}
+
+/* Expenses Page */
+
+.expenses-page {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.expenses-summary-section {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 24px 28px;
+}
+
+.expenses-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.expenses-summary-header h2 {
+  margin: 0;
+}
+
+.expenses-edit-budget-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.expenses-edit-budget-button:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.expenses-budget-form {
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.expenses-budget-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.expenses-summary-grid {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-top: 4px;
+}
+
+.expenses-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.expenses-summary-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.expenses-summary-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.expenses-over-budget-value {
+  color: var(--danger);
+}
+
+.expenses-over-budget-warning {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.expenses-no-budget {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin: 4px 0 0;
+  align-self: center;
+}
+
+.expenses-add-section {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 24px 28px;
+}
+
+.expenses-add-section h2 {
+  margin-bottom: 16px;
+}
+
+.expenses-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.expenses-form-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.expenses-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 140px;
+}
+
+.expenses-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.expenses-input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.expenses-input:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.expenses-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.expenses-form-error {
+  margin-top: 2px;
+}
+
+.expenses-add-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 20px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  align-self: flex-start;
+  transition: opacity 0.15s;
+}
+
+.expenses-add-button:hover {
+  opacity: 0.88;
+}
+
+.expenses-add-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.expenses-save-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.expenses-save-button:hover {
+  opacity: 0.88;
+}
+
+.expenses-save-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.expenses-cancel-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.expenses-cancel-button:hover {
+  background: var(--panel-hover);
+}
+
+.expenses-cancel-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.expenses-list-section h2 {
+  margin-bottom: 12px;
+}
+
+.expenses-empty {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.expenses-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.expenses-list-item {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px 18px;
+}
+
+.expenses-item-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.expenses-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.expenses-item-name {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.expenses-item-category {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.expenses-item-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.expenses-item-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.expenses-item-amount {
+  font-size: 16px;
+  font-weight: 600;
+  min-width: 72px;
+  text-align: right;
+}
+
+.expenses-item-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.expenses-action-button {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 12px;
+  background: transparent;
+  color: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.expenses-action-button:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.expenses-delete-action {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.expenses-delete-action:hover {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.expenses-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.expenses-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.expenses-custom-category {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
 }

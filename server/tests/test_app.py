@@ -17,9 +17,10 @@ def test_health_reports_database_error(client, monkeypatch):
     def broken_execute(*args, **kwargs):
         raise SQLAlchemyError("database down")
 
-    monkeypatch.setattr(db.session, "execute", broken_execute)
+    with monkeypatch.context() as patch:
+        patch.setattr(db.session, "execute", broken_execute)
+        resp = client.get("/api/health")
 
-    resp = client.get("/api/health")
     assert resp.status_code == 503
     assert resp.get_json() == {
         "api": "ok",

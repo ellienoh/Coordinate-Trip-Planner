@@ -4,7 +4,7 @@
 from sqlalchemy import select
 
 from extensions import db
-from models import Trip, TripInvitation, TripParticipant
+from models import Trip, TripAccess, TripInvitation, TripParticipant
 from models.organization import member_association_table
 
 
@@ -45,6 +45,29 @@ def is_org_organizer_owner(organization_id: int, user_id: int) -> bool:
     )
 
 
+def has_org_trip_access(user_id: int, trip: Trip) -> bool:
+    """Return whether an organization member may open an organization trip.
+
+    Owners and organizers always can. Other members can unless the trip is
+    restricted and they have not been granted access.
+    """
+    organization_id = trip.organization_id
+    if organization_id is None or not is_org_member(organization_id, user_id):
+        return False
+    if not trip.is_restricted:
+        return True
+    if is_org_organizer_owner(organization_id, user_id):
+        return True
+    return (
+        db.session.execute(
+            select(TripAccess.id).where(
+                TripAccess.trip_id == trip.id, TripAccess.user_id == user_id
+            )
+        ).first()
+        is not None
+    )
+
+
 def has_pending_invitation(trip_id: int, user_id: int) -> bool:
     return (
         db.session.execute(
@@ -60,12 +83,11 @@ def has_pending_invitation(trip_id: int, user_id: int) -> bool:
 
 def can_view_trip(user_id: int, trip: Trip) -> bool:
     """Owner, participants, pending invitees, and organization members can view."""
-    organization_id = trip.organization_id
     return (
         user_id == trip.owner_id
         or is_trip_participant(trip.id, user_id)
         or has_pending_invitation(trip.id, user_id)
-        or (is_organization_trip(trip) and is_org_member(organization_id, user_id))
+        or (is_organization_trip(trip) and has_org_trip_access(user_id, trip))
     )
 
 

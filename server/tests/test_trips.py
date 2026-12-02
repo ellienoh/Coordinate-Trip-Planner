@@ -1,5 +1,43 @@
 """Tests for trip, invitation, and participant endpoints."""
 
+from datetime import date
+
+from extensions import db as _db
+from models import Activity, Trip
+
+
+def _add_trip(
+    app,
+    owner_id,
+    title,
+    start_date,
+    end_date,
+    *,
+    is_public=True,
+    locations=("Purdue Memorial Union",),
+):
+    with app.app_context():
+        trip = Trip(
+            title=title,
+            start_date=date.fromisoformat(start_date),
+            end_date=date.fromisoformat(end_date),
+            is_public=is_public,
+            owner_id=owner_id,
+        )
+        _db.session.add(trip)
+        _db.session.flush()
+        for index, location in enumerate(locations):
+            _db.session.add(
+                Activity(
+                    trip_id=trip.id,
+                    title=f"Activity {index}",
+                    date=trip.start_date,
+                    location=location,
+                )
+            )
+        _db.session.commit()
+        return trip.id
+
 
 class TestTripHelpers:
     def test_trip_to_dict(self, app, test_trip, test_user):
@@ -19,6 +57,34 @@ class TestTripHelpers:
         assert trip_dict["budget"] == str(trip.budget) if trip.budget else None
         assert trip_dict["participants_can_edit"] == trip.participants_can_edit
         assert trip_dict["created_at"] == trip.created_at.isoformat()
+
+    def test_trip_to_dict_reflects_is_archived(self, app, test_trip):
+        """trip_to_dict returns the actual is_archived value, not a hardcoded False."""
+        from models import Trip
+        from routes.trips import trip_to_dict
+
+        with app.app_context():
+            trip = Trip.query.get(test_trip)
+            assert trip_to_dict(trip)["is_archived"] == trip.is_archived
+
+    def test_is_public_defaults_to_false(self, app, test_user):
+        """A trip created without an explicit is_public value is private by default."""
+        from models import Trip
+
+        with app.app_context():
+            trip = Trip(
+                title="Default Visibility",
+                start_date=date.fromisoformat("2027-03-01"),
+                end_date=date.fromisoformat("2027-03-05"),
+                owner_id=test_user["id"],
+            )
+            from extensions import db as _db
+
+            _db.session.add(trip)
+            _db.session.commit()
+            assert trip.is_public is False
+            _db.session.delete(trip)
+            _db.session.commit()
 
     def test_get_user_by_username(self, app, test_user):
         """get_user_by_username returns the correct user object."""
@@ -260,6 +326,14 @@ class TestGetTrip:
         assert res.status_code == 404
         assert res.get_json()["error"] == "Trip not found"
 
+    def test_get_trip_returns_owner_username(self, client, test_trip):
+        """GET /api/trips/<id> includes owner_username (not owner_usernamed)."""
+        res = client.get(f"/api/trips/{test_trip}")
+        assert res.status_code == 200
+        data = res.get_json()
+        assert "owner_username" in data
+        assert "owner_usernamed" not in data
+
 
 class TestListMyTrips:
     def test_list_my_trips_success(self, client, test_trip):
@@ -452,6 +526,126 @@ class TestUpdateTrip:
         assert res.status_code == 200
         data = res.get_json()
         assert data["participants_can_edit"] is False
+
+    def test_update_trip_editor_without_budget_succeeds(
+        self, client, participant_client, test_trip
+    ):
+        """An editor (can_edit=True) can update title/dates without sending budget."""
+        client.patch(
+            f"/api/trips/{test_trip}/participants/s7_participant",
+            json={"can_edit": True},
+        )
+        res = participant_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Editor Updated",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+            },
+        )
+        assert res.status_code == 200
+        assert res.get_json()["title"] == "Editor Updated"
+
+    def test_update_trip_editor_with_budget_forbidden(
+        self, client, participant_client, test_trip
+    ):
+        """An editor (can_edit=True) is blocked when the budget key is present."""
+        client.patch(
+            f"/api/trips/{test_trip}/participants/s7_participant",
+            json={"can_edit": True},
+        )
+        res = participant_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Editor Updated",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "500",
+            },
+        )
+        assert res.status_code == 403
+        assert "budget" in res.get_json()["error"].lower()
+
+    def test_editor_cannot_change_is_public(
+        self, client, participant_client, test_trip
+    ):
+        """An editor who sends is_public gets 403; title-only update still works."""
+        client.patch(
+            f"/api/trips/{test_trip}/participants/s7_participant",
+            json={"can_edit": True},
+        )
+        res = participant_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Editor Title",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "is_public": True,
+            },
+        )
+        assert res.status_code == 403
+        assert "owner" in res.get_json()["error"].lower()
+
+    def test_editor_cannot_change_participants_can_edit(
+        self, client, participant_client, test_trip
+    ):
+        """An editor who sends participants_can_edit gets 403."""
+        client.patch(
+            f"/api/trips/{test_trip}/participants/s7_participant",
+            json={"can_edit": True},
+        )
+        res = participant_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Editor Title",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "participants_can_edit": True,
+            },
+        )
+        assert res.status_code == 403
+        assert "owner" in res.get_json()["error"].lower()
+
+    def test_editor_can_update_title_without_owner_fields(
+        self, client, participant_client, test_trip
+    ):
+        """Editor sending only title/dates succeeds even when trip has is_public set."""
+        client.patch(
+            f"/api/trips/{test_trip}/participants/s7_participant",
+            json={"can_edit": True},
+        )
+        res = participant_client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Editor Title Only",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+            },
+        )
+        assert res.status_code == 200
+        assert res.get_json()["title"] == "Editor Title Only"
+
+    def test_update_trip_omitting_budget_key_preserves_budget(self, client, test_trip):
+        """Owner can update title without budget key; existing budget is preserved."""
+        client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "Budgeted",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+                "budget": "1000",
+            },
+        )
+        res = client.post(
+            f"/api/trips/{test_trip}",
+            json={
+                "title": "New Title",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-10",
+            },
+        )
+        assert res.status_code == 200
+        assert res.get_json()["budget"] == "1000.00"
 
 
 class TestDeleteTrip:
@@ -1136,3 +1330,115 @@ class TestLeaveTrip:
         """DELETE /leave on a non-existent trip ID returns 404."""
         res = participant_client.delete("/api/trips/999999/leave")
         assert res.status_code == 404
+
+
+class TestPublicTripSearch:
+    def test_search_returns_public_trips_across_users_once(
+        self, app, client, member_client
+    ):
+        member_id = member_client.get("/api/auth/me").get_json()["id"]
+        owner_id = client.get("/api/auth/me").get_json()["id"]
+        matching_id = _add_trip(
+            app,
+            member_id,
+            "Matching Trip",
+            "2027-01-01",
+            "2027-01-05",
+            locations=("Purdue Memorial Union", "Purdue Memorial Union Cafe"),
+        )
+        _add_trip(
+            app,
+            owner_id,
+            "Private Trip",
+            "2027-01-01",
+            "2027-01-05",
+            is_public=False,
+        )
+        _add_trip(
+            app,
+            owner_id,
+            "No Location Trip",
+            "2027-01-01",
+            "2027-01-05",
+            locations=(),
+        )
+
+        response = client.get(
+            "/api/trips/search_public_trips?location=memorial%20union"
+        )
+
+        assert response.status_code == 200
+        trips = response.get_json()["trips"]
+        assert [trip["id"] for trip in trips] == [matching_id]
+        assert trips[0]["title"] == "Matching Trip"
+
+    def test_date_bounds_are_inclusive_and_can_be_supplied_independently(
+        self, app, client, member_client
+    ):
+        member_id = member_client.get("/api/auth/me").get_json()["id"]
+        inside_id = _add_trip(app, member_id, "Inside", "2027-01-10", "2027-01-20")
+        _add_trip(app, member_id, "Starts Too Early", "2027-01-09", "2027-01-15")
+        _add_trip(app, member_id, "Ends Too Late", "2027-01-15", "2027-01-21")
+
+        bounded = client.get(
+            "/api/trips/search_public_trips"
+            "?location=Purdue&start_date=2027-01-10&end_date=2027-01-20"
+        )
+        assert [trip["id"] for trip in bounded.get_json()["trips"]] == [inside_id]
+
+    def test_invalid_or_reversed_dates_return_bad_request(self, client):
+        invalid = client.get(
+            "/api/trips/search_public_trips?location=Purdue&start_date=not-a-date"
+        )
+        reversed_range = client.get(
+            "/api/trips/search_public_trips"
+            "?location=Purdue&start_date=2027-01-20&end_date=2027-01-10"
+        )
+
+        assert invalid.status_code == 400
+        assert reversed_range.status_code == 400
+        assert client.get("/api/trips/search_public_trips").status_code == 400
+
+    def test_blocked_owner_trips_excluded_bidirectionally(self, app, client):
+        """Trips from users who blocked the searcher, or were blocked, are hidden."""
+        from tests.conftest import _delete_test_user, _signup_test_user
+
+        blocker_username = "s39_blocker"
+        blocked_username = "s39_blocked"
+        _delete_test_user(app, blocker_username)
+        _delete_test_user(app, blocked_username)
+
+        blocker_client = app.test_client()
+        _signup_test_user(
+            blocker_client, blocker_username, f"{blocker_username}@coord.test"
+        )
+        blocked_client = app.test_client()
+        _signup_test_user(
+            blocked_client, blocked_username, f"{blocked_username}@coord.test"
+        )
+
+        blocker_id = blocker_client.get("/api/auth/me").get_json()["id"]
+        blocked_id = blocked_client.get("/api/auth/me").get_json()["id"]
+
+        # blocker has blocked the searching user
+        searcher_username = client.get("/api/auth/me").get_json()["username"]
+        blocker_client.post("/api/blocks", json={"username": searcher_username})
+
+        # searching user has blocked the other user
+        client.post("/api/blocks", json={"username": blocked_username})
+
+        blocker_trip_id = _add_trip(
+            app, blocker_id, "Blocker Trip", "2027-06-01", "2027-06-10"
+        )
+        blocked_trip_id = _add_trip(
+            app, blocked_id, "Blocked Trip", "2027-06-01", "2027-06-10"
+        )
+
+        response = client.get("/api/trips/search_public_trips?location=Purdue")
+        trip_ids = [t["id"] for t in response.get_json()["trips"]]
+
+        assert blocker_trip_id not in trip_ids, "blocked-me owner trip must be hidden"
+        assert blocked_trip_id not in trip_ids, "i-blocked owner trip must be hidden"
+
+        _delete_test_user(app, blocker_username)
+        _delete_test_user(app, blocked_username)

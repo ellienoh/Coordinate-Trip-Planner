@@ -14,6 +14,7 @@ export default function TripLayout() {
 				<NavLink to="." end state={{ back_to }}>Details</NavLink>
 				<NavLink to="itinerary" state={{ back_to }}>Itinerary</NavLink>
 				<NavLink to="availability" state={{ back_to }}>Availability</NavLink>
+				<NavLink to="expenses" state={{ back_to }}>Expenses</NavLink>
 			</nav>
 
 			<Outlet />

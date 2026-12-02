@@ -1,0 +1,272 @@
+/* ---------- Page layout: list | chat | (group panel) ---------- */
+.messages-page {
+  --line: #333;
+  --bubble: #f0f0f0;
+  --muted: #666;
+ 
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  /* adjust 100px to your navbar height */
+  height: calc(100vh - 100px);
+  border-top: 2px solid var(--line);
+}
+ 
+.messages-page.with-panel {
+  grid-template-columns: 350px 1fr 300px;
+}
+ 
+.conversation-list {
+  border-right: 2px solid var(--line);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+ 
+/* ---------- Avatars (shared Avatar component) ---------- */
+/* Keep avatars from being squished by long names or messages */
+.conversation-header > :first-child,
+.message-row > :first-child,
+.member-list li > :first-child {
+  flex-shrink: 0;
+}
+ 
+/* ---------- Chat area ---------- */
+.conversation {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+ 
+.conversation-empty {
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+ 
+.conversation-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+ 
+.conversation-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+ 
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 20px 20px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+ 
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+ 
+.message.mine {
+  align-items: flex-end;
+}
+ 
+.message-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 70%;
+}
+ 
+.message.mine .message-row {
+  flex-direction: row-reverse;
+}
+ 
+.bubble {
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--bubble);
+  border-radius: 12px;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+ 
+.message-meta {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+ 
+/* ---------- Composer ---------- */
+.composer-row {
+  width: min(460px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.composer-row input { flex: 1; min-width: 0; }
+
+.share-picker {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  width: min(460px, 100%);
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+.share-picker button {
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.share-picker button:hover { background: var(--bubble); }
+.share-empty { padding: 8px 12px; color: var(--muted); }
+
+.trip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  min-width: 220px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.trip-card-label { font-size: 0.8rem; color: var(--muted); }
+.trip-card-name { font-size: 1.2rem; }
+.trip-card-dates { color: var(--muted); }
+.trip-card-link { margin-top: 4px; color: #3349c8; font-weight: 500; }
+ 
+.composer form {
+  width: min(400px, 100%);
+}
+ 
+.composer input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 999px;
+  background: var(--bubble);
+  font-size: 1.25rem;
+}
+ 
+.composer input:focus {
+  outline: 2px solid var(--line);
+}
+ 
+.composer-note {
+  margin: 0;
+  color: var(--muted);
+}
+.composer-note.error { color: #c0392b; }
+ 
+/* ---------- Buttons ---------- */
+.icon-button {
+  border: none;
+  background: none;
+  font-size: 1.75rem;
+  line-height: 1;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.icon-button:hover,
+.icon-button[aria-pressed="true"] {
+  background: var(--bubble);
+}
+ 
+.link-button {
+  border: none;
+  background: none;
+  color: #c0392b;
+  cursor: pointer;
+  padding: 0;
+}
+ 
+/* ---------- Group panel ---------- */
+.group-panel {
+  border-left: 2px solid var(--line);
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+ 
+.group-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+ 
+.group-panel h3 { margin: 0; font-size: 1.4rem; font-weight: 500; }
+.group-panel h4 { margin: 8px 0 0; font-weight: 500; color: var(--muted); }
+.group-name { display: flex; align-items: center; gap: 8px; }
+.group-name-text { flex: 1; font-size: 1.1rem; overflow-wrap: anywhere; }
+.group-name form { display: flex; gap: 6px; flex: 1; }
+.group-name input { flex: 1; min-width: 0; padding: 6px; }
+.text-button { border: none; background: none; color: #3349c8; cursor: pointer; padding: 0; }
+ 
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+ 
+.member-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+ 
+.member-name { flex: 1; }
+ 
+.tag {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bubble);
+}
+ 
+.add-member {
+  display: flex;
+  gap: 8px;
+}
+.add-member select { flex: 1; padding: 6px; }
+ 
+.panel-error { margin: 0; color: #c0392b; }
+ 
+.leave-button {
+  margin-top: auto;
+  padding: 10px;
+  border: 1px solid #c0392b;
+  border-radius: 8px;
+  background: none;
+  color: #c0392b;
+  cursor: pointer;
+}
+.leave-button:hover { background: #fdecea; }
+ 
