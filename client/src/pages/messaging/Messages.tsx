@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState, } from "react";
 import { useSearchParams } from "react-router";
 import type { Channel } from "stream-chat";
 import { useChatClient } from "@/hooks/useChatClient";
@@ -15,6 +15,7 @@ export default function Messages() {
   const [active, set_active] = useState<Channel | null>(null);
   const [show_new_group, set_show_new_group] = useState(false);
   const [panel_open, set_panel_open] = useState(false);
+  const [, bump_unread] = useReducer((n: number) => n + 1, 0);
 
   // Load the user's conversations, newest first
   useEffect(() => {
@@ -40,6 +41,18 @@ export default function Messages() {
       cancelled = true;
     };
   }, [client, search_params]);
+
+  // Re-render badges whenever unread counts change
+  useEffect(() => {
+    if (!client) return;
+    const subs = [
+      client.on("message.new", bump_unread),
+      client.on("notification.message_new", bump_unread),
+      client.on("notification.mark_read", bump_unread),
+      client.on("message.read", bump_unread),
+    ];
+    return () => subs.forEach((s) => s.unsubscribe());
+  }, [client]);
 
   // Drop a chat from the list when we're removed from it (or leave in another tab)
   useEffect(() => {
@@ -94,6 +107,11 @@ return (
             aria-current={ch.cid === active?.cid}
           >
             {conversation_title(ch, my_id)}
+            {ch.countUnread() > 0 && (
+              <span className="unread-badge" aria-label={`${ch.countUnread()} unread`}>
+                {ch.countUnread() > 99 ? "99+" : ch.countUnread()}
+              </span>
+            )}
           </button>
         ))}
       </aside>

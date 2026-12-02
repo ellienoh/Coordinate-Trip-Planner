@@ -77,6 +77,13 @@ export default function ConversationView({
     const unsubscribe_messages = channel.messagePaginator.state.subscribe((state) =>
       set_messages(state.items ?? []),
     );
+
+    const mark_read = () => {
+      if (document.visibilityState === "visible") channel.markRead().catch(() => {});
+    };
+    mark_read();
+    const on_new = channel.on("message.new", mark_read);
+
     const sync_frozen = () => set_frozen(Boolean(channel.data?.frozen));
     const on_frozen = channel.on("channel.frozen", sync_frozen);
     const on_unfrozen = channel.on("channel.unfrozen", sync_frozen);
@@ -87,6 +94,7 @@ export default function ConversationView({
       on_frozen.unsubscribe();
       on_unfrozen.unsubscribe();
       on_updated.unsubscribe();
+      on_new.unsubscribe();
     };
   }, [channel]);
 
