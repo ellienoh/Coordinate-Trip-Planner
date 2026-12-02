@@ -738,6 +738,198 @@ class TestOrganizationTrips:
         assert response.get_json()["success"] is True
 
 
+class TestOrganizationTripAttendance:
+    def make_trip(self, client, organization_id):
+        """Helper method to create an official trip and return its ID."""
+        res = client.post(
+            f"/api/orgs/{organization_id}/trips",
+            json={
+                "title": "Official Trip",
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-05",
+            },
+        )
+        assert res.status_code == 201
+        return res.get_json()["id"]
+
+    def join_org(self, member_client, organization_id):
+        """Helper method to make member_client a member of the organization."""
+        res = member_client.post(f"/api/orgs/{organization_id}/join")
+        assert res.status_code == 200
+
+    def trip_data(self, c, organization_id, trip_id):
+        """Helper method to read one trip from the organization trips list."""
+        data = c.get(f"/api/orgs/{organization_id}/trips").get_json()
+        return next(t for t in data["current"] if t["id"] == trip_id)
+
+    def test_member_joins_and_appears_on_attendee_list(
+        self, client, member_client, open_organization
+    ):
+        """A member who joins a trip appears on its attendee list with their role."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+
+        res = member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+        assert res.status_code == 201
+
+        trip = self.trip_data(member_client, open_organization, trip_id)
+        assert [a["username"] for a in trip["attendees"]] == ["s7_member"]
+        assert trip["attendees"][0]["role"] == "member"
+        assert trip["is_attending"] is True
+        assert trip["is_host"] is False
+
+    def test_organizers_and_members_see_the_same_attendees(
+        self, client, member_client, open_organization
+    ):
+        """The owner sees who joined, and is not an attendee unless they joined."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+
+        trip = self.trip_data(client, open_organization, trip_id)
+        assert [a["username"] for a in trip["attendees"]] == ["s7_member"]
+        assert trip["is_attending"] is False
+        assert trip["is_host"] is True
+
+    def test_attendee_role_matches_organization_role(
+        self, client, member_client, open_organization
+    ):
+        """An attendee who is an organizer is listed with the organizer role."""
+        self.join_org(member_client, open_organization)
+        member_id = member_client.get("/api/auth/me").get_json()["id"]
+        trip_id = self.make_trip(client, open_organization)
+        member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+        res = client.post(f"/api/orgs/{open_organization}/promote/{member_id}")
+        assert res.status_code == 200
+
+        trip = self.trip_data(client, open_organization, trip_id)
+        assert trip["attendees"][0]["role"] == "organizer"
+
+    def test_member_leaves_and_is_removed_from_attendee_list(
+        self, client, member_client, open_organization
+    ):
+        """A member who leaves a trip no longer appears on its attendee list."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+
+        res = member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/leave")
+        assert res.status_code == 200
+
+        trip = self.trip_data(client, open_organization, trip_id)
+        assert trip["attendees"] == []
+        assert (
+            self.trip_data(member_client, open_organization, trip_id)["is_attending"]
+            is False
+        )
+
+    def test_cannot_join_twice(self, client, member_client, open_organization):
+        """Joining a trip twice returns 409."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        endpoint = f"/api/orgs/{open_organization}/trips/{trip_id}/join"
+        assert member_client.post(endpoint).status_code == 201
+        assert member_client.post(endpoint).status_code == 409
+
+    def test_cannot_leave_a_trip_you_did_not_join(
+        self, client, member_client, open_organization
+    ):
+        """Leaving a trip you never joined returns 400."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        res = member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/leave")
+        assert res.status_code == 400
+
+    def test_host_cannot_join_own_trip(self, client, open_organization):
+        """The organizer who created a trip is its host and cannot join it."""
+        trip_id = self.make_trip(client, open_organization)
+        res = client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+        assert res.status_code == 400
+
+    def test_cannot_join_archived_trip(self, client, member_client, open_organization):
+        """Archived trips cannot be joined."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/archive")
+        res = member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+        assert res.status_code == 403
+
+    def test_non_member_denied(self, client, diff_client, open_organization):
+        """A user outside the organization cannot join, leave or see attendees."""
+        trip_id = self.make_trip(client, open_organization)
+        base = f"/api/orgs/{open_organization}"
+        assert diff_client.post(f"{base}/trips/{trip_id}/join").status_code == 403
+        assert diff_client.post(f"{base}/trips/{trip_id}/leave").status_code == 403
+        assert diff_client.get(f"{base}/trips").status_code == 403
+
+    def test_logged_out(self, client, logged_out_client, open_organization):
+        """Joining and leaving return 401 if the user is not logged in."""
+        trip_id = self.make_trip(client, open_organization)
+        base = f"/api/orgs/{open_organization}/trips/{trip_id}"
+        assert logged_out_client.post(f"{base}/join").status_code == 401
+        assert logged_out_client.post(f"{base}/leave").status_code == 401
+
+    def test_trip_not_found(self, client, member_client, open_organization):
+        """Joining or leaving an unknown trip returns 404."""
+        self.join_org(member_client, open_organization)
+        base = f"/api/orgs/{open_organization}/trips/999999"
+        assert member_client.post(f"{base}/join").status_code == 404
+        assert member_client.post(f"{base}/leave").status_code == 404
+
+    def test_trip_of_another_organization_not_found(
+        self, client, member_client, open_organization
+    ):
+        """A trip cannot be joined through a different organization."""
+        self.join_org(member_client, open_organization)
+        other_org = client.post(
+            "/api/orgs",
+            json={
+                "title": "Other Org",
+                "about": "A second organization.",
+                "is_public": True,
+                "member_limit": 2,
+                "request_to_join": False,
+            },
+        ).get_json()["id"]
+        other_trip = self.make_trip(client, other_org)
+        res = member_client.post(
+            f"/api/orgs/{open_organization}/trips/{other_trip}/join"
+        )
+        assert res.status_code == 404
+
+    def test_leaving_organization_removes_attendance(
+        self, client, member_client, open_organization
+    ):
+        """A member who leaves the organization is removed from its trips."""
+        self.join_org(member_client, open_organization)
+        trip_id = self.make_trip(client, open_organization)
+        member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+
+        assert (
+            member_client.post(f"/api/orgs/{open_organization}/leave").status_code
+            == 200
+        )
+        self.join_org(member_client, open_organization)
+
+        trip = self.trip_data(client, open_organization, trip_id)
+        assert trip["attendees"] == []
+
+    def test_removing_member_removes_attendance(
+        self, client, member_client, open_organization
+    ):
+        """A member removed by an organizer is removed from the organization's trips."""
+        self.join_org(member_client, open_organization)
+        member_id = member_client.get("/api/auth/me").get_json()["id"]
+        trip_id = self.make_trip(client, open_organization)
+        member_client.post(f"/api/orgs/{open_organization}/trips/{trip_id}/join")
+
+        res = client.post(f"/api/orgs/{open_organization}/remove/{member_id}")
+        assert res.status_code == 200
+
+        trip = self.trip_data(client, open_organization, trip_id)
+        assert trip["attendees"] == []
+
+
 class TestOrganizationType:
     def test_create_with_type_family(self, client):
         """POST /api/orgs with type Family returns 201 and echoes the type."""

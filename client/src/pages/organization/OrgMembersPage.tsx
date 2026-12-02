@@ -267,6 +267,9 @@ export default function OrgMembersPage() {
                                     <div className={styles.member_details}>
                                         <div className={styles.member_header}>
                                             <h5 className={styles.member_display_name}>{member.display_name}</h5>
+                                            <div className="member-role member-badge">
+                                                <h5>Member</h5>
+                                            </div>
                                         </div>
                                         <p className={styles.member_username}>@{member.username}</p>
                                     </div>
