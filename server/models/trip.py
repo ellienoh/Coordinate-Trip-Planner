@@ -34,6 +34,9 @@ class Trip(db.Model):
         index=True,
     )
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
+    is_restricted = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
     owner = db.relationship("User", back_populates="owned_trips")
     organization_shared_with = db.relationship(
         "Organization", back_populates="trips_shared"

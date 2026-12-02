@@ -11,7 +11,7 @@ from models import Trip, TripExpense
 from utils.notifications import notify_over_budget
 from utils.permissions import (
     can_edit_trip,
-    is_org_member,
+    has_org_trip_access,
     is_organization_trip,
     is_trip_participant,
 )
@@ -64,7 +64,7 @@ def _require_participant(trip_id: int):
     if user_id == trip.owner_id:
         return trip, None
     if is_organization_trip(trip):
-        if trip.organization_id and is_org_member(trip.organization_id, user_id):
+        if has_org_trip_access(user_id, trip):
             return trip, None
         return None, (jsonify(error="Permission denied"), 403)
     if is_trip_participant(trip_id, user_id):
