@@ -18,6 +18,7 @@ type Props = {
   panel_open: boolean;
   /** Only passed for group chats; shows the button that opens the group panel. */
   on_toggle_panel?: () => void;
+  target_message_id?: string | null;
 };
 
 const format_time = (created_at: LocalMessage["created_at"]) =>
@@ -40,6 +41,7 @@ export default function ConversationView({
   my_id,
   panel_open,
   on_toggle_panel,
+  target_message_id,
 }: Props) {
   const [messages, set_messages] = useState<LocalMessage[]>([]);
   const [frozen, set_frozen] = useState(false);
@@ -53,6 +55,8 @@ export default function ConversationView({
   const [mention_query, set_mention_query] = useState<string | null>(null);
   const [mention_index, set_mention_index] = useState(0);
   const [mentioned, set_mentioned] = useState<Record<string, string>>({}); // id -> name
+  const [highlighted, set_highlighted] = useState<string | null>(null);
+  const handled_target = useRef<string | null>(null);
 
   const members: MemberOption[] = Object.values(channel.state.members)
     .filter((m) => m.user_id && m.user_id !== my_id)
@@ -166,6 +170,28 @@ export default function ConversationView({
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages]);
 
+  // If the message is older than what's loaded, ask Stream for the page containing it
+  useEffect(() => {
+    if (!target_message_id) return;
+    const loaded = channel.messagePaginator.state.getLatestValue().items ?? [];
+    if (loaded.some((m) => m.id === target_message_id)) return;
+    const paginator = channel.messagePaginator as unknown as {
+      jumpToMessage?: (id: string) => Promise<unknown>;
+    };
+    paginator.jumpToMessage?.(target_message_id).catch(() => {});
+  }, [channel, target_message_id]);
+
+  // Once it's on screen, scroll to it and highlight it (only once)
+    useEffect(() => {
+      if (!target_message_id || handled_target.current === target_message_id) return;
+      const el = document.getElementById(`msg-${target_message_id}`);
+      if (!el) return; // not rendered yet; runs again when messages change
+      handled_target.current = target_message_id;
+      el.scrollIntoView({ block: "center" });
+      set_highlighted(target_message_id);
+      window.setTimeout(() => set_highlighted(null), 2500);
+    }, [messages, target_message_id]);
+
   async function send(e: React.FormEvent) {
   e.preventDefault();
   const text = draft.trim();
@@ -234,7 +260,15 @@ export default function ConversationView({
           const mine = m.user?.id === my_id;
           const trip = shared_trip_of(m);
           return (
-            <li key={m.id} className={mine ? "message mine" : "message"}>
+            <li
+              key={m.id}
+              id={`msg-${m.id}`}
+              className={[
+                "message",
+                mine ? "mine" : "",
+                highlighted === m.id ? "message-highlight" : "",
+              ].join(" ")}
+            >
               <div className="message-row">
                 <Avatar
                   name={m.user?.name ?? ""}

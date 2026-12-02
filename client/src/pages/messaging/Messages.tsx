@@ -35,7 +35,27 @@ export default function Messages() {
         // Open the conversation from ?c=<channel_id>, if given
         const requested = search_params.get("c");
         const match = result.find((ch) => ch.id === requested);
-        if (match) set_active(match);
+        if (match) {
+          set_active(match);
+        } else if (requested) {
+          // Not among the most recent chats: fetch it on its own
+          client
+            .queryChannelsAndHydrate({
+              filter_conditions: {
+                type: { $in: ["messaging", "group"] },
+                id: requested,
+                members: { $in: [my_id] },
+              },
+              watch: true,
+              state: true,
+            })
+            .then(([found]) => {
+              if (cancelled || !found) return;
+              set_channels((prev) => [found, ...prev.filter((c) => c.cid !== found.cid)]);
+              set_active(found);
+            })
+            .catch(() => {});
+        }
       });
     return () => {
       cancelled = true;
@@ -91,6 +111,8 @@ export default function Messages() {
 
   const my_id = client.userId!;
   const show_panel = panel_open && active?.type === "group" && !show_new_group;
+  const target_message_id =
+    active && active.id === search_params.get("c") ? search_params.get("m") : null;
 
 return (
     <div className={`messages-page${show_panel ? " with-panel" : ""}`}>
@@ -133,6 +155,7 @@ return (
           on_toggle_panel={
             active.type === "group" ? () => set_panel_open((open) => !open) : undefined
           }
+          target_message_id={target_message_id}
         />
       ) : (
         <section className="conversation conversation-empty">
