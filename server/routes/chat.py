@@ -11,13 +11,15 @@ from stream_chat.base.exceptions import StreamAPIException
 
 from auth_utils import login_required, membership_required, organizer_required
 from extensions import db
-from models import Organization, User
+from models import Organization, Trip, User
+from utils.permissions import is_trip_participant
 from utils.privacy import are_friends, can_send_message
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
 
 GROUP_TYPE = "group"
 MAX_GROUP_NAME_LENGTH = 50
+SHAREABLE_TYPES = ("messaging", GROUP_TYPE)
 
 # Channel management that should only happen through the backend
 GROUP_BACKEND_ONLY = {
@@ -582,6 +584,57 @@ def rename_group(channel_id):
 
     get_chat().channel(GROUP_TYPE, channel_id).update_partial(to_set={"name": name})
     return {"name": name}, 200
+
+
+@chat_bp.post("/<channel_type>/<channel_id>/share-trip")
+@login_required
+def share_trip(channel_type, channel_id):
+    """Share a trip the user participates in to a DM or group chat they're in."""
+    me = g.current_user
+    uid = str(me.id)
+    if channel_type not in SHAREABLE_TYPES:
+        return {"error": "Can't share trips to this conversation"}, 404
+
+    trip_id = (request.get_json(silent=True) or {}).get("trip_id")
+    if not isinstance(trip_id, int):
+        return {"error": "trip_id must be a trip id"}, 400
+
+    # only trip participants can share. Same 404 either way, so trip ids aren't leaked.
+    trip = db.session.get(Trip, trip_id)
+    if trip is None or not (
+        trip.owner_id == me.id or is_trip_participant(trip.id, me.id)
+    ):
+        return {"error": "Trip not found"}, 404
+
+    # must be a member of the conversation
+    resp = get_chat().query_channels({"type": channel_type, "id": channel_id}, limit=1)
+    if not resp["channels"]:
+        return {"error": "Conversation not found"}, 404
+    item = resp["channels"][0]
+    if uid not in {m["user_id"] for m in item["members"]}:
+        return {"error": "Conversation not found"}, 404
+    if item["channel"].get("frozen"):  # blocked DMs from 36a
+        return {"error": "You can't send messages in this conversation."}, 403
+
+    sent = (
+        get_chat()
+        .channel(channel_type, channel_id)
+        .send_message(
+            {
+                "text": f"Shared a trip: {trip.title}",
+                "shared_trip": {
+                    "id": trip.id,
+                    "name": trip.title,
+                    "start_date": trip.start_date.isoformat()
+                    if trip.start_date
+                    else None,
+                    "end_date": trip.end_date.isoformat() if trip.end_date else None,
+                },
+            },
+            uid,
+        )
+    )
+    return {"message_id": sent["message"]["id"]}, 201
 
 
 @chat_bp.cli.command("setup-permissions")
