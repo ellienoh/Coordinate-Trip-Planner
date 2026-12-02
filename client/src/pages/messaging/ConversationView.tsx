@@ -6,6 +6,8 @@ import TripCard, { type SharedTrip } from "./TripCard";
 import { share_trip } from "@/api/chat";          // your chat API file
 import { list_my_trips } from "@/api/trips";
 
+const MAX_MESSAGE_LENGTH = 2000;
+
 type Props = {
   channel: Channel;
   title: string;
@@ -177,10 +179,16 @@ export default function ConversationView({
               <input
                 value={draft}
                 onChange={(e) => set_draft(e.target.value)}
+                maxLength={MAX_MESSAGE_LENGTH}
                 placeholder={`Message ${title}`}
                 aria-label={`Message ${title}`}
               />
             </form>
+            {draft.length > MAX_MESSAGE_LENGTH - 200 && (
+              <span className="char-count">
+                {draft.length}/{MAX_MESSAGE_LENGTH}
+              </span>
+            )}
           </>
         )}
         {send_error && <p className="composer-note error">{send_error}</p>}
