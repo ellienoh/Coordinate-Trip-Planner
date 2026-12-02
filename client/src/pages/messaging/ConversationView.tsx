@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { nsToDate, type Channel, type LocalMessage } from "stream-chat";
 import Avatar from "@/components/Avatar"; // adjust to where your Avatar lives
 import { conversation_image } from "@/utils/channelUtils";
+import TripCard, { type SharedTrip } from "./TripCard";
+import { share_trip } from "@/api/chat";          // your chat API file
+import { list_my_trips } from "@/api/trips";
 
 type Props = {
   channel: Channel;
@@ -17,6 +20,14 @@ const format_time = (created_at: LocalMessage["created_at"]) =>
     ? nsToDate(created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
     : "";
 
+const shared_trip_of = (m: LocalMessage) => {
+  const msg = m as unknown as {
+    shared_trip?: SharedTrip;
+    custom?: { shared_trip?: SharedTrip };
+  };
+  return msg.shared_trip ?? msg.custom?.shared_trip;
+};
+
 /** The chat area: header, message list and composer. Render with key={channel.cid}. */
 export default function ConversationView({
   channel,
@@ -30,6 +41,33 @@ export default function ConversationView({
   const [draft, set_draft] = useState("");
   const [send_error, set_send_error] = useState("");
   const list_ref = useRef<HTMLOListElement>(null);
+  const [show_share, set_show_share] = useState(false);
+  const [trips, set_trips] = useState<{ id: number; name: string }[]>([]);
+  const [trips_loading, set_trips_loading] = useState(false);
+
+  async function open_share() {
+    set_show_share((open) => !open);
+    if (trips.length || trips_loading) return;
+    set_trips_loading(true);
+    try {
+      const result = await list_my_trips();
+      set_trips(Array.isArray(result) ? result : []);
+    } catch (e) {
+      set_send_error(e instanceof Error ? e.message : "Couldn't load your trips.");
+    } finally {
+      set_trips_loading(false);
+    }
+  }
+
+  async function handle_share(trip_id: number) {
+    try {
+      await share_trip(channel.type, channel.id!, trip_id);
+      set_show_share(false);
+      set_send_error("");
+    } catch (e) {
+      set_send_error(e instanceof Error ? e.message : "Couldn't share trip.");
+    }
+  }
 
   // Keep messages and frozen state live
   useEffect(() => {
@@ -90,6 +128,7 @@ export default function ConversationView({
       <ol className="message-list" ref={list_ref}>
         {messages.map((m) => {
           const mine = m.user?.id === my_id;
+          const trip = shared_trip_of(m);
           return (
             <li key={m.id} className={mine ? "message mine" : "message"}>
               <div className="message-row">
@@ -98,7 +137,7 @@ export default function ConversationView({
                   src={m.user?.image as string | undefined}
                   size={40}
                 />
-                <p className="bubble">{m.text}</p>
+                {trip ? <TripCard trip={trip} /> : <p className="bubble">{m.text}</p>}
               </div>
               <span className="message-meta">
                 {mine ? "You" : m.user?.name ?? "Unknown"} · {format_time(m.created_at)}
@@ -112,14 +151,37 @@ export default function ConversationView({
         {frozen ? (
           <p className="composer-note">You can no longer send messages in this conversation.</p>
         ) : (
-          <form onSubmit={send}>
-            <input
-              value={draft}
-              onChange={(e) => set_draft(e.target.value)}
-              placeholder={`Message ${title}`}
-              aria-label={`Message ${title}`}
-            />
-          </form>
+          <>
+            {show_share && (
+              <ul className="share-picker">
+                {trips.length === 0 && <li className="share-empty">No trips to share</li>}
+                {trips.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" onClick={() => handle_share(t.id)}>
+                      {t.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form onSubmit={send} className="composer-row">
+              <button
+                type="button"
+                className="icon-button"
+                onClick={open_share}
+                aria-expanded={show_share}
+                aria-label="Share a trip"
+              >
+                +
+              </button>
+              <input
+                value={draft}
+                onChange={(e) => set_draft(e.target.value)}
+                placeholder={`Message ${title}`}
+                aria-label={`Message ${title}`}
+              />
+            </form>
+          </>
         )}
         {send_error && <p className="composer-note error">{send_error}</p>}
       </footer>
