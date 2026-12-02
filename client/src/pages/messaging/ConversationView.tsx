@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { nsToDate, type Channel, type LocalMessage } from "stream-chat";
 import Avatar from "@/components/Avatar"; // adjust to where your Avatar lives
-import { conversation_image } from "@/utils/channelUtils";
+import {conversation_image } from "@/utils/channelUtils";
 import TripCard, { type SharedTrip } from "./TripCard";
 import { share_trip } from "@/api/chat";          // your chat API file
 import { list_my_trips } from "@/api/trips";
 
+type MemberOption = { id: string; name: string };
+
+const escape_regex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const MAX_MESSAGE_LENGTH = 2000;
 
 type Props = {
@@ -46,6 +49,27 @@ export default function ConversationView({
   const [show_share, set_show_share] = useState(false);
   const [trips, set_trips] = useState<{ id: number; name: string }[]>([]);
   const [trips_loading, set_trips_loading] = useState(false);
+  const input_ref = useRef<HTMLInputElement>(null);
+  const [mention_query, set_mention_query] = useState<string | null>(null);
+  const [mention_index, set_mention_index] = useState(0);
+  const [mentioned, set_mentioned] = useState<Record<string, string>>({}); // id -> name
+
+  const members: MemberOption[] = Object.values(channel.state.members)
+    .filter((m) => m.user_id && m.user_id !== my_id)
+    .map((m) => ({ id: m.user_id!, name: m.user?.name ?? "Unknown" }));
+  
+  const member_names: Record<string, string> = Object.fromEntries(
+    Object.values(channel.state.members)
+      .filter((m) => m.user_id)
+      .map((m) => [m.user_id!, m.user?.name ?? ""]),
+    );
+
+  const suggestions =
+    mention_query === null
+      ? []
+      : members
+          .filter((m) => m.name.toLowerCase().includes(mention_query.toLowerCase()))
+          .slice(0, 5);
 
   async function open_share() {
     set_show_share((open) => !open);
@@ -68,6 +92,44 @@ export default function ConversationView({
       set_send_error("");
     } catch (e) {
       set_send_error(e instanceof Error ? e.message : "Couldn't share trip.");
+    }
+  }
+
+  /** Show suggestions when the text right before the cursor is "@something". */
+  function update_mention_query(value: string, caret: number | null) {
+    const before = value.slice(0, caret ?? value.length);
+    const match = /(^|\s)@(\w*)$/.exec(before);
+    set_mention_query(match ? match[2] : null);
+    set_mention_index(0);
+  }
+
+  function insert_mention(member: MemberOption) {
+    const input = input_ref.current;
+    const caret = input?.selectionStart ?? draft.length;
+    const before = draft.slice(0, caret).replace(/@(\w*)$/, () => `@${member.name} `);
+    const next = (before + draft.slice(caret)).slice(0, MAX_MESSAGE_LENGTH);
+    set_draft(next);
+    set_mentioned((prev) => ({ ...prev, [member.id]: member.name }));
+    set_mention_query(null);
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(before.length, before.length);
+    });
+  }
+
+  function handle_key(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!suggestions.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      set_mention_index((i) => (i + 1) % suggestions.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      set_mention_index((i) => (i - 1 + suggestions.length) % suggestions.length);
+    } else if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault(); // pick the suggestion instead of sending
+      insert_mention(suggestions[mention_index]);
+    } else if (e.key === "Escape") {
+      set_mention_query(null);
     }
   }
 
@@ -108,13 +170,42 @@ export default function ConversationView({
     e.preventDefault();
     const text = draft.trim();
     if (!text) return;
+    const mentioned_users = Object.entries(mentioned)
+      .filter(([, name]) => text.includes(`@${name}`))
+      .map(([id]) => id);
     try {
-      await channel.sendMessage({ message: { text } });
+      await channel.sendMessage({ message: { text, mentioned_users } });
       set_draft("");
+      set_mentioned({});
+      set_mention_query(null);
       set_send_error("");
+      // Later (AC 5): if mentioned_users.length, ask the backend to notify them
     } catch {
       set_send_error("You can't send messages in this conversation.");
     }
+  }
+  
+  function render_text(m: LocalMessage) {
+    const raw = (m.mentioned_users ?? []) as Array<string | { id: string; name?: string }>;
+    const users = raw
+      .map((u) =>
+        typeof u === "string"
+          ? { id: u, name: member_names[u] }
+          : { id: u.id, name: u.name ?? member_names[u.id] },
+      )
+      .filter((u): u is { id: string; name: string } => Boolean(u.name));
+    if (!m.text || !users.length) return m.text;
+    const names = users.map((u) => u.name);
+    const pattern = new RegExp(`(@(?:${names.map(escape_regex).join("|")}))`, "g");
+    return m.text.split(pattern).map((part, i) => {
+      const user = users.find((u) => `@${u.name}` === part);
+      if (!user) return part;
+      return (
+        <span key={i} className={user.id === my_id ? "mention mention-me" : "mention"}>
+          {part}
+        </span>
+      );
+    });
   }
 
   return (
@@ -147,13 +238,14 @@ export default function ConversationView({
                   src={m.user?.image as string | undefined}
                   size={40}
                 />
-                {trip ? <TripCard trip={trip} /> : <p className="bubble">{m.text}</p>}
+                {trip ? <TripCard trip={trip} /> : <p className="bubble">{render_text(m)}</p>}
               </div>
               <span className="message-meta">
                 {mine ? "You" : m.user?.name ?? "Unknown"} · {format_time(m.created_at)}
               </span>
             </li>
           );
+
         })}
       </ol>
 
@@ -174,6 +266,22 @@ export default function ConversationView({
                 ))}
               </ul>
             )}
+            {suggestions.length > 0 && (
+              <ul className="mention-list" role="listbox" aria-label="Mention a member">
+                {suggestions.map((s, i) => (
+                  <li key={s.id} role="option" aria-selected={i === mention_index}>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()} // keep focus in the input
+                      onClick={() => insert_mention(s)}
+                    >
+                      @{s.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             <form onSubmit={send} className="composer-row">
               <button
                 type="button"
@@ -185,8 +293,14 @@ export default function ConversationView({
                 +
               </button>
               <input
+                ref={input_ref}
                 value={draft}
-                onChange={(e) => set_draft(e.target.value)}
+                onChange={(e) => {
+                  set_draft(e.target.value);
+                  update_mention_query(e.target.value, e.target.selectionStart);
+                }}
+                onKeyDown={handle_key}
+                onBlur={() => set_mention_query(null)}
                 maxLength={MAX_MESSAGE_LENGTH}
                 placeholder={`Message ${title}`}
                 aria-label={`Message ${title}`}
