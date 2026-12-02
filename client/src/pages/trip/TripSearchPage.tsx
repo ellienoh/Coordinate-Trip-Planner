@@ -9,6 +9,7 @@ interface PublicTrip {
     title: string;
     owner_id: number;
     owner_display_name: string;
+    owner_username: string;
     start_date: string;
     end_date: string;
 }
@@ -166,12 +167,10 @@ export default function TripSearchPage() {
                                     className={styles.view_trip_button}
                                     type="button"
                                     onClick={() =>
-                                        navigate(`/trips/${trip.id}`, {
-                                            state: { back_to: "/trip-search" },
-                                        })
+                                        navigate(`/users/${trip.owner_username}`)
                                     }
                                 >
-                                    View Trip
+                                    See User
                                 </button>
                             </div>
                         </li>

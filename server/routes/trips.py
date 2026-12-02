@@ -351,6 +351,7 @@ def get_public_trips():
                 "title": trip.title,
                 "owner_display_name": trip.owner.display_name,
                 "owner_id": trip.owner_id,
+                "owner_username": trip.owner.username,
                 "start_date": trip.start_date.isoformat(),
                 "end_date": trip.end_date.isoformat(),
             }
