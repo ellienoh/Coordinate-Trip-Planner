@@ -421,6 +421,13 @@ def create_trip_invitation(trip_id):
             jsonify(error="No user with that name exists"),
             404,
         )
+
+    if invitee.id == g.current_user.id:
+        return jsonify(error="You cannot invite yourself to a trip."), 400
+
+    if is_trip_participant(trip_id, invitee.id):
+        return jsonify(error="This user is already a participant in this trip."), 409
+
     block_message = get_block_message(g.current_user.id, invitee.id)
     if block_message:
         return jsonify(error=block_message), 403
@@ -466,6 +473,9 @@ def add_trip_participant(trip_id):
     user = get_user_by_username(username)
     if user is None:
         return jsonify(error="No user with that name exists"), 404
+
+    if user.id == trip.owner_id:
+        return jsonify(error="Trip owner is already part of this trip."), 409
 
     existing = db.session.execute(
         select(TripParticipant).where(
@@ -609,6 +619,16 @@ def respond_to_invitation(invitation_id):
 
     if new_status not in ("accepted", "declined"):
         return jsonify(error="status must be 'accepted' or 'declined'"), 400
+
+    if new_status == "accepted":
+        trip = db.session.get(Trip, inv.trip_id)
+        if trip and g.current_user.id == trip.owner_id:
+            return (
+                jsonify(
+                    error="Trip owner cannot accept an invitation to their own trip."
+                ),
+                409,
+            )
 
     inv.status = new_status
 

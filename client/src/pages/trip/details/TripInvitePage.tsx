@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { API_BASE } from '@/config'
 
@@ -9,6 +9,14 @@ export default function TripInvitePage() {
     const [sent_username, set_sent_username] = useState('')
     const [error_msg, set_error_msg] = useState('')
     const [submitting, set_submitting] = useState(false)
+    const [my_username, set_my_username] = useState('')
+
+    useEffect(() => {
+        fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' })
+            .then(res => res.ok ? res.json() : null)
+            .then(data => { if (data?.username) set_my_username(data.username) })
+            .catch(() => {})
+    }, [])
 
     async function handle_submit(e: React.FormEvent) {
         e.preventDefault()
@@ -16,6 +24,11 @@ export default function TripInvitePage() {
 
         if (!trimmed) {
             set_error_msg('Please enter a username.')
+            return
+        }
+
+        if (my_username && trimmed.toLowerCase() === my_username.toLowerCase()) {
+            set_error_msg('You cannot invite yourself to a trip.')
             return
         }
 
