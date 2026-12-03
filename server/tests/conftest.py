@@ -221,6 +221,12 @@ def disable_org_chat_membership_sync(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def disable_dm_freeze_sync(monkeypatch):
+    """Keep non-chat tests from calling Stream when privacy or blocks change."""
+    monkeypatch.setattr("routes.profile.refresh_all_dms_for", lambda *_a, **_k: None)
+
+
 @pytest.fixture()
 def logged_out_client(app):
     """A client with no session, user not authenticated."""
