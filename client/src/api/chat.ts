@@ -155,7 +155,6 @@ export async function remove_group_member(
     credentials: "include",
   });
   if (!res.ok) throw new Error(await error_message(res, "Could not remove member"));
-  return res.json();
 }
 
 export async function rename_group(
