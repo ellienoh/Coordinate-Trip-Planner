@@ -42,12 +42,18 @@ def _clear_pending_emails(session) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _notif(user_id: int, message: str, link: str | None = None) -> Notification:
+def _notif(
+    user_id: int,
+    message: str,
+    link: str | None = None,
+    is_silent: bool = False,
+) -> Notification:
     return Notification(
         user_id=user_id,
         message=message,
         link=link,
         is_read=False,
+        is_silent=is_silent,
         created_at=datetime.now(timezone.utc),
     )
 
@@ -164,22 +170,25 @@ def notify_itinerary_modified(
 
 
 def notify_mention(user_id: int, message: str, link: str) -> None:
-    """Stage a mention notification. Always creates a Notification row for dedup.
+    """Stage a mention notification, always creating a Notification row for dedup.
 
-    A Notification row is created regardless of preference so that duplicate
-    API calls for the same message are idempotent — the caller's dedup query
-    on Notification.link will catch the row on a second request even when the
-    user's preference is email-only. Email is additionally queued when preferred.
+    For email-only recipients the row is marked is_silent=True so it does not
+    appear in the notification center or unread count — it exists solely as a
+    dedup anchor that makes repeated calls for the same message_id idempotent.
+    For site/both recipients _dispatch handles the row normally.
     Caller commits.
     """
     recipient = db.session.get(User, user_id)
     if recipient is None:
         return
-    db.session.add(_notif(user_id, message, link=link))
-    if recipient.notif_preference in ("email", "both"):
+    pref = recipient.notif_preference
+    if pref == "email":
+        db.session.add(_notif(user_id, message, link=link, is_silent=True))
         frontend_base = os.environ.get("FRONTEND_BASE_URL", "http://localhost:5173")
         body = f"{message}\n\nVisit Coordinate: {frontend_base}"
         _queue_email(recipient.email, f"Coordinate: {message}", body)
+    else:
+        _dispatch(user_id, message, pref, recipient.email, link=link)
 
 
 def notify_over_budget(trip_id: int, triggered_by_user_id: int) -> None:
