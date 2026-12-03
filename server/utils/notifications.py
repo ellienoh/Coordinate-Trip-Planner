@@ -133,6 +133,30 @@ def notify_org_invitation(org_id: int, invitee_id: int) -> None:
     _dispatch(invitee_id, msg, invitee.notif_preference, invitee.email)
 
 
+def notify_shared_itinerary(
+    trip_id: int,
+    sharer_name: str,
+    recipient_ids: list[int],
+) -> None:
+    """Stage notifications when a trip itinerary is shared in a chat. Caller commits.
+
+    recipient_ids must already exclude the sharer and be deduplicated.
+    """
+    if not recipient_ids:
+        return
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return
+    msg = f'{sharer_name} shared the itinerary for "{trip.title}" with you'
+    recipient_users = (
+        db.session.execute(select(User).where(User.id.in_(recipient_ids)))
+        .scalars()
+        .all()
+    )
+    for user in recipient_users:
+        _dispatch(user.id, msg, user.notif_preference, user.email)
+
+
 def notify_itinerary_modified(
     trip: Trip,
     activity_title: str,

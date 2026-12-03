@@ -5,13 +5,13 @@ Stream is never called. The `stream` fixture swaps the Stream client for a mock;
 `group` tells the mock which group exists and who is in it.
 """
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
-from sqlalchemy import delete, or_
+from sqlalchemy import delete, or_, select
 
 from extensions import db as _db
-from models import FriendRequest
+from models import FriendRequest, Notification
 from routes.chat import MAX_GROUP_NAME_LENGTH
 from tests.conftest import _delete_test_user, _signup_test_user
 
@@ -570,3 +570,170 @@ class TestShareTrip:
     def test_share_logged_out(self, logged_out_client, stream):
         res = self._share(logged_out_client, 1)
         assert res.status_code == 401
+
+
+# ===========================================================================
+# Share-trip notifications (Story #40+41 AC 2)
+# ===========================================================================
+
+
+class TestShareTripNotifications:
+    """Verify that sharing a trip itinerary dispatches notifications correctly."""
+
+    def _share(self, client, trip_id, channel_type="group", channel_id=GROUP_ID):
+        return client.post(
+            f"/api/chat/{channel_type}/{channel_id}/share-trip",
+            json={"trip_id": trip_id},
+        )
+
+    def _notif_messages(self, app, user_id):
+        with app.app_context():
+            rows = (
+                _db.session.execute(
+                    select(Notification).where(
+                        Notification.user_id == user_id, ~Notification.is_silent
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            return [n.message for n in rows]
+
+    def test_group_members_receive_notification(
+        self, app, owner, alice, bob, group, trip_id, stream
+    ):
+        """All group members except the sender receive a Notification row."""
+        c, me = owner
+        res = self._share(c, trip_id)
+        assert res.status_code == 201
+
+        alice_id = alice[1]["id"]
+        bob_id = bob[1]["id"]
+        msgs_alice = self._notif_messages(app, alice_id)
+        msgs_bob = self._notif_messages(app, bob_id)
+        assert any("S36b Trip" in m for m in msgs_alice)
+        assert any("S36b Trip" in m for m in msgs_bob)
+
+    def test_sender_excluded_from_notifications(
+        self, app, owner, alice, bob, group, trip_id, stream
+    ):
+        """The user who shared the trip must NOT receive a notification."""
+        c, me = owner
+        res = self._share(c, trip_id)
+        assert res.status_code == 201
+
+        msgs = self._notif_messages(app, me["id"])
+        assert not any("S36b Trip" in m for m in msgs)
+
+    def test_dm_recipient_receives_notification(
+        self, app, owner, alice, trip_id, stream
+    ):
+        """A DM recipient (channel_type=messaging) also receives a notification."""
+        c, me = owner
+        stream.query_channels.return_value = {
+            "channels": [
+                _group_item(
+                    me["id"], [me["id"], alice[1]["id"]], "dm-notif-1", "messaging"
+                )
+            ]
+        }
+        res = self._share(c, trip_id, "messaging", "dm-notif-1")
+        assert res.status_code == 201
+
+        msgs = self._notif_messages(app, alice[1]["id"])
+        assert any("S36b Trip" in m for m in msgs)
+
+    def test_notification_text_contains_trip_title(
+        self, app, owner, alice, bob, group, trip_id, stream
+    ):
+        """Notification message mentions the trip title and sharer's name."""
+        c, me = owner
+        self._share(c, trip_id)
+
+        alice_id = alice[1]["id"]
+        msgs = self._notif_messages(app, alice_id)
+        assert any("S36b Trip" in m and me["display_name"] in m for m in msgs)
+
+    def test_site_pref_creates_notification_row(
+        self, app, owner, alice, bob, group, trip_id, stream
+    ):
+        """Alice's default 'site' preference → Notification row in DB."""
+        c, me = owner
+        res = self._share(c, trip_id)
+        assert res.status_code == 201
+
+        msgs = self._notif_messages(app, alice[1]["id"])
+        assert any("S36b Trip" in m for m in msgs)
+
+    def test_email_pref_queues_email_no_site_row(
+        self, app, owner, alice, bob, group, trip_id, stream
+    ):
+        """Alice with 'email' pref → no visible Notification row, send_email called."""
+        alice_c, alice_data = alice
+        alice_c.patch("/api/profile", json={"notif_preference": "email"})
+
+        with patch("utils.notifications.send_email") as mock_email:
+            c, _ = owner
+            res = self._share(c, trip_id)
+            assert res.status_code == 201
+            mock_email.assert_called()
+            call_args = [
+                str(a) for call in mock_email.call_args_list for a in call.args
+            ]
+            assert any("S36b Trip" in arg for arg in call_args)
+
+        msgs = self._notif_messages(app, alice_data["id"])
+        assert not any("S36b Trip" in m for m in msgs)
+
+    def test_both_pref_creates_row_and_queues_email(
+        self, app, owner, alice, bob, group, trip_id, stream
+    ):
+        """Alice with 'both' pref → Notification row created AND send_email called."""
+        alice_c, alice_data = alice
+        alice_c.patch("/api/profile", json={"notif_preference": "both"})
+
+        with patch("utils.notifications.send_email") as mock_email:
+            c, _ = owner
+            res = self._share(c, trip_id)
+            assert res.status_code == 201
+            mock_email.assert_called()
+
+        msgs = self._notif_messages(app, alice_data["id"])
+        assert any("S36b Trip" in m for m in msgs)
+
+    def test_no_notification_on_failed_auth(self, app, alice, group, trip_id, stream):
+        """Non-trip-participant attempting share → 404, zero notifications created."""
+        with app.app_context():
+            before = _db.session.execute(select(Notification)).scalars().all()
+            count_before = len(before)
+
+        res = alice[0].post(
+            f"/api/chat/group/{GROUP_ID}/share-trip", json={"trip_id": trip_id}
+        )
+        assert res.status_code == 404
+
+        with app.app_context():
+            after = _db.session.execute(select(Notification)).scalars().all()
+            assert len(after) == count_before
+
+    def test_no_notification_on_stream_error(
+        self, app, owner, alice, bob, group, trip_id, stream
+    ):
+        """If Stream send_message raises, no notification is persisted."""
+        from stream_chat.base.exceptions import StreamAPIException
+
+        stream.channel.return_value.send_message.side_effect = StreamAPIException(
+            "stream down", 500
+        )
+
+        with app.app_context():
+            rows = _db.session.execute(select(Notification)).scalars().all()
+            count_before = len(rows)
+
+        # Flask test client re-raises unhandled exceptions; catch it
+        with pytest.raises(StreamAPIException):
+            self._share(owner[0], trip_id)
+
+        with app.app_context():
+            count_after = len(_db.session.execute(select(Notification)).scalars().all())
+            assert count_after == count_before

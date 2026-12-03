@@ -12,7 +12,7 @@ from stream_chat.base.exceptions import StreamAPIException
 from auth_utils import login_required, membership_required, organizer_required
 from extensions import db
 from models import Notification, Organization, Trip, User
-from utils.notifications import notify_mention
+from utils.notifications import notify_mention, notify_shared_itinerary
 from utils.permissions import is_trip_participant
 from utils.privacy import are_friends, can_send_message, is_blocked_between
 
@@ -639,6 +639,10 @@ def share_trip(channel_type, channel_id):
             uid,
         )
     )
+    recipient_ids = list({int(m["user_id"]) for m in item["members"]} - {me.id})
+    if recipient_ids:
+        notify_shared_itinerary(trip.id, me.display_name, recipient_ids)
+        db.session.commit()
     return {"message_id": sent["message"]["id"]}, 201
 
 
