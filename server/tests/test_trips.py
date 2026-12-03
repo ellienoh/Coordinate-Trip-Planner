@@ -2,8 +2,10 @@
 
 from datetime import date
 
+from sqlalchemy import func, select
+
 from extensions import db as _db
-from models import Activity, Trip
+from models import Activity, Notification, Trip, TripInvitation, TripParticipant
 
 
 def _add_trip(
@@ -832,6 +834,76 @@ class TestTripInvitations:
         )
         assert res.status_code == 404
 
+    def test_invite_self(self, client, test_trip, test_user):
+        """Owner inviting themselves returns 400."""
+        res = client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": test_user["username"]},
+        )
+        assert res.status_code == 400
+        assert "yourself" in res.get_json()["error"].lower()
+
+    def test_invite_self_creates_no_notification(
+        self, app, client, test_trip, test_user
+    ):
+        """Rejected self-invite creates no notification row for the owner."""
+        with app.app_context():
+            before = _db.session.execute(
+                select(func.count())
+                .select_from(Notification)
+                .where(Notification.user_id == test_user["id"])
+            ).scalar()
+        client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": test_user["username"]},
+        )
+        with app.app_context():
+            after = _db.session.execute(
+                select(func.count())
+                .select_from(Notification)
+                .where(Notification.user_id == test_user["id"])
+            ).scalar()
+        assert after == before
+
+    def test_invite_existing_participant(self, client, test_trip, test_invitee_user):
+        """Inviting a user who is already a participant returns 409."""
+        client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_invitee_user["username"]},
+        )
+        res = client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": test_invitee_user["username"]},
+        )
+        assert res.status_code == 409
+        assert "already a participant" in res.get_json()["error"].lower()
+
+    def test_invite_existing_participant_creates_no_notification(
+        self, app, client, test_trip, test_invitee_user
+    ):
+        """Rejected already-participant invite creates no notification row."""
+        client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_invitee_user["username"]},
+        )
+        with app.app_context():
+            before = _db.session.execute(
+                select(func.count())
+                .select_from(Notification)
+                .where(Notification.user_id == test_invitee_user["id"])
+            ).scalar()
+        client.post(
+            f"/api/trips/{test_trip}/invitations",
+            json={"username": test_invitee_user["username"]},
+        )
+        with app.app_context():
+            after = _db.session.execute(
+                select(func.count())
+                .select_from(Notification)
+                .where(Notification.user_id == test_invitee_user["id"])
+            ).scalar()
+        assert after == before
+
 
 class TestInvitationResponses:
     def _send_invitation(self, client, trip_id, invitee_username):
@@ -939,6 +1011,64 @@ class TestInvitationResponses:
         c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "declined"})
         res = c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "accepted"})
         assert res.status_code == 409
+
+    def test_accept_self_invitation_blocked(self, app, client, test_trip, test_user):
+        """Owner accepting an invitation to their own trip returns 409.
+
+        The invitation is inserted directly (bypassing API validation) to
+        simulate a stale record that pre-dates the self-invite guard.
+        """
+        with app.app_context():
+            inv = TripInvitation(trip_id=test_trip, invitee_id=test_user["id"])
+            _db.session.add(inv)
+            _db.session.commit()
+            inv_id = inv.id
+
+        res = client.patch(
+            f"/api/trips/invitations/{inv_id}", json={"status": "accepted"}
+        )
+        assert res.status_code == 409
+        assert "owner" in res.get_json()["error"].lower()
+
+        # Verify no TripParticipant row was created for the owner
+        with app.app_context():
+            row = _db.session.execute(
+                select(TripParticipant).where(
+                    TripParticipant.trip_id == test_trip,
+                    TripParticipant.user_id == test_user["id"],
+                )
+            ).scalar()
+        assert row is None
+
+    def test_accept_when_already_participant_no_duplicate(
+        self, app, client, test_trip, invitee_client
+    ):
+        """Accepting after being directly added creates no duplicate participant row.
+
+        Scenario: invitation is legitimate when created; owner later adds the
+        user directly; invitee accepts the now-stale invitation. The status
+        updates to accepted but TripParticipant is not duplicated.
+        """
+        c, invitee = invitee_client
+        inv_id = self._send_invitation(client, test_trip, invitee["username"])
+        # Add as direct participant after invitation was sent
+        client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": invitee["username"]},
+        )
+        res = c.patch(f"/api/trips/invitations/{inv_id}", json={"status": "accepted"})
+        assert res.status_code == 200
+
+        with app.app_context():
+            count = _db.session.execute(
+                select(func.count())
+                .select_from(TripParticipant)
+                .where(
+                    TripParticipant.trip_id == test_trip,
+                    TripParticipant.user_id == invitee["id"],
+                )
+            ).scalar()
+        assert count == 1
 
 
 class TestTripParticipants:
@@ -1245,6 +1375,32 @@ class TestTripParticipants:
         assert any(s["submitter_username"] == second for s in suggestions)
 
         _delete_test_user(app, second)
+
+    def test_add_participant_self(self, client, test_trip, test_user):
+        """Owner adding themselves as a participant returns 409."""
+        res = client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_user["username"]},
+        )
+        assert res.status_code == 409
+        assert "owner" in res.get_json()["error"].lower()
+
+    def test_add_participant_self_creates_no_participant_record(
+        self, app, client, test_trip, test_user
+    ):
+        """Rejected self-add creates no TripParticipant row for the owner."""
+        client.post(
+            f"/api/trips/{test_trip}/participants",
+            json={"username": test_user["username"]},
+        )
+        with app.app_context():
+            row = _db.session.execute(
+                select(TripParticipant).where(
+                    TripParticipant.trip_id == test_trip,
+                    TripParticipant.user_id == test_user["id"],
+                )
+            ).scalar()
+        assert row is None
 
 
 class TestLeaveTrip:
