@@ -65,6 +65,7 @@ def update_profile():
 
     user = g.current_user
     changed = False
+    dm_privacy_changed = False
 
     if "display_name" in data:
         raw = data["display_name"]
@@ -125,13 +126,6 @@ def update_profile():
         dm_privacy_changed = user.dm_privacy != data["dm_privacy"]
         user.dm_privacy = data["dm_privacy"]
         changed = True
-        if not changed:
-            return jsonify(error="Nothing to update."), 400
-
-        db.session.commit()
-        if dm_privacy_changed:
-            refresh_all_dms_for(user)
-        return jsonify(user_to_dict(user)), 200
 
     if "friends_list_visibility" in data:
         if data["friends_list_visibility"] not in FRIENDS_LIST_VISIBILITY_OPTIONS:
@@ -161,6 +155,8 @@ def update_profile():
         return jsonify(error="Nothing to update."), 400
 
     db.session.commit()
+    if dm_privacy_changed:
+        refresh_all_dms_for(user)
     return jsonify(user_to_dict(user)), 200
 
 

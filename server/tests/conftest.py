@@ -221,9 +221,9 @@ def disable_org_chat_membership_sync(monkeypatch):
     )
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture()
 def disable_dm_freeze_sync(monkeypatch):
-    """Keep non-chat tests from calling Stream when privacy or blocks change."""
+    """Stub out Stream DM-freeze calls for tests that do not target that behaviour."""
     monkeypatch.setattr("routes.profile.refresh_all_dms_for", lambda *_a, **_k: None)
 
 
