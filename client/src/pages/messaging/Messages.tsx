@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState, } from "react";
 import { useSearchParams } from "react-router";
 import type { Channel } from "stream-chat";
 import { useChatClient } from "@/hooks/useChatClient";
@@ -15,6 +15,7 @@ export default function Messages() {
   const [active, set_active] = useState<Channel | null>(null);
   const [show_new_group, set_show_new_group] = useState(false);
   const [panel_open, set_panel_open] = useState(false);
+  const [, bump_unread] = useReducer((n: number) => n + 1, 0);
 
   // Load the user's conversations, newest first
   useEffect(() => {
@@ -34,12 +35,44 @@ export default function Messages() {
         // Open the conversation from ?c=<channel_id>, if given
         const requested = search_params.get("c");
         const match = result.find((ch) => ch.id === requested);
-        if (match) set_active(match);
+        if (match) {
+          set_active(match);
+        } else if (requested) {
+          // Not among the most recent chats: fetch it on its own
+          client
+            .queryChannelsAndHydrate({
+              filter_conditions: {
+                type: { $in: ["messaging", "group"] },
+                id: requested,
+                members: { $in: [my_id] },
+              },
+              watch: true,
+              state: true,
+            })
+            .then(([found]) => {
+              if (cancelled || !found) return;
+              set_channels((prev) => [found, ...prev.filter((c) => c.cid !== found.cid)]);
+              set_active(found);
+            })
+            .catch(() => {});
+        }
       });
     return () => {
       cancelled = true;
     };
   }, [client, search_params]);
+
+  // Re-render badges whenever unread counts change
+  useEffect(() => {
+    if (!client) return;
+    const subs = [
+      client.on("message.new", bump_unread),
+      client.on("notification.message_new", bump_unread),
+      client.on("notification.mark_read", bump_unread),
+      client.on("message.read", bump_unread),
+    ];
+    return () => subs.forEach((s) => s.unsubscribe());
+  }, [client]);
 
   // Drop a chat from the list when we're removed from it (or leave in another tab)
   useEffect(() => {
@@ -78,6 +111,8 @@ export default function Messages() {
 
   const my_id = client.userId!;
   const show_panel = panel_open && active?.type === "group" && !show_new_group;
+  const target_message_id =
+    active && active.id === search_params.get("c") ? search_params.get("m") : null;
 
 return (
     <div className={`messages-page${show_panel ? " with-panel" : ""}`}>
@@ -94,6 +129,11 @@ return (
             aria-current={ch.cid === active?.cid}
           >
             {conversation_title(ch, my_id)}
+            {ch.countUnread() > 0 && (
+              <span className="unread-badge" aria-label={`${ch.countUnread()} unread`}>
+                {ch.countUnread() > 99 ? "99+" : ch.countUnread()}
+              </span>
+            )}
           </button>
         ))}
       </aside>
@@ -115,6 +155,7 @@ return (
           on_toggle_panel={
             active.type === "group" ? () => set_panel_open((open) => !open) : undefined
           }
+          target_message_id={target_message_id}
         />
       ) : (
         <section className="conversation conversation-empty">

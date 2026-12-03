@@ -1,5 +1,6 @@
 import os
 import uuid
+from datetime import datetime, timezone
 from functools import lru_cache
 from uuid import uuid4
 
@@ -11,15 +12,17 @@ from stream_chat.base.exceptions import StreamAPIException
 
 from auth_utils import login_required, membership_required, organizer_required
 from extensions import db
-from models import Organization, Trip, User
+from models import Notification, Organization, Trip, User
 from utils.permissions import is_trip_participant
-from utils.privacy import are_friends, can_send_message
+from utils.privacy import are_friends, can_send_message, is_blocked_between
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/api/chat")
 
 GROUP_TYPE = "group"
-MAX_GROUP_NAME_LENGTH = 50
 SHAREABLE_TYPES = ("messaging", GROUP_TYPE)
+
+MAX_GROUP_NAME_LENGTH = 50
+MENTION_SNIPPET_LENGTH = 80
 
 # Channel management that should only happen through the backend
 GROUP_BACKEND_ONLY = {
@@ -433,7 +436,8 @@ def create_group():
     """Create a group chat with the current user and two or more friends."""
     me = g.current_user
     body = request.get_json(silent=True) or {}
-    name = (body.get("name") or "").strip()
+    name = body.get("name")
+    name = name.strip() if isinstance(name, str) else ""
     try:
         member_ids = {int(i) for i in body.get("member_ids", [])} - {me.id}
     except TypeError, ValueError:
@@ -573,8 +577,9 @@ def rename_group(channel_id):
     data, _ = load_group_as_member(channel_id, uid)
     if not is_owner(data, uid):
         return {"error": "Only the group owner can rename the group"}, 403
-
-    name = ((request.get_json(silent=True) or {}).get("name") or "").strip()
+    body = request.get_json(silent=True) or {}
+    name = body.get("name")
+    name = name.strip() if isinstance(name, str) else ""
     if not name:
         return {"error": "Group name can't be empty"}, 400
     if len(name) > MAX_GROUP_NAME_LENGTH:
@@ -637,6 +642,80 @@ def share_trip(channel_type, channel_id):
     return {"message_id": sent["message"]["id"]}, 201
 
 
+@chat_bp.post("/<channel_type>/<channel_id>/messages/<message_id>/mentions")
+@login_required
+def notify_mentions(channel_type, channel_id, message_id):
+    """Notify users mentioned in a message the current user just sent.
+
+    The message is re-read from Stream, so the client can't fake who it mentions.
+    """
+    me = g.current_user
+    uid = str(me.id)
+    if channel_type not in SHAREABLE_TYPES:
+        return {"error": "Conversation not found"}, 404
+
+    try:
+        message = get_chat().get_message(message_id)["message"]
+    except Exception:
+        return {"error": "Message not found"}, 404
+    if (
+        message.get("cid") != f"{channel_type}:{channel_id}"
+        or message.get("user", {}).get("id") != uid
+    ):
+        return {"error": "Message not found"}, 404
+
+    resp = get_chat().query_channels({"type": channel_type, "id": channel_id}, limit=1)
+    if not resp["channels"]:
+        return {"error": "Conversation not found"}, 404
+    item = resp["channels"][0]
+    member_ids = {m["user_id"] for m in item["members"]}
+    if uid not in member_ids:
+        return {"error": "Conversation not found"}, 404
+
+    # Only current members, never yourself
+    mentioned_ids = {u["id"] for u in message.get("mentioned_users", [])} & member_ids
+    mentioned_ids.discard(uid)
+
+    link = f"/messages?c={channel_id}&m={message_id}"
+    recipients = [
+        user_id
+        for user_id in (int(i) for i in mentioned_ids)
+        if not is_blocked_between(me.id, user_id)
+        # Calling this twice for the same message shouldn't notify twice
+        and not db.session.execute(
+            select(Notification.id).where(
+                Notification.user_id == user_id, Notification.link == link
+            )
+        ).first()
+    ]
+
+    channel_data = item["channel"]
+    custom = channel_data.get("custom")
+    custom = custom if isinstance(custom, dict) else {}
+    where = channel_data.get("name") or custom.get("name") or "a direct message"
+    text = message.get("text", "")
+    snippet = (
+        text
+        if len(text) <= MENTION_SNIPPET_LENGTH
+        else text[:MENTION_SNIPPET_LENGTH] + "…"
+    )
+    notification_text = f'{me.display_name} mentioned you in {where}: "{snippet}"'[:255]
+
+    now = datetime.now(timezone.utc)
+    db.session.add_all(
+        Notification(
+            user_id=user_id,
+            message=notification_text,
+            link=link,
+            is_read=False,
+            created_at=now,
+        )
+        for user_id in recipients
+    )
+    db.session.commit()
+    return {"notified": recipients}, 201
+
+
 @chat_bp.cli.command("setup-permissions")
 @click.option(
     "--dry-run", is_flag=True, help="Print the grants without changing Stream."
@@ -669,11 +748,17 @@ def setup_permissions(dry_run):
     except StreamAPIException:
         exists = False
 
+    group_config = {
+        "grants": group_grants,
+        "max_message_length": 2000,
+        "read_events": True,
+    }
+
     if exists:
-        chat.update_channel_type(GROUP_TYPE, grants=group_grants)
+        chat.update_channel_type(GROUP_TYPE, **group_config)
         click.echo(f"Stream '{GROUP_TYPE}' channel type updated.")
     else:
-        chat.create_channel_type({"name": GROUP_TYPE, "grants": group_grants})
+        chat.create_channel_type({"name": GROUP_TYPE, **group_config})
         click.echo(f"Stream '{GROUP_TYPE}' channel type created.")
 
 

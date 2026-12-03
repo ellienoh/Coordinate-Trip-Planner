@@ -178,3 +178,14 @@
     grid-column: 2;
   }
 }
+
+.notification_link {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.notification_link:hover { text-decoration: underline; }

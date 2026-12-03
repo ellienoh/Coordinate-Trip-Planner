@@ -13,7 +13,13 @@ notifs_bp = Blueprint("notifs", __name__, url_prefix="/api/notifs")
 
 
 def _serialize_notif(n):
-    return dict(id=n.id, user_id=n.user_id, message=n.message, created_at=n.created_at)
+    return dict(
+        id=n.id,
+        user_id=n.user_id,
+        message=n.message,
+        created_at=n.created_at,
+        link=n.link,
+    )
 
 
 @notifs_bp.post("")
