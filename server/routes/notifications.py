@@ -102,7 +102,7 @@ def get_notif(notif_id):
     user_id = g.current_user.id
     notif = db.session.get(Notification, notif_id)
 
-    if not notif:
+    if not notif or notif.is_silent:
         return jsonify(error="Notification not found"), 404
 
     if notif.user_id != user_id:
@@ -121,7 +121,9 @@ def list_my_notifs():
         rows = db.session.execute(
             select(Notification)
             .where(
-                and_(Notification.user_id == user_id), Notification.is_read.is_(is_read)
+                and_(Notification.user_id == user_id),
+                Notification.is_read.is_(is_read),
+                Notification.is_silent.is_(False),
             )
             .order_by(Notification.created_at)
         ).scalars()
@@ -147,7 +149,11 @@ def read_all_my_notifs():
     user_id = g.current_user.id
     stmt = (
         update(Notification)
-        .where(and_(Notification.user_id == user_id), Notification.is_read.is_(False))
+        .where(
+            and_(Notification.user_id == user_id),
+            Notification.is_read.is_(False),
+            Notification.is_silent.is_(False),
+        )
         .values(is_read=True)
     )
     db.session.execute(stmt)

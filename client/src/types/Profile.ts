@@ -7,4 +7,5 @@ export interface Profile {
     is_public: boolean;
     dm_privacy: string;
     friends_list_visibility: string;
+    notif_preference: string;
 }

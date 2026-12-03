@@ -19,6 +19,7 @@ from models import (
 )
 from models.organization import member_association_table
 from routes.auth import user_to_dict
+from utils.notifications import NOTIF_PREFERENCE_OPTIONS
 from utils.privacy import DM_OPTIONS, FRIENDS_LIST_VISIBILITY_OPTIONS
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/api/profile")
@@ -133,6 +134,18 @@ def update_profile():
                 400,
             )
         user.friends_list_visibility = data["friends_list_visibility"]
+        changed = True
+
+    if "notif_preference" in data:
+        if data["notif_preference"] not in NOTIF_PREFERENCE_OPTIONS:
+            return (
+                jsonify(
+                    error="notif_preference must be one of: "
+                    + ", ".join(NOTIF_PREFERENCE_OPTIONS)
+                ),
+                400,
+            )
+        user.notif_preference = data["notif_preference"]
         changed = True
 
     if not changed:
