@@ -13,7 +13,7 @@ from models import (
     User,
     UserBlock,
 )
-from routes.chat import set_dm_frozen
+from routes.chat import refresh_dm_frozen
 from utils.privacy import can_send_message
 
 blocks_bp = Blueprint("blocks", __name__, url_prefix="/api")
@@ -117,7 +117,7 @@ def block_user():
         )
     )
     db.session.commit()
-    set_dm_frozen(g.current_user.id, target.id, True)
+    refresh_dm_frozen(g.current_user, target)
     return jsonify(username=target.username), 201
 
 
@@ -139,12 +139,7 @@ def unblock_user(username):
 
     db.session.delete(block)
     db.session.commit()
-
-    if (
-        can_send_message(g.current_user, target)[0]
-        and can_send_message(target, g.current_user)[0]
-    ):
-        set_dm_frozen(g.current_user.id, target.id, False)
+    refresh_dm_frozen(g.current_user, target)
     return jsonify(message="User unblocked"), 200
 
 

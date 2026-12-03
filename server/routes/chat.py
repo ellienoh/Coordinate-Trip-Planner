@@ -103,6 +103,59 @@ def chat_token():
     ), 200
 
 
+def refresh_all_dms_for(user):
+    """Re-check every direct message this user is in. Best-effort, like set_dm_frozen.
+
+    Runs when DM privacy changes. Cost grows with the user's number of DMs; at larger
+    scale, Stream's Before Message Send Hook could check each message instead.
+    """
+    uid = str(user.id)
+    offset = 0
+    while True:
+        try:
+            resp = get_chat().query_channels(
+                {"type": "messaging", "members": {"$in": [uid]}},
+                limit=30,
+                offset=offset,
+            )
+        except Exception:
+            current_app.logger.exception("Could not list DMs for user %s", uid)
+            return
+        batch = resp["channels"]
+        for item in batch:
+            channel = item["channel"]
+            try:
+                member_ids = {m["user_id"] for m in item["members"]}
+                # Only one-on-one DMs; org rooms are also "messaging" but carry org_id
+                if channel.get("org_id") is not None or len(member_ids) != 2:
+                    continue
+                other_id = next(i for i in member_ids if i != uid)
+                other = db.session.get(User, int(other_id))
+                if other is None:
+                    continue
+                a_ok, _ = can_send_message(user, other)
+                b_ok, _ = can_send_message(other, user)
+                frozen = not (a_ok and b_ok)
+                if bool(channel.get("frozen")) != frozen:
+                    get_chat().channel("messaging", channel["id"]).update_partial(
+                        to_set={"frozen": frozen}
+                    )
+            except Exception:
+                current_app.logger.exception(
+                    "Could not refresh DM %s for user %s", channel.get("id"), uid
+                )
+        if len(batch) < 30:
+            break
+        offset += 30
+
+
+def refresh_dm_frozen(user_a, user_b):
+    """Freeze the DM between two users unless both may currently message each other."""
+    a_ok, _ = can_send_message(user_a, user_b)
+    b_ok, _ = can_send_message(user_b, user_a)
+    set_dm_frozen(user_a.id, user_b.id, not (a_ok and b_ok))
+
+
 def set_dm_frozen(user_a_id, user_b_id, frozen):
     """Freeze or unfreeze the direct conversation between two users, if one exists."""
     a, b = str(user_a_id), str(user_b_id)
