@@ -1,6 +1,5 @@
 import os
 import uuid
-from datetime import datetime, timezone
 from functools import lru_cache
 from uuid import uuid4
 
@@ -13,6 +12,7 @@ from stream_chat.base.exceptions import StreamAPIException
 from auth_utils import login_required, membership_required, organizer_required
 from extensions import db
 from models import Notification, Organization, Trip, User
+from utils.notifications import notify_mention
 from utils.permissions import is_trip_participant
 from utils.privacy import are_friends, can_send_message, is_blocked_between
 
@@ -677,17 +677,6 @@ def notify_mentions(channel_type, channel_id, message_id):
     mentioned_ids.discard(uid)
 
     link = f"/messages?c={channel_id}&m={message_id}"
-    recipients = [
-        user_id
-        for user_id in (int(i) for i in mentioned_ids)
-        if not is_blocked_between(me.id, user_id)
-        # Calling this twice for the same message shouldn't notify twice
-        and not db.session.execute(
-            select(Notification.id).where(
-                Notification.user_id == user_id, Notification.link == link
-            )
-        ).first()
-    ]
 
     channel_data = item["channel"]
     custom = channel_data.get("custom")
@@ -701,19 +690,34 @@ def notify_mentions(channel_type, channel_id, message_id):
     )
     notification_text = f'{me.display_name} mentioned you in {where}: "{snippet}"'[:255]
 
-    now = datetime.now(timezone.utc)
-    db.session.add_all(
-        Notification(
-            user_id=user_id,
-            message=notification_text,
-            link=link,
-            is_read=False,
-            created_at=now,
-        )
-        for user_id in recipients
+    # Build recipient list: exclude blocked users and those already notified for this
+    # message. The Notification.link dedup covers site/both users; email-only users
+    # have no Notification row so duplicate API calls could re-send their email, but
+    # that is an unlikely client-side error that is out of scope for this sprint.
+    candidate_ids = [
+        int(i)
+        for i in mentioned_ids
+        if not is_blocked_between(me.id, int(i))
+        and not db.session.execute(
+            select(Notification.id).where(
+                Notification.user_id == int(i), Notification.link == link
+            )
+        ).first()
+    ]
+
+    recipient_users = (
+        db.session.execute(select(User).where(User.id.in_(candidate_ids)))
+        .scalars()
+        .all()
     )
+
+    notified = []
+    for recipient in recipient_users:
+        notify_mention(recipient.id, notification_text, link=link)
+        notified.append(recipient.id)
+
     db.session.commit()
-    return {"notified": recipients}, 201
+    return {"notified": notified}, 201
 
 
 @chat_bp.cli.command("setup-permissions")

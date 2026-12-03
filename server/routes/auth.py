@@ -39,6 +39,7 @@ def user_to_dict(user: User) -> dict:
         "is_public": user.is_public,
         "dm_privacy": user.dm_privacy,
         "friends_list_visibility": user.friends_list_visibility,
+        "notif_preference": user.notif_preference,
     }
 
 

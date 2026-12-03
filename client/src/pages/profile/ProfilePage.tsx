@@ -7,6 +7,7 @@ import Avatar from "@/components/Avatar";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
 import WishlistSection from "@/components/WishlistSection";
 import PrivacySection from "@/components/PrivacySection";
+import NotificationPreferencesSection from "@/components/NotificationPreferencesSection";
 
 export default function ProfilePage() {
     const [profile, set_profile] = useState<Profile | null>(null);
@@ -59,6 +60,10 @@ export default function ProfilePage() {
                 <PrivacySection
                     initial_dm_privacy={profile.dm_privacy}
                     initial_friends_list_visibility={profile.friends_list_visibility}
+                />
+                <NotificationPreferencesSection
+                    initial_notif_preference={profile.notif_preference}
+                    email={profile.email}
                 />
                 <button className="submit-button" onClick={() => set_editing(true)}>
                     Edit Profile

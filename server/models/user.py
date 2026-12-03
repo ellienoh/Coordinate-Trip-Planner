@@ -18,6 +18,10 @@ class User(db.Model):
             "friends_list_visibility IN ('everyone', 'friends', 'nobody')",
             name="ck_users_friends_list_visibility",
         ),
+        sa.CheckConstraint(
+            "notif_preference IN ('site', 'email', 'both')",
+            name="ck_users_notif_preference",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -37,6 +41,10 @@ class User(db.Model):
     # Who may view this user's friends list
     friends_list_visibility = db.Column(
         db.String(20), nullable=False, default="everyone", server_default="everyone"
+    )
+    # How the user wants to receive notifications: site-only, email-only, or both
+    notif_preference = db.Column(
+        db.String(10), nullable=False, default="site", server_default="site"
     )
 
     notifications = db.relationship(
