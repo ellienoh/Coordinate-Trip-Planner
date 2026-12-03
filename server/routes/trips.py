@@ -20,7 +20,11 @@ from models import (
     User,
     UserBlock,
 )
-from utils.notifications import notify_over_budget
+from utils.notifications import (
+    notify_over_budget,
+    notify_trip_invitation,
+    notify_trip_participant_added,
+)
 from utils.permissions import (
     can_edit_trip,
     can_manage_trip,
@@ -428,6 +432,7 @@ def create_trip_invitation(trip_id):
 
     invitation = TripInvitation(trip_id=trip_id, invitee_id=invitee.id)
     db.session.add(invitation)
+    notify_trip_invitation(trip_id, invitee.id)
     db.session.commit()
 
     return (
@@ -476,6 +481,7 @@ def add_trip_participant(trip_id):
 
     participant = TripParticipant(trip_id=trip_id, user_id=user.id)
     db.session.add(participant)
+    notify_trip_participant_added(trip_id, user.id)
     db.session.commit()
 
     return (

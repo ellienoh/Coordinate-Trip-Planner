@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import delete, or_, select
 
 from extensions import db as _db
-from models import FriendRequest, Trip, User, UserBlock, WishlistItem
+from models import FriendRequest, Notification, Trip, User, UserBlock, WishlistItem
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -37,56 +37,57 @@ def _signup(client, username):
     return res.get_json()
 
 
+def _delete_vis_user(username: str) -> None:
+    """Delete a vis_ test user, clearing notifications first (no ondelete=CASCADE)."""
+    user = _db.session.execute(select(User).where(User.username == username)).scalar()
+    if user:
+        _db.session.execute(delete(Notification).where(Notification.user_id == user.id))
+    _db.session.execute(delete(User).where(User.username == username))
+    _db.session.commit()
+
+
 @pytest.fixture(scope="module")
 def owner_user(app):
     with app.app_context():
-        _db.session.execute(delete(User).where(User.username == OWNER))
-        _db.session.commit()
+        _delete_vis_user(OWNER)
     with app.test_client() as c:
         data = _signup(c, OWNER)
     yield data
     with app.app_context():
-        _db.session.execute(delete(User).where(User.username == OWNER))
-        _db.session.commit()
+        _delete_vis_user(OWNER)
 
 
 @pytest.fixture(scope="module")
 def friend_user(app):
     with app.app_context():
-        _db.session.execute(delete(User).where(User.username == FRIEND))
-        _db.session.commit()
+        _delete_vis_user(FRIEND)
     with app.test_client() as c:
         data = _signup(c, FRIEND)
     yield data
     with app.app_context():
-        _db.session.execute(delete(User).where(User.username == FRIEND))
-        _db.session.commit()
+        _delete_vis_user(FRIEND)
 
 
 @pytest.fixture(scope="module")
 def stranger_user(app):
     with app.app_context():
-        _db.session.execute(delete(User).where(User.username == STRANGER))
-        _db.session.commit()
+        _delete_vis_user(STRANGER)
     with app.test_client() as c:
         data = _signup(c, STRANGER)
     yield data
     with app.app_context():
-        _db.session.execute(delete(User).where(User.username == STRANGER))
-        _db.session.commit()
+        _delete_vis_user(STRANGER)
 
 
 @pytest.fixture(scope="module")
 def blocked_user(app):
     with app.app_context():
-        _db.session.execute(delete(User).where(User.username == BLOCKED))
-        _db.session.commit()
+        _delete_vis_user(BLOCKED)
     with app.test_client() as c:
         data = _signup(c, BLOCKED)
     yield data
     with app.app_context():
-        _db.session.execute(delete(User).where(User.username == BLOCKED))
-        _db.session.commit()
+        _delete_vis_user(BLOCKED)
 
 
 # ---------------------------------------------------------------------------
@@ -102,6 +103,9 @@ def _reset_state(app, owner_user, friend_user, stranger_user, blocked_user):
             _db.session.execute(select(User.id).where(User.username.like(f"{PREFIX}%")))
             .scalars()
             .all()
+        )
+        _db.session.execute(
+            delete(Notification).where(Notification.user_id.in_(user_ids))
         )
         _db.session.execute(
             delete(WishlistItem).where(WishlistItem.user_id.in_(user_ids))
@@ -130,6 +134,18 @@ def _reset_state(app, owner_user, friend_user, stranger_user, blocked_user):
             owner.friends_list_visibility = "everyone"
         _db.session.commit()
     yield
+    # Post-test: clear notifications so module-teardown user deletions don't
+    # hit the notifications_user_id_fkey constraint (no ON DELETE CASCADE).
+    with app.app_context():
+        user_ids = (
+            _db.session.execute(select(User.id).where(User.username.like(f"{PREFIX}%")))
+            .scalars()
+            .all()
+        )
+        _db.session.execute(
+            delete(Notification).where(Notification.user_id.in_(user_ids))
+        )
+        _db.session.commit()
 
 
 def _login(client, username):

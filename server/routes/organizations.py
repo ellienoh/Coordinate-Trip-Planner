@@ -35,6 +35,7 @@ from routes.chat import (
     remove_member_from_org_chat,
     sync_org_chat_role,
 )
+from utils.notifications import notify_org_invitation
 from utils.permissions import (
     can_manage_trip,
     has_org_trip_access,
@@ -1191,6 +1192,7 @@ def invite_user(org_id):
             inviter_id=g.current_user.id,
         )
     )
+    notify_org_invitation(organization.id, invitee.id)
     db.session.commit()
 
     return jsonify(
