@@ -85,7 +85,7 @@ def freeze_calls(monkeypatch):
     """Record every set_dm_frozen call made by the block routes."""
     calls = []
     monkeypatch.setattr(
-        "routes.blocks.set_dm_frozen",
+        "routes.chat.set_dm_frozen",
         lambda a, b, frozen: calls.append((a, b, frozen)),
     )
     return calls

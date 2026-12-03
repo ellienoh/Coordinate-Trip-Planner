@@ -19,6 +19,7 @@ from models import (
 )
 from models.organization import member_association_table
 from routes.auth import user_to_dict
+from routes.chat import refresh_all_dms_for
 from utils.notifications import NOTIF_PREFERENCE_OPTIONS
 from utils.privacy import DM_OPTIONS, FRIENDS_LIST_VISIBILITY_OPTIONS
 
@@ -64,6 +65,7 @@ def update_profile():
 
     user = g.current_user
     changed = False
+    dm_privacy_changed = False
 
     if "display_name" in data:
         raw = data["display_name"]
@@ -121,6 +123,7 @@ def update_profile():
                 jsonify(error="dm_privacy must be one of: " + ", ".join(DM_OPTIONS)),
                 400,
             )
+        dm_privacy_changed = user.dm_privacy != data["dm_privacy"]
         user.dm_privacy = data["dm_privacy"]
         changed = True
 
@@ -152,6 +155,8 @@ def update_profile():
         return jsonify(error="Nothing to update."), 400
 
     db.session.commit()
+    if dm_privacy_changed:
+        refresh_all_dms_for(user)
     return jsonify(user_to_dict(user)), 200
 
 
