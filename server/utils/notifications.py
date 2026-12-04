@@ -94,7 +94,9 @@ def notify_friend_request(sender_display_name: str, requestee_id: int) -> None:
     if recipient is None:
         return
     msg = f"{sender_display_name} sent you a friend request"
-    _dispatch(requestee_id, msg, recipient.notif_preference, recipient.email)
+    _dispatch(
+        requestee_id, msg, recipient.notif_preference, recipient.email, link="/friends"
+    )
 
 
 def notify_trip_invitation(trip_id: int, invitee_id: int) -> None:
@@ -106,7 +108,13 @@ def notify_trip_invitation(trip_id: int, invitee_id: int) -> None:
     if invitee is None:
         return
     msg = f'You were invited to join the trip "{trip.title}"'
-    _dispatch(invitee_id, msg, invitee.notif_preference, invitee.email)
+    _dispatch(
+        invitee_id,
+        msg,
+        invitee.notif_preference,
+        invitee.email,
+        link=f"/trips/{trip_id}",
+    )
 
 
 def notify_trip_participant_added(trip_id: int, participant_id: int) -> None:
@@ -118,7 +126,13 @@ def notify_trip_participant_added(trip_id: int, participant_id: int) -> None:
     if participant is None:
         return
     msg = f'You were added to the trip "{trip.title}"'
-    _dispatch(participant_id, msg, participant.notif_preference, participant.email)
+    _dispatch(
+        participant_id,
+        msg,
+        participant.notif_preference,
+        participant.email,
+        link=f"/trips/{trip_id}",
+    )
 
 
 def notify_org_invitation(org_id: int, invitee_id: int) -> None:
@@ -130,7 +144,7 @@ def notify_org_invitation(org_id: int, invitee_id: int) -> None:
     if invitee is None:
         return
     msg = f'You were invited to join the organization "{org.title}"'
-    _dispatch(invitee_id, msg, invitee.notif_preference, invitee.email)
+    _dispatch(invitee_id, msg, invitee.notif_preference, invitee.email, link="/my-orgs")
 
 
 def notify_shared_itinerary(
@@ -154,7 +168,13 @@ def notify_shared_itinerary(
         .all()
     )
     for user in recipient_users:
-        _dispatch(user.id, msg, user.notif_preference, user.email)
+        _dispatch(
+            user.id,
+            msg,
+            user.notif_preference,
+            user.email,
+            link=f"/trips/{trip_id}/itinerary",
+        )
 
 
 def notify_itinerary_modified(
@@ -190,7 +210,13 @@ def notify_itinerary_modified(
         .all()
     )
     for user in recipient_users:
-        _dispatch(user.id, msg, user.notif_preference, user.email)
+        _dispatch(
+            user.id,
+            msg,
+            user.notif_preference,
+            user.email,
+            link=f"/trips/{trip.id}/itinerary",
+        )
 
 
 def notify_mention(user_id: int, message: str, link: str) -> None:
@@ -246,4 +272,10 @@ def notify_over_budget(trip_id: int, triggered_by_user_id: int) -> None:
         .all()
     )
     for user in recipient_users:
-        _dispatch(user.id, message, user.notif_preference, user.email)
+        _dispatch(
+            user.id,
+            message,
+            user.notif_preference,
+            user.email,
+            link=f"/trips/{trip.id}/expenses",
+        )
