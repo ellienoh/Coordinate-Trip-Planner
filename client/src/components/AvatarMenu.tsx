@@ -53,6 +53,7 @@ export default function AvatarMenu() {
     <Dropdown align="end">
       <Dropdown.Toggle className={styles.avatar_toggle} aria-label="Account menu">
         <Avatar name={me.username} src={me.profile_picture_url} size={36} />
+        <span className={styles.username}>{me.username}</span>
       </Dropdown.Toggle>
 
       <Dropdown.Menu>

@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from extensions import db
 from models import User
 from models.friend_request import FriendRequest
+from routes.chat import refresh_dm_frozen
 from utils.notifications import notify_friend_request
 from utils.privacy import get_block_message
 
@@ -232,8 +233,19 @@ def respond_to_friend_request(request_id):
         db.session.commit()
         return jsonify(message="Friend request declined"), 200
 
+    requester_username = fr.requester_username
+    requestee_username = fr.requestee_username
     fr.status = _ACTION_TO_STATUS[action]
     db.session.commit()
+
+    user_a = db.session.execute(
+        select(User).where(User.username == requester_username)
+    ).scalar()
+    user_b = db.session.execute(
+        select(User).where(User.username == requestee_username)
+    ).scalar()
+    if user_a is not None and user_b is not None:
+        refresh_dm_frozen(user_a, user_b)
 
     return jsonify(
         id=fr.id,
@@ -266,8 +278,16 @@ def cancel_or_remove_friend_request(request_id):
     if fr.status == "accepted":
         if not is_participant:
             return jsonify(error="Not authorized to remove this friendship"), 403
+        user_a = db.session.execute(
+            select(User).where(User.username == fr.requester_username)
+        ).scalar()
+        user_b = db.session.execute(
+            select(User).where(User.username == fr.requestee_username)
+        ).scalar()
         db.session.delete(fr)
         db.session.commit()
+        if user_a is not None and user_b is not None:
+            refresh_dm_frozen(user_a, user_b)
         return jsonify(message="Friendship removed"), 200
 
     return jsonify(error="This request cannot be deleted"), 409
@@ -294,17 +314,19 @@ def list_friends():
         .all()
     )
 
-    friend_names = {
-        r.requestee_username
-        if r.requester_username == me.username
-        else r.requester_username
+    fr_id_by_name = {
+        (
+            r.requestee_username
+            if r.requester_username == me.username
+            else r.requester_username
+        ): r.id
         for r in rows
     }
 
     users = []
-    if friend_names:
+    if fr_id_by_name:
         users = (
-            db.session.execute(select(User).where(User.username.in_(friend_names)))
+            db.session.execute(select(User).where(User.username.in_(fr_id_by_name)))
             .scalars()
             .all()
         )
@@ -315,6 +337,8 @@ def list_friends():
                 "id": u.id,
                 "username": u.username,
                 "display_name": u.display_name,
+                "profile_picture_url": u.profile_picture_url,
+                "friend_request_id": fr_id_by_name[u.username],
             }
             for u in users
         ]

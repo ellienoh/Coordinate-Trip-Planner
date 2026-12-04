@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { API_BASE } from "@/config";
+import Avatar from "@/components/Avatar";
+import MessageButton from "@/components/MessageButton";
 import SendFriendRequest from "@/components/SendFriendRequest";
 
 interface IncomingRequest {
@@ -11,8 +13,11 @@ interface IncomingRequest {
 }
 
 interface Friend {
+  id: number;
   username: string;
   display_name: string | null;
+  profile_picture_url: string | null;
+  friend_request_id: number;
 }
 
 export default function FriendsPage() {
@@ -23,6 +28,8 @@ export default function FriendsPage() {
   const [friends, set_friends] = useState<Friend[]>([]);
   const [loading, set_loading] = useState(true);
   const [error, set_error] = useState<string | null>(null);
+  const [removing_id, set_removing_id] = useState<number | null>(null);
+  const [remove_error, set_remove_error] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -58,6 +65,25 @@ export default function FriendsPage() {
     if (res.ok) {
       fetchData();
       window.dispatchEvent(new CustomEvent("friend-request-changed"));
+    }
+  }
+
+  async function handleRemove(fr_id: number) {
+    set_remove_error(null);
+    set_removing_id(fr_id);
+    try {
+      const res = await fetch(`${API_BASE}/api/friend-requests/${fr_id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        set_remove_error(data.error ?? "Could not remove friend.");
+        return;
+      }
+      set_friends((prev) => prev.filter((f) => f.friend_request_id !== fr_id));
+    } finally {
+      set_removing_id(null);
     }
   }
 
@@ -129,16 +155,47 @@ export default function FriendsPage() {
 
       <div className="friends-section">
         <h2>Friends ({friends.length})</h2>
+        {remove_error && <p className="error">{remove_error}</p>}
         {friends.length === 0 ? (
           <p className="friends-empty">No friends yet.</p>
         ) : (
           <ul className="friend-list">
             {friends.map((f) => (
               <li key={f.username} className="friend-item">
-                {f.display_name || f.username}
-                {f.display_name && (
-                  <span className="friends-username"> @{f.username}</span>
-                )}
+                <Link
+                  to={`/users/${encodeURIComponent(f.username)}`}
+                  className="friend-identity"
+                >
+                  <Avatar
+                    name={f.display_name ?? f.username}
+                    src={f.profile_picture_url}
+                    size={36}
+                  />
+                  <span>
+                    {f.display_name || f.username}
+                    {f.display_name && (
+                      <span className="friends-username"> @{f.username}</span>
+                    )}
+                  </span>
+                </Link>
+                <div className="friend-actions">
+                  <MessageButton user_id={f.id} />
+                  <button
+                    className="deny-button"
+                    disabled={removing_id === f.friend_request_id}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Remove ${f.display_name ?? f.username} from your friends?`
+                        )
+                      ) {
+                        handleRemove(f.friend_request_id);
+                      }
+                    }}
+                  >
+                    {removing_id === f.friend_request_id ? "Removing…" : "Remove"}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
