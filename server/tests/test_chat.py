@@ -937,11 +937,15 @@ class TestDeleteOrganizationChatMessage:
     ):
         """Test delete message non staff forbidden."""
         member_client.post(f"/api/orgs/{open_organization}/join")
+        member_id = member_client.get("/api/auth/me").get_json()["id"]
+        stream.query_channels.return_value = {
+            "channels": [_channel_item("room-1", "Planning", [str(member_id)])]
+        }
         res = member_client.delete(
             f"/api/chat/org/{open_organization}/chats/room-1/messages/msg-1"
         )
         assert res.status_code == 403
-        stream.query_channels.assert_not_called()
+        stream.delete_message.assert_not_called()
 
 
 # ===========================================================================
