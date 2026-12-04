@@ -564,3 +564,104 @@ class TestListFriends:
         names = [f["username"] for f in res.get_json()["friends"]]
         assert user_b["username"] in names
         assert user_c["username"] in names
+
+    def test_friends_response_shape(self, client, user_a, user_b):
+        """Each friend entry includes id, display_name, profile_picture_url, and
+        friend_request_id."""
+        self._make_friends(client, user_a["username"], user_b["username"])
+
+        _login(client, user_a["username"])
+        res = client.get("/api/friends")
+        assert res.status_code == 200
+        friends = res.get_json()["friends"]
+        assert len(friends) == 1
+        f = friends[0]
+        assert "id" in f
+        assert isinstance(f["id"], int)
+        assert "username" in f
+        assert "display_name" in f
+        assert "profile_picture_url" in f
+        assert "friend_request_id" in f
+        assert isinstance(f["friend_request_id"], int)
+
+    def test_friends_friend_request_id_valid(self, client, user_a, user_b):
+        """friend_request_id returned by GET /api/friends can be used directly
+        with DELETE /api/friend-requests/<id> to remove the friendship."""
+        self._make_friends(client, user_a["username"], user_b["username"])
+
+        _login(client, user_a["username"])
+        fr_id = client.get("/api/friends").get_json()["friends"][0]["friend_request_id"]
+        res = client.delete(f"/api/friend-requests/{fr_id}")
+        assert res.status_code == 200
+        assert client.get("/api/friends").get_json()["friends"] == []
+
+
+# ---------------------------------------------------------------------------
+# DELETE /api/friend-requests — DM freeze sync on friendship removal
+# ---------------------------------------------------------------------------
+
+
+class TestRemoveFriendshipDMFreeze:
+    def _make_friends(self, client, sender, receiver):
+        _login(client, sender)
+        r1 = client.post(
+            "/api/friend-requests",
+            json={"requestee_username": receiver},
+        )
+        req_id = r1.get_json()["id"]
+        _login(client, receiver)
+        client.patch(f"/api/friend-requests/{req_id}", json={"action": "accept"})
+
+    def test_remove_friendship_calls_refresh_dm_frozen(self, client, user_a, user_b):
+        """Removing an accepted friendship triggers refresh_dm_frozen."""
+        from unittest.mock import patch
+
+        self._make_friends(client, user_a["username"], user_b["username"])
+        _login(client, user_a["username"])
+        fr_id = client.get("/api/friends").get_json()["friends"][0]["friend_request_id"]
+
+        with patch("routes.friends.refresh_dm_frozen") as mock_refresh:
+            res = client.delete(f"/api/friend-requests/{fr_id}")
+
+        assert res.status_code == 200
+        mock_refresh.assert_called_once()
+
+    def test_cancel_pending_does_not_call_refresh_dm_frozen(
+        self, client, user_a, user_b
+    ):
+        """Cancelling a pending request does NOT trigger refresh_dm_frozen."""
+        from unittest.mock import patch
+
+        _login(client, user_a["username"])
+        r1 = client.post(
+            "/api/friend-requests",
+            json={"requestee_username": user_b["username"]},
+        )
+        req_id = r1.get_json()["id"]
+
+        with patch("routes.friends.refresh_dm_frozen") as mock_refresh:
+            res = client.delete(f"/api/friend-requests/{req_id}")
+
+        assert res.status_code == 200
+        mock_refresh.assert_not_called()
+
+    def test_accept_calls_refresh_dm_frozen(self, client, user_a, user_b):
+        """Accepting a friend request triggers refresh_dm_frozen so an existing
+        frozen DM is unfrozen when the friendship is re-established."""
+        from unittest.mock import patch
+
+        _login(client, user_a["username"])
+        r1 = client.post(
+            "/api/friend-requests",
+            json={"requestee_username": user_b["username"]},
+        )
+        req_id = r1.get_json()["id"]
+
+        with patch("routes.friends.refresh_dm_frozen") as mock_refresh:
+            _login(client, user_b["username"])
+            res = client.patch(
+                f"/api/friend-requests/{req_id}", json={"action": "accept"}
+            )
+
+        assert res.status_code == 200
+        mock_refresh.assert_called_once()

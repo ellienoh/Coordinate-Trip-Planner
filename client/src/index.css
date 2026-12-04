@@ -638,21 +638,21 @@ code {
 .app-navbar {
   display: flex;
   align-items: center;
-  gap: 2rem;
-  padding: 0.75rem 1.5rem;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
 
-.nav-links { 
-  display: flex; 
-  gap: 1.5rem;
+.nav-links {
+  display: flex;
+  gap: 0.9rem;
   margin-left: auto;
 }
 
 .nav-links a {
-  font-size: 0.85rem;
-  color: var(--text); 
+  font-size: 0.8rem;
+  color: var(--text);
   text-decoration: none;
 }
 
@@ -660,10 +660,15 @@ code {
   color: var(--brand);
  }
 
+.brand-logo {
+  height: 28px;
+  width: auto;
+}
+
 .nav-actions {
   display: flex;
-  align-items: center; 
-  gap: 1rem;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .trip-details-page {
@@ -1394,6 +1399,27 @@ code {
 .friends-username {
   color: var(--text-muted);
   font-size: 14px;
+}
+
+.friend-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+  flex: 1;
+  min-width: 0;
+}
+
+.friend-identity:hover {
+  color: var(--link);
+}
+
+.friend-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 /* Nav badge */
