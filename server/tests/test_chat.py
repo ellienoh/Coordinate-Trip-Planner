@@ -502,6 +502,7 @@ class TestListOrganizationChats:
                 "name": "Custom General",
                 "is_default": True,
                 "member_ids": [str(owner_id), str(member_id)],
+                "moderator_ids": [],
             }
         ]
 
