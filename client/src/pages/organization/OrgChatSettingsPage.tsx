@@ -4,6 +4,7 @@ import {
   add_org_chat_room_member,
   list_org_chat_rooms,
   remove_org_chat_room_member,
+  set_org_chat_room_moderator,
   type OrgChatRoom,
 } from "@/api/chat";
 import { API_BASE } from "@/config";
@@ -122,6 +123,7 @@ export default function OrgChatSettingsPage() {
   }, [fetch_settings]);
 
   const current_member_ids = new Set(chat?.member_ids ?? []);
+  const moderator_ids = new Set(chat?.moderator_ids ?? []);
   const members_by_id = new Map(members.map((member) => [String(member.id), member]));
   const chat_members = (chat?.member_ids ?? []).map((user_id) => ({
     user_id,
@@ -163,6 +165,28 @@ export default function OrgChatSettingsPage() {
       await refresh_settings();
     } catch (err) {
       set_error(err instanceof Error ? err.message : "Couldn't remove the member.");
+    } finally {
+      set_saving_user_id(null);
+    }
+  }
+
+  async function toggle_moderator(user_id: string, display_name: string, make: boolean) {
+    const numeric_user_id = Number(user_id);
+    if (!Number.isInteger(numeric_user_id)) return;
+    if (
+      !make &&
+      !window.confirm(`Remove ${display_name} as a moderator of this chat?`)
+    ) {
+      return;
+    }
+
+    set_saving_user_id(numeric_user_id);
+    set_error(null);
+    try {
+      await set_org_chat_room_moderator(org_id, channel_id, numeric_user_id, make);
+      await refresh_settings();
+    } catch (err) {
+      set_error(err instanceof Error ? err.message : "Couldn't update the moderator.");
     } finally {
       set_saving_user_id(null);
     }
@@ -227,12 +251,11 @@ export default function OrgChatSettingsPage() {
             <ul className={styles.member_list}>
               {chat_members.map(({ user_id, member }) => {
                 const display_name = member?.display_name || `Former member (${user_id})`;
-                const removable =
-                  can_manage &&
-                  !is_archived &&
-                  !is_default &&
-                  member?.role !== "owner" &&
-                  member?.role !== "organizer";
+                const is_staff = member?.role === "owner" || member?.role === "organizer";
+                const is_room_moderator = !is_staff && moderator_ids.has(user_id);
+                const can_edit = can_manage && !is_archived && !!member && !is_staff;
+                const removable = can_edit && !is_default;
+                const saving = saving_user_id === Number(user_id);
                 return (
                   <li className={styles.member_row} key={user_id}>
                     <div>
@@ -241,17 +264,34 @@ export default function OrgChatSettingsPage() {
                       {member && member.role !== "member" && (
                         <span className={styles.role}>{member.role}</span>
                       )}
+                      {is_room_moderator && (
+                        <span className={styles.role}>moderator</span>
+                      )}
                     </div>
-                    {removable && (
-                      <button
-                        type="button"
-                        className={styles.remove_button}
-                        disabled={saving_user_id === Number(user_id)}
-                        onClick={() => remove_member(user_id, display_name)}
-                      >
-                        {saving_user_id === Number(user_id) ? "Removing..." : "Remove"}
-                      </button>
-                    )}
+                    <div className={styles.row_actions}>
+                      {can_edit && (
+                        <button
+                          type="button"
+                          className={styles.moderator_button}
+                          disabled={saving}
+                          onClick={() =>
+                            toggle_moderator(user_id, display_name, !is_room_moderator)
+                          }
+                        >
+                          {is_room_moderator ? "Remove moderator" : "Make moderator"}
+                        </button>
+                      )}
+                      {removable && (
+                        <button
+                          type="button"
+                          className={styles.remove_button}
+                          disabled={saving}
+                          onClick={() => remove_member(user_id, display_name)}
+                        >
+                          {saving ? "Removing..." : "Remove"}
+                        </button>
+                      )}
+                    </div>
                   </li>
                 );
               })}

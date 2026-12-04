@@ -41,6 +41,7 @@ export type OrgChatRoom = {
   name: string | null;
   is_default: boolean;
   member_ids: string[];
+  moderator_ids?: string[];
 };
 
 export async function list_org_chat_rooms(org_id: string): Promise<OrgChatRoom[]> {
@@ -110,6 +111,31 @@ export async function remove_org_chat_room_member(
   const data = (await res.json()) as { error?: string };
   if (!res.ok) throw new Error(data.error ?? "Couldn't remove the member from the chat.");
 } 
+
+export async function set_org_chat_room_moderator(
+  org_id: string,
+  channel_id: string,
+  user_id: number,
+  is_moderator: boolean,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/chat/org/${org_id}/chats/${encodeURIComponent(channel_id)}/moderators/${user_id}`,
+    { method: is_moderator ? "POST" : "DELETE", credentials: "include" },
+  );
+  if (!res.ok) throw new Error(await error_message(res, "Couldn't update the moderator."));
+}
+
+export async function delete_org_chat_message(
+  org_id: string | number,
+  channel_id: string,
+  message_id: string,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/chat/org/${org_id}/chats/${encodeURIComponent(channel_id)}/messages/${encodeURIComponent(message_id)}`,
+    { method: "DELETE", credentials: "include" },
+  );
+  if (!res.ok) throw new Error(await error_message(res, "Couldn't delete the message."));
+}
 
 export async function create_group(
   name: string,

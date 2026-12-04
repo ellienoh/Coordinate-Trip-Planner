@@ -216,6 +216,9 @@ def _upsert_users(users):
         get_chat().upsert_user({"id": str(u.id), "name": u.display_name})
 
 
+# --- Organization Chat Management ---
+
+
 def _org_channels(org_id):
     """All Stream channels (as query results) belonging to an organization."""
     results, offset = [], 0
@@ -237,6 +240,14 @@ def _get_org_channel(org_id, channel_id):
     if not resp["channels"]:
         return None
     return get_chat().channel("messaging", channel_id)
+
+
+def _get_org_channel_item(org_id, channel_id):
+    """The org room's query result (channel + members), or None."""
+    resp = get_chat().query_channels(
+        {"type": "messaging", "id": channel_id, "org_id": org_id}, limit=1
+    )
+    return resp["channels"][0] if resp["channels"] else None
 
 
 def create_org_chat(organization, creator_id, name, member_ids=None, is_default=False):
@@ -333,6 +344,34 @@ def delete_existing_org_chat(org_id):
     return bool(items)
 
 
+@chat_bp.post("/org/<int:org_id>/chats/<channel_id>/moderators/<int:user_id>")
+@login_required
+@organizer_required
+def add_room_moderator(org_id, channel_id, user_id):
+    """Organizer makes a room member a moderator of that room."""
+    item = _get_org_channel_item(org_id, channel_id)
+    if item is None:
+        return jsonify(error="Chat not found"), 404
+    if str(user_id) not in {m["user_id"] for m in item["members"]}:
+        return jsonify(error="User is not a member of this chat"), 400
+    get_chat().channel("messaging", channel_id).add_moderators([str(user_id)])
+    return jsonify(success=True), 200
+
+
+@chat_bp.delete("/org/<int:org_id>/chats/<channel_id>/moderators/<int:user_id>")
+@login_required
+@organizer_required
+def remove_room_moderator(org_id, channel_id, user_id):
+    """Organizer removes a member's moderator role in a room (staff stay moderators)."""
+    organization = db.session.get(Organization, org_id)
+    if str(user_id) in _staff_ids(organization):
+        return jsonify(error="Owner and organizers are always moderators"), 400
+    if _get_org_channel_item(org_id, channel_id) is None:
+        return jsonify(error="Chat not found"), 404
+    get_chat().channel("messaging", channel_id).demote_moderators([str(user_id)])
+    return jsonify(success=True), 200
+
+
 @chat_bp.get("/org/<int:org_id>/chats")
 @login_required
 @membership_required
@@ -347,6 +386,12 @@ def list_org_chats(org_id):
     for chat in _org_channels(org_id):
         channel = chat["channel"]
         member_ids = [member["user_id"] for member in chat["members"]]
+        moderator_ids = [
+            member["user_id"]
+            for member in chat["members"]
+            if member.get("is_moderator")
+            or member.get("channel_role") == "channel_moderator"
+        ]
         if not is_staff and user_id not in member_ids:
             continue
         custom_data = channel.get("custom")
@@ -361,6 +406,7 @@ def list_org_chats(org_id):
                     channel.get("is_default", custom_data.get("is_default", False))
                 ),
                 "member_ids": member_ids,
+                "moderator_ids": moderator_ids,
             }
         )
     return jsonify(chats=chats), 200
@@ -455,11 +501,21 @@ def remove_chat_member(org_id, channel_id, user_id):
 
 @chat_bp.delete("/org/<int:org_id>/chats/<channel_id>/messages/<message_id>")
 @login_required
-@organizer_required
+@membership_required
 def delete_org_chat_message(org_id, channel_id, message_id):
-    """Let an owner or organizer delete any message in an org chat."""
-    if _get_org_channel(org_id, channel_id) is None:
+    """Staff or a room moderator deletes any message in an org chat."""
+    item = _get_org_channel_item(org_id, channel_id)
+    if item is None:
         return jsonify(error="Chat not found."), 404
+
+    uid = str(g.current_user.id)
+    organization = db.session.get(Organization, org_id)
+    member = next((m for m in item["members"] if m["user_id"] == uid), None)
+    is_room_moderator = member is not None and (
+        member.get("is_moderator") or member.get("channel_role") == "channel_moderator"
+    )
+    if uid not in _staff_ids(organization) and not is_room_moderator:
+        return jsonify(error="Only moderators can delete messages"), 403
 
     try:
         msg = get_chat().get_message(message_id)["message"]
@@ -470,7 +526,7 @@ def delete_org_chat_message(org_id, channel_id, message_id):
     if msg.get("cid") != f"messaging:{channel_id}":
         return jsonify(error="Message not found."), 404
 
-    get_chat().delete_message(message_id)  # soft delete
+    get_chat().delete_message(message_id)  # soft delete: shows as deleted for everyone
     current_app.logger.info(
         "User %s deleted message %s in %s", g.current_user.id, message_id, channel_id
     )
@@ -483,6 +539,10 @@ def delete_org_chat_message(org_id, channel_id, message_id):
 #     for org in db.session.execute(db.select(Organization)).scalars():
 #         ok = default_org_chat(org)
 #         click.echo(f"org {org.id}: {'ok' if ok else 'FAILED'}")
+
+# --- Group Chat Management ---
+
+
 @chat_bp.post("/groups")
 @login_required
 def create_group():
