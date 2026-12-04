@@ -125,6 +125,18 @@ export async function set_org_chat_room_moderator(
   if (!res.ok) throw new Error(await error_message(res, "Couldn't update the moderator."));
 }
 
+export async function delete_org_chat_message(
+  org_id: string | number,
+  channel_id: string,
+  message_id: string,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/chat/org/${org_id}/chats/${encodeURIComponent(channel_id)}/messages/${encodeURIComponent(message_id)}`,
+    { method: "DELETE", credentials: "include" },
+  );
+  if (!res.ok) throw new Error(await error_message(res, "Couldn't delete the message."));
+}
+
 export async function create_group(
   name: string,
   member_ids: number[]): Promise<CreatedGroup> {

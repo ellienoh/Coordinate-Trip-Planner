@@ -3,7 +3,7 @@ import { nsToDate, type Channel, type LocalMessage } from "stream-chat";
 import Avatar from "@/components/Avatar"; // adjust to where your Avatar lives
 import {conversation_image } from "@/utils/channelUtils";
 import TripCard, { type SharedTrip } from "./TripCard";
-import { notify_mentions, share_trip } from "@/api/chat";          // your chat API file
+import { delete_org_chat_message, notify_mentions, share_trip } from "@/api/chat";          // your chat API file
 import { list_my_trips } from "@/api/trips";
 
 type MemberOption = { id: string; name: string };
@@ -56,7 +56,20 @@ export default function ConversationView({
   const [mention_index, set_mention_index] = useState(0);
   const [mentioned, set_mentioned] = useState<Record<string, string>>({}); // id -> name
   const [highlighted, set_highlighted] = useState<string | null>(null);
+  const [deleting_id, set_deleting_id] = useState<string | null>(null);
   const handled_target = useRef<string | null>(null);
+  const channel_fields = channel.data as
+    | { org_id?: number; custom?: { org_id?: number } }
+    | undefined;
+  const org_id = channel_fields?.org_id ?? channel_fields?.custom?.org_id;
+
+  // Staff are added as moderators when a room is created, so this covers them too
+  const membership = channel.state.membership as
+    | { channel_role?: string; is_moderator?: boolean }
+    | undefined;
+  const can_moderate =
+    org_id != null &&
+    (membership?.is_moderator === true || membership?.channel_role === "channel_moderator");
 
   const members: MemberOption[] = Object.values(channel.state.members)
     .filter((m) => m.user_id && m.user_id !== my_id)
@@ -98,6 +111,20 @@ export default function ConversationView({
       set_send_error(e instanceof Error ? e.message : "Couldn't share trip.");
     }
   }
+
+  async function handle_delete(message_id: string) {
+  if (org_id == null || !channel.id) return;
+  if (!window.confirm("Delete this message for everyone?")) return;
+  set_deleting_id(message_id);
+  try {
+    await delete_org_chat_message(org_id, channel.id, message_id);
+    set_send_error("");
+  } catch (e) {
+    set_send_error(e instanceof Error ? e.message : "Couldn't delete the message.");
+  } finally {
+    set_deleting_id(null);
+  }
+}
 
   /** Show suggestions when the text right before the cursor is "@something". */
   function update_mention_query(value: string, caret: number | null) {
@@ -259,6 +286,7 @@ export default function ConversationView({
         {messages.map((m) => {
           const mine = m.user?.id === my_id;
           const trip = shared_trip_of(m);
+          const deleted = m.type === "deleted";
           return (
             <li
               key={m.id}
@@ -269,13 +297,26 @@ export default function ConversationView({
                 highlighted === m.id ? "message-highlight" : "",
               ].join(" ")}
             >
-              <div className="message-row">
-                <Avatar
-                  name={m.user?.name ?? ""}
-                  src={m.user?.image as string | undefined}
-                  size={40}
-                />
-                {trip ? <TripCard trip={trip} /> : <p className="bubble">{render_text(m)}</p>}
+                <div className="message-row">
+                <Avatar name={m.user?.name ?? ""} src={m.user?.image as string | undefined} size={40} />
+                {deleted ? (
+                  <p className="bubble bubble-deleted">This message was deleted</p>
+                ) : trip ? (
+                  <TripCard trip={trip} />
+                ) : (
+                  <p className="bubble">{render_text(m)}</p>
+                )}
+                {can_moderate && !deleted && (
+                  <button
+                    type="button"
+                    className="message-delete"
+                    disabled={deleting_id === m.id}
+                    onClick={() => handle_delete(m.id)}
+                    aria-label="Delete message"
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
               <span className="message-meta">
                 {mine ? "You" : m.user?.name ?? "Unknown"} · {format_time(m.created_at)}
