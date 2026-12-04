@@ -85,6 +85,28 @@
   opacity: 0.75;
 }
 
+
+.row_actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.moderator_button {
+  padding: 4px 10px;
+  border: 1px solid #3349c8;
+  border-radius: 6px;
+  background: none;
+  color: #3349c8;
+  cursor: pointer;
+}
+
+.moderator_button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+
 .role {
   text-transform: capitalize;
 }
