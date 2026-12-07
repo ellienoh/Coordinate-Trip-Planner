@@ -346,6 +346,7 @@ export default function UserProfilePage() {
                         {is_blocked ? "Unblock" : "Block"}
                     </button>
                 </div>
+                {block_error && <p>{block_error}</p>}
                 {friend_request_message && <p>{friend_request_message}</p>}
                 <Link to="/search">Back to search</Link>
             </div>
