@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { API_BASE } from "@/config";
 import Avatar from "@/components/Avatar";
+import { send_friend_request } from "@/api/friends";
 import styles from "./UserSearchPage.module.css";
 
 interface SearchResult {
@@ -20,6 +21,8 @@ export default function UserSearchPage() {
     const [friend_set, set_friend_set] = useState<Set<string>>(new Set());
     const [outgoing_set, set_outgoing_set] = useState<Set<string>>(new Set());
     const [incoming_set, set_incoming_set] = useState<Set<string>>(new Set());
+    const [sending, set_sending] = useState<string | null>(null);
+    const [row_errors, set_row_errors] = useState<Record<string, string>>({});
 
     useEffect(() => {
         const opts = { credentials: "include" as const };
@@ -76,6 +79,22 @@ export default function UserSearchPage() {
         };
     }, [query]);
 
+    async function add_friend(username: string) {
+        set_sending(username);
+        set_row_errors(prev => ({ ...prev, [username]: "" }));
+        try {
+            await send_friend_request(username);
+            set_outgoing_set(prev => new Set(prev).add(username));
+        } catch (err) {
+            set_row_errors(prev => ({
+                ...prev,
+                [username]: err instanceof Error ? err.message : "Failed to send request.",
+            }));
+        } finally {
+            set_sending(null);
+        }
+    }
+
     function friendButton(username: string) {
         if (username === my_username) return null;
         if (friend_set.has(username))
@@ -87,7 +106,7 @@ export default function UserSearchPage() {
                 <button
                     type="button"
                     className="invite-button"
-                    onClick={() => navigate(`/friends?username=${encodeURIComponent(username)}`)}
+                    onClick={() => navigate("/friends")}
                 >
                     Respond to Request
                 </button>
@@ -96,9 +115,10 @@ export default function UserSearchPage() {
             <button
                 type="button"
                 className="invite-button"
-                onClick={() => navigate(`/friends?username=${encodeURIComponent(username)}`)}
+                disabled={sending === username}
+                onClick={() => add_friend(username)}
             >
-                Add Friend
+                {sending === username ? "Sending..." : "Add Friend"}
             </button>
         );
     }
@@ -138,6 +158,9 @@ export default function UserSearchPage() {
                             </span>
                         </Link>
                         {friendButton(user.username)}
+                        {row_errors[user.username] && (
+                            <p className={styles.row_error}>{row_errors[user.username]}</p>
+                        )}
                     </li>
                 ))}
             </ul>

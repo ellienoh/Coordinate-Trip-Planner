@@ -17,6 +17,7 @@ import EditOrgPage from './pages/organization/EditOrgPage'
 import OrgMenuPage from './pages/organization/OrgMenuPage'
 import PublicOrgsPage from './pages/organization/PublicOrgsPage'
 import FriendsPage from './pages/social/FriendsPage'
+import SocialLayout from './layouts/SocialLayout'
 import ProfilePage from './pages/profile/ProfilePage'
 import NotifCenter from './pages/NotifCenter'
 
@@ -55,16 +56,18 @@ createRoot(document.getElementById('root')!).render(
 
         <Route element={<AppLayout />}>
           <Route path="home" element={<HomePage />} />
+          <Route element={<SocialLayout />}>
+            <Route path="friends" index element={<FriendsPage />} />
+            <Route path="search" element={<UserSearchPage />} />
+          </Route>
           <Route path="trips" index element={<TripMenuPage />} />
           <Route path="my-orgs" index element={<OrgMenuPage />} />
           <Route path="invitations" element={<InvitationsPage />} />
-          <Route path="friends" index element={<FriendsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="messages" element={<Messages />} />
           <Route path="faq" element={<FaqPage />} />
           <Route path="report-bug" element={<BugReportPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
-          <Route path="search" element={<UserSearchPage />} />
           <Route path="trip-search" element={<TripSearchPage />} />
           <Route path="users/:username" element={<UserProfilePage />} />
           <Route path="public-orgs" element={<PublicOrgsPage />} />

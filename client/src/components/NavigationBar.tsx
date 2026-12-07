@@ -1,6 +1,6 @@
 import "bootstrap/dist/css/bootstrap.min.css";
 import { useState, useEffect } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import logo from "../assets/CoordinateLogoWhite.png";
 import { API_BASE } from "../config";
 import AvatarMenu from "./AvatarMenu";
@@ -11,6 +11,8 @@ export default function NavigationBar() {
   const [pending_count, set_pending_count] = useState(0);
   const [is_admin, set_is_admin] = useState(false);
   const unread_messages = useTotalUnread();
+  const { pathname } = useLocation();
+  const on_social_page = pathname === "/friends" || pathname === "/search";
 
   useEffect(() => {
     async function fetchPending() {
@@ -61,13 +63,12 @@ export default function NavigationBar() {
         <NavLink to="faq" end>FAQ</NavLink>
         <NavLink to="report-bug" end>Report a Bug</NavLink>
         <NavLink to="trips">Trips</NavLink>
-        <NavLink to="/friends" end>
+        <NavLink to="/friends" className={on_social_page ? "active" : ""}>
           Friends
           {pending_count > 0 && (
             <span className="nav-badge">{pending_count}</span>
           )}
         </NavLink>
-        <NavLink to="/search">Find Users</NavLink>
         <NavLink to="/trip-search">Find Trips</NavLink>
         <NavLink to="/public-orgs">Discover Organizations</NavLink>
         <NavLink to="/my-orgs">My Organizations</NavLink>
