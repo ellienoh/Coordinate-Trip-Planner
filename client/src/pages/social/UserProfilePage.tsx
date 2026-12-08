@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { API_BASE } from "@/config";
 import Avatar from "@/components/Avatar";
 import MessageButton from "@/components/MessageButton";
+import { send_friend_request } from "@/api/friends";
 import styles from "../profile/ProfilePage.module.css";
 
 interface PublicProfile {
@@ -38,7 +39,6 @@ function section_error_message(err: unknown): string {
 
 export default function UserProfilePage() {
     const { username } = useParams();
-    const navigate = useNavigate();
 
     // --- profile header ---
     const [profile, set_profile] = useState<PublicProfile | null>(null);
@@ -52,6 +52,7 @@ export default function UserProfilePage() {
     // --- block status ---
     const [is_blocked, set_is_blocked] = useState(false);
     const [block_error, set_block_error] = useState("");
+    const [friend_request_message, set_friend_request_message] = useState("");
 
     // --- wish-list section ---
     const [wishlist_items, set_wishlist_items] = useState<WishlistItem[] | null>(null);
@@ -206,6 +207,19 @@ export default function UserProfilePage() {
     if (error) return <p>{error}</p>;
     if (!profile) return <p>Loading…</p>;
 
+    async function add_friend() {
+        set_friend_request_message("");
+        try {
+            await send_friend_request(username ?? "");
+            set_pending_usernames(prev => [...(prev ?? []), username ?? ""]);
+            set_friend_request_message("Friend request sent.");
+        } catch (err) {
+            set_friend_request_message(
+                err instanceof Error ? err.message : "Failed to send request."
+            );
+        }
+    }
+
     const show_add_friend =
         current_username !== null &&
         current_username !== username &&
@@ -322,7 +336,7 @@ export default function UserProfilePage() {
                         <button
                             type="button"
                             className="invite-button"
-                            onClick={() => navigate(`/friends?username=${encodeURIComponent(username ?? "")}`)}
+                            onClick={add_friend}
                         >
                             Add Friend
                         </button>
@@ -333,6 +347,7 @@ export default function UserProfilePage() {
                     </button>
                 </div>
                 {block_error && <p>{block_error}</p>}
+                {friend_request_message && <p>{friend_request_message}</p>}
                 <Link to="/search">Back to search</Link>
             </div>
         </div>

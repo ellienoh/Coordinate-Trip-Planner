@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { API_BASE } from "@/config";
 import Avatar from "@/components/Avatar";
 import MessageButton from "@/components/MessageButton";
-import SendFriendRequest from "@/components/SendFriendRequest";
 
 interface IncomingRequest {
   id: number;
@@ -21,9 +20,6 @@ interface Friend {
 }
 
 export default function FriendsPage() {
-  const [searchParams] = useSearchParams();
-  const initial_username = searchParams.get("username") ?? "";
-
   const [incoming, set_incoming] = useState<IncomingRequest[]>([]);
   const [friends, set_friends] = useState<Friend[]>([]);
   const [loading, set_loading] = useState(true);
@@ -106,15 +102,6 @@ export default function FriendsPage() {
   return (
     <div className="friends-page">
       <h1>Friends</h1>
-
-      <div className="friends-section">
-        <h2>Add Friend</h2>
-        <SendFriendRequest
-            key={initial_username}
-            initialUsername={initial_username}
-            onSuccess={fetchData}
-          />
-      </div>
 
       <div className="friends-section">
         <h2>Incoming Requests ({incoming.length})</h2>

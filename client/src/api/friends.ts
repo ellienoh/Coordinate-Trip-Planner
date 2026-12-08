@@ -14,3 +14,14 @@ export async function get_friends(): Promise<Friend[]> {
   if (!res.ok) throw new Error(data.error ?? "Could not load friends.");
   return data.friends;
 }
+
+export async function send_friend_request(username: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/friend-requests`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ requestee_username: username }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "Failed to send request.");
+}

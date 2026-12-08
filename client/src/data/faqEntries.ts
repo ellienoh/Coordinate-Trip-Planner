@@ -73,7 +73,7 @@ export const faqEntries: FaqEntry[] = [
         id: "social-find-users",
         category: "Friends and messaging",
         question: "How do I find and add friends?",
-        answer: "Select Find Users in the navigation bar and search by name or username. Open a profile and select Add Friend. The other person will see your request and can accept it from the Friends page.",
+        answer: "Select Friends in the navigation bar, open the Find Users tab, and search by name or username.",
     },
     {
         id: "social-message",
