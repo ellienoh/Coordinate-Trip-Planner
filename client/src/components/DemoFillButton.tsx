@@ -3,7 +3,7 @@ interface Props {
 }
 
 export default function DemoFillButton({ on_fill }: Props) {
-  if (!import.meta.env.DEV) return null;
+  if (!import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_FILL !== "true") return null;
   return (
     <button
       type="button"   // so it doesn't submit the form
