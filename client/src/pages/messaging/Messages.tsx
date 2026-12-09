@@ -7,6 +7,7 @@ import ConversationView from "./ConversationView";
 import GroupPanel from "./GroupPanel";
 import { conversation_title } from "@/utils/channelUtils";
 import "./messaging.css";
+import ChatList from "./ChatList";
 
 export default function Messages() {
   const { client, error } = useChatClient();
@@ -117,26 +118,13 @@ export default function Messages() {
 return (
     <div className={`messages-page${show_panel ? " with-panel" : ""}`}>
       {/* Sidebar: still the plain version; restyle next */}
-      <aside className="conversation-list">
-        <button type="button" onClick={() => set_show_new_group(true)}>
-          New group
-        </button>
-        {channels.length === 0 && <p>No conversations yet.</p>}
-        {channels.map((ch) => (
-          <button
-            key={ch.cid}
-            onClick={() => open_conversation(ch)}
-            aria-current={ch.cid === active?.cid}
-          >
-            {conversation_title(ch, my_id)}
-            {ch.countUnread() > 0 && (
-              <span className="unread-badge" aria-label={`${ch.countUnread()} unread`}>
-                {ch.countUnread() > 99 ? "99+" : ch.countUnread()}
-              </span>
-            )}
-          </button>
-        ))}
-      </aside>
+      <ChatList
+        channels={channels}
+        active_cid={active?.cid}
+        my_id={my_id}
+        on_select={open_conversation}
+        on_new_group={() => set_show_new_group(true)}
+      />
  
       {show_new_group ? (
         <section className="conversation">

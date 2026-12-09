@@ -1,0 +1,80 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+ 
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+ 
+.label {
+  font-weight: 600;
+  font-size: 15px;
+  color: #333;
+}
+ 
+.optional {
+  font-weight: 400;
+  color: #777;
+}
+ 
+.label_row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+ 
+.counter {
+  font-size: 12px;
+  color: #777;
+}
+ 
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid #c4c4c4;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+  color: #222;
+}
+ 
+.input:focus {
+  outline: none;
+  border-color: #3355cc;
+  box-shadow: 0 0 0 3px rgba(51, 85, 204, 0.18);
+}
+ 
+.input::placeholder {
+  color: #999;
+}
+ 
+/* Date / Start / End on one line; stacks on narrow windows */
+.when_row {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 14px;
+}
+ 
+@media (max-width: 560px) {
+  .when_row {
+    grid-template-columns: 1fr;
+  }
+}
+ 
+.textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+ 
+.field_error {
+  margin: 0;
+  font-size: 13px;
+}
+ 
