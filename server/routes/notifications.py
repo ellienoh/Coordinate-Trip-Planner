@@ -125,7 +125,7 @@ def list_my_notifs():
                 Notification.is_read.is_(is_read),
                 Notification.is_silent.is_(False),
             )
-            .order_by(Notification.created_at)
+            .order_by(Notification.created_at.desc())
         ).scalars()
         return [_serialize_notif(n) for n in rows]
 

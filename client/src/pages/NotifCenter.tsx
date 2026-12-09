@@ -76,7 +76,7 @@ export default function NotifCenter() {
       // Check here for guide and styling for customization: https://fkhadra.github.io/react-toastify/addons/use-notification-center
       toast(test_message)
 
-      set_notifications((current) => [...current, apiToNotification(data, false)]);
+      set_notifications((current) => [apiToNotification(data, false), ...current]);
     } catch (err) {
       set_error(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
