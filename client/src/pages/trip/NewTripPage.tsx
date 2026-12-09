@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { API_BASE } from "@/config";
+import DemoFillButton from "@/components/DemoFillButton";
 
 export default function NewTripPage() {
     const navigate = useNavigate();
@@ -53,7 +54,7 @@ export default function NewTripPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'An error occurred while creating the trip.');
 
-            navigate(`/trips`);
+            navigate(`/trips/${data.id}`);
 
         } catch (err: any) {
             set_error(err.message);
@@ -64,6 +65,23 @@ export default function NewTripPage() {
 
     const title_max_length = 30;
 
+    function fill_demo() {
+        // Builds YYYY-MM-DD from local time, so it doesn't jump a day after 7pm like toISOString()
+        const iso = (d: Date) =>
+            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const start = new Date();
+        start.setDate(start.getDate() + 14);
+        const end = new Date(start);
+        end.setDate(end.getDate() + 4);
+
+        set_title(`Chicago Weekend Trip`);
+        set_start_date(iso(start));
+        set_end_date(iso(end));
+        set_budget("1200.00");
+        set_participants_can_edit(true);
+        set_is_public(false);
+    }
+
     
     return (
         <div className="new-trip-page">
@@ -72,6 +90,7 @@ export default function NewTripPage() {
                 <p className="new-trip-subtitle">
                     Create a new trip here, and choose your editing permissions.
                 </p>
+                <DemoFillButton on_fill={fill_demo} />
                 {error && <p className="error">{error}</p>}
                 {!error && (
                     <form className="new-trip-form" onSubmit={handleSubmit}>

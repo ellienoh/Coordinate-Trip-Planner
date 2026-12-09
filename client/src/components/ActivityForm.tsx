@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ActivityInput } from "../types/Activity";
 import LocationPicker from "./LocationPicker";
 import styles from "./ActivityForm.module.css";
+import DemoFillButton from "./DemoFillButton";
  
 interface Props {
   heading: string;
@@ -44,6 +45,24 @@ export default function ActivityForm({
  
   function update(field: "title" | "date" | "start_time" | "end_time" | "note", value: string) {
     set_values(prev => ({ ...prev, [field]: value }));
+  }
+
+  function fill_demo() {
+    // Stay inside the trip's dates, or the date input would reject it
+    const date = min_date || new Date().toISOString().slice(0, 10);
+    set_time_error(null);
+    set_location_error(null);
+    set_values({
+      title: "Visit the Art Institute",
+      date,
+      start_time: "10:00",
+      end_time: "12:30",
+      // Location text and coordinates together, so it counts as a picked result
+      location: "Art Institute of Chicago",
+      latitude: 41.8796,
+      longitude: -87.6237,
+      note: "Buy tickets online the night before.",
+    });
   }
  
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -88,6 +107,7 @@ export default function ActivityForm({
   return (
     <form className={`new-trip-form-card ${styles.form}`} onSubmit={handleSubmit}>
       <h1 className="new-trip-header">{heading}</h1>
+      <DemoFillButton on_fill={fill_demo} />
  
       <div className={styles.field}>
         <label htmlFor="activity-title-input" className={styles.label}>Title</label>
