@@ -155,6 +155,38 @@ class TestListMyNotifs:
         assert data["read"] == []
         assert data["not_read"] == []
 
+    def test_list_my_notifs_descending_order(self, client, app):
+        """not_read and read lists are each returned newest-first."""
+        from datetime import datetime, timezone
+
+        from extensions import db as _db
+        from models import Notification
+
+        user_id = client.get("/api/auth/me").get_json()["id"]
+        timestamps = [
+            datetime(2020, 1, 1, tzinfo=timezone.utc),
+            datetime(2021, 6, 15, tzinfo=timezone.utc),
+            datetime(2022, 12, 31, tzinfo=timezone.utc),
+        ]
+        with app.app_context():
+            for t in timestamps:
+                _db.session.add(
+                    Notification(
+                        user_id=user_id,
+                        message=f"notif-{t.year}",
+                        is_read=False,
+                        created_at=t,
+                    )
+                )
+            _db.session.commit()
+
+        data = client.get("/api/notifs").get_json()
+        # Parse Flask's RFC-2822 / HTTP-date strings before comparing chronologically
+        from email.utils import parsedate_to_datetime
+
+        returned = [parsedate_to_datetime(n["created_at"]) for n in data["not_read"]]
+        assert returned == sorted(returned, reverse=True)
+
 
 class TestDeleteAllMyNotifs:
     def test_delete_all_my_notifs_success(self, client):
