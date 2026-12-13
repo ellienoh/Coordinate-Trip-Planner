@@ -129,3 +129,57 @@ Prompt: Fix a permissions bug found in Story 20's pull request where owners cann
 
 Date: 11-04-2026
 Prompt: Fix the authentication issue on the organization pages where logged-in users are incorrectly asked to log in again. Update the affected frontend requests to include authentication credentials, check other organization pages for the same issue, and run the frontend checks. Don't modify unrelated backend code.
+
+Date: 11-15-2026
+Prompt: Implement the database model and backend for Story #11, allowing trip participants to view, add, edit, and delete expenses based on their permissions. Calculate total expenses and remaining budget, validate expense amounts, and add backend tests.
+
+Date: 11-15-2026
+Prompt: Implement over-budget detection for Story #11. Trigger a notification when total expenses exceed the trip budget, prevent duplicate notifications, and add tests for changes to expenses and budgets.
+
+Date: 11-15-2026
+Prompt: Create an Expenses tab where users can view and manage trip expenses, see their remaining budget, and receive an over-budget warning. Include predefined expense categories with a custom category option. Only allow the trip owner to change the budget.
+
+Date: 11-20-2026
+Prompt: Connect the over-budget notification functionality to the existing notification system. Notify the trip owner and accepted participants, excluding the user who triggered the notification, and add tests to verify the correct recipients.
+
+Date: 11-22-2026
+Prompt: Implement notifications for Stories #40 and #41 when users receive friend requests, trip invitations, organization invitations, or shared itineraries. Reuse the existing notification system and add tests for each notification type.
+
+Date: 11-22-2026
+Prompt: Add notifications when a participant creates, edits, or deletes an activity in a shared itinerary. Notify the other accepted participants and trip owner, and make sure unsuccessful or unchanged activities do not generate notifications.
+
+Date: 11-29-2026
+Prompt: Fix the issue where participants with editing permissions cannot update trip details because the frontend always sends the budget field. Only send the budget when the trip owner changes it, and add regression tests.
+
+Date: 11-29-2026
+Prompt: Implement the database and backend functionality for Story #43, allowing users to choose between in-app notifications, email notifications, or both. Default to in-app notifications and validate preference updates through the existing profile endpoints.
+
+Date: 11-29-2026
+Prompt: Update the existing notification system to deliver notifications based on each user's preferences. Reuse the existing email delivery functionality and only send notification emails after the database transaction succeeds.
+
+Date: 11-29-2026
+Prompt: Add a notification preferences section to the profile page with radio buttons for in-app notifications, email notifications, or both. Display the user's registered email address, save their selection, and write tests covering preference updates and notification delivery.
+
+Date: 12-03-2026
+Prompt: Restore the validation that prevents trip owners from inviting or adding themselves as participants. Prevent invitations to existing trip participants, add frontend validation, and restore the regression tests.
+
+Date: 12-03-2026
+Prompt: Fix mention notifications so users who select email-only notifications do not receive in-app notifications or unread notification badges. Prevent duplicate notifications and emails, and add tests for all three notification preferences.
+
+Date: 12-03-2026
+Prompt: Fix the issue where sharing an itinerary through a direct or group message does not generate a notification. Verify conversation membership, respect notification preferences, exclude the sender, and prevent duplicate notifications.
+
+Date: 12-03-2026
+Prompt: Fix the friends API request so it uses the configured backend URL instead of a relative URL. This should allow the friends list to load correctly when creating group chats on the deployed application.
+
+Date: 12-03-2026
+Prompt: Fix profile updates so changing messaging privacy does not prevent other profile settings from being saved. Add regression tests to verify that messaging restrictions are correctly updated when privacy settings change or a user is unblocked.
+
+Date: 12-04-2026
+Prompt: Display the logged-in username in the navigation bar, add a message button to the friends list, and make friends' usernames and profile pictures clickable. Fix friend removal and ensure messaging access is restored after re-friending when privacy settings allow it.
+
+Date: 12-09-2026
+Prompt: Fix the notification center so the newest notifications appear at the top. Preserve existing notification functionality and add a test to verify the ordering.
+
+Date: 12-09-2026
+Prompt: Allow the Demo Fill button to be enabled in production through an environment variable while keeping it disabled by default. Also improve the confirmation button label in the activity overlap warning modal without changing its functionality.
