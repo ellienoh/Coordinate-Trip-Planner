@@ -58,4 +58,17 @@ Prompt: My workflow runs have been failing on startup, please diagnose why.
 Date: 11-15-2026
 Prompt: I used a notification center example in NotifCenter, but I only want to use the useNotificationCenter import, and not the rest that were commented out. Please remake NotifCenter with styling in NotifCenter.module.css
 
+Date: 11-20-2026
+Prompt: I want to setup an organization group chat just like start_dm, but I don't know how I would set it up like the function
 
+Date: 11-21-2026
+Prompt: There is a bug where when I create a new organization chat when creating an organization, the chat name is Unknown instead of the organization title, find where the source of the bug is
+
+Date: 11-21-2026
+Prompt: I need UI frontend in OrgChatRooms to list all organization chat channels in an organized manner
+
+Date: 11-27-2026
+Prompt: why is my pytest failing, when my database upgrade had no problems
+
+Date: 11-28-2026
+Prompt: I want to in routes/trips.py at endpoint get_public_trips return all public trips from all users in database that has a specified location included in their activities. How would I do this, do not write code in file
